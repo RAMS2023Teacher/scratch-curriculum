@@ -1791,7 +1791,9 @@
   }
   function tReview() {
     var list = pendingList();
-    var h = '<div class="t-head"><div><h1><svg class="i"><use href="#i-inbox"/></svg> Review queue</h1>' + classPicker() + '</div></div>';
+    var rc = tc(), canGrade = rc && rc.courseId && Object.keys(rc.posted || {}).length;
+    var h = '<div class="t-head"><div><h1><svg class="i"><use href="#i-inbox"/></svg> Review queue</h1>' + classPicker() + '</div>' +
+      (canGrade ? '<a class="btn" href="#/t/classroom"><svg class="i"><use href="#i-send"/></svg> Send grades to Classroom</a>' : '') + '</div>';
     if (!list.length) return h + '<div class="card center"><h2>All caught up! <svg class="i"><use href="#i-sparkles"/></svg></h2><p class="muted">Turned-in quests appear here. Approve them to award the quest XP and unlock the next quest.</p></div>';
     h += '<p class="muted">Oldest first. Approving gives +' + R.XP.lesson + ' XP and unlocks what comes next.</p><div class="review-list">';
     list.forEach(function (it) {
@@ -2335,7 +2337,35 @@
       }
     }
     h += '</div>';
+    if (c && c.courseId && Object.keys(c.posted || {}).length) h += '<div class="card" id="gc-grades"><h2>3. Send grades to Classroom</h2>' + gcGradesBox(c) + '</div>';
     return h;
+  }
+  // Send grades: one button, results listed per quest
+  function gcGradesBox(c) {
+    var r = S.gcGrades && S.gcGrades.classId === c.id ? S.gcGrades : null;
+    var h = '<p class="small">Every student whose quest you <b>approved</b> gets the assignment’s full points, on their own submission of the assignment Scratch Quest posted. Students who haven’t finished, or are still waiting for your review, are left blank, so grades you typed in Classroom yourself are never changed. Run it again any time: only new grades are sent.</p>' +
+      '<div class="row gc-opts"><button class="btn primary" data-act="gc-grades" data-class="' + c.id + '"><svg class="i"><use href="#i-send"/></svg> Send grades to Classroom</button>' +
+      '<label class="switch"><input type="checkbox" id="gc-return"' + (S.gcReturn ? ' checked' : '') + '> Also return them, so students see their grades</label></div>';
+    if (r) {
+      h += '<p class="small muted">Sent ' + new Date(r.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + (r.partial ? ' · <b>not finished: click Send again</b>' : '') + '</p><table class="gc-grade-table"><tr><th>Quest</th><th>Points</th><th>Sent</th><th>Already there</th><th>Waiting for review</th><th>Not finished</th></tr>' +
+        r.results.map(function (x) {
+          return '<tr><td><b>' + gcLabel(c.gcWord === undefined ? 'Quest' : c.gcWord, c.gcUnit || '', x.tier) + '</b> ' + esc(x.title) + (x.note ? '<div class="small gc-note">' + esc(x.note) + '</div>' : '') + (x.failed ? '<div class="small gc-note">' + x.failed + ' could not be saved. Click Send again.</div>' : '') + '</td>' +
+            '<td>' + (x.points || '–') + '</td><td>' + x.graded + (x.returned ? ' <span class="muted">(' + x.returned + ' returned)</span>' : '') + '</td><td>' + x.same + '</td><td>' + (x.waiting ? '<a href="#/t/review">' + x.waiting + '</a>' : 0) + '</td><td>' + x.notDone + '</td></tr>';
+        }).join('') + '</table>';
+    }
+    return h;
+  }
+  function gcSendGrades(classId, btn) {
+    var ret = document.getElementById('gc-return');
+    S.gcReturn = !!(ret && ret.checked);
+    if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner sm"></span> Sending grades… (this can take a minute)'; }
+    return call('classroomGrades', { classId: classId, returnGrades: S.gcReturn }).then(function (r) {
+      r.classId = classId; r.at = Date.now(); S.gcGrades = r;
+      var n = r.results.reduce(function (a, x) { return a + x.graded; }, 0);
+      SQ_SOUND.play('correct');
+      toast('<svg class="i"><use href="#i-check-circle"/></svg> ' + (n ? 'Sent ' + n + ' grade' + (n === 1 ? '' : 's') + ' to Classroom.' : 'Classroom is already up to date.'));
+      render(); var g = document.getElementById('gc-grades'); if (g) g.scrollIntoView({ block: 'nearest' });
+    }).catch(function () { render(); });
   }
   function gcLabel(word, unit, t) { word = String(word || '').trim(); unit = String(unit || '').trim(); return (word ? word + ' ' : '') + (unit ? unit + '.' : '') + t; }
   function tierTitleUI(t) {
@@ -2598,6 +2628,7 @@
       call('classroomCourses').then(function (r) { S.gc = { courses: r.courses }; render(); }).catch(function () { t.disabled = false; t.textContent = 'Try again'; });
       return;
     }
+    if (act === 'gc-grades') { gcSendGrades(t.getAttribute('data-class'), t); return; }
     if (act === 'gc-undo') {
       t.disabled = true;
       call('classroomRestore', { classId: t.getAttribute('data-class'), emails: t.getAttribute('data-emails').split(',') }).then(function (r) {

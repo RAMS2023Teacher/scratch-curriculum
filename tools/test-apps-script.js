@@ -5,7 +5,7 @@
 const assert = require('assert');
 const { makeEnv } = require('./fake-gas');
 const env = makeEnv();
-const { ctx, props, sheetsById, created, ROSTER } = env;
+const { ctx, props, sheetsById, created, ROSTER, flags, counters } = env;
 const as = env.api;
 const T = 'teacher@school.org';
 let passed = 0;
@@ -137,6 +137,41 @@ test('student work shows in the Progress tab, and only teachers can approve', ()
   const header = prog[0], row = prog.find(r => r[0] === M);
   assert.strictEqual(row[header.indexOf('Q1 Hello, Sprite!')], '✔');
   assert.strictEqual(row[1], 'Maya L.');
+});
+test('send grades: approved quests get full points on the student’s own Classroom submission; nothing else is touched', () => {
+  const q1 = created.coursework[0];
+  assert.throws(() => as('maya.lopez@school.org', 'classroomGrades', { classId }), /Teachers only/);
+  // a draft assignment is not graded
+  let r = as(T, 'classroomGrades', { classId, tiers: [1] });
+  assert.ok(/draft/.test(r.results[0].note)); assert.strictEqual(r.results[0].graded, 0);
+  q1.state = 'PUBLISHED';
+  // Maya finishes quest 1 and turns it in: waiting for review, no grade yet
+  const M = 'maya.lopez@school.org';
+  as(T, 'reopen', { email: M, node: 't1' }); // (Maya finished quest 1 in the test above)
+  as(M, 'submitLesson', { node: 't1', link: 'https://scratch.mit.edu/projects/1' });
+  r = as(T, 'classroomGrades', { classId, tiers: [1] });
+  assert.deepStrictEqual([r.results[0].graded, r.results[0].waiting, r.results[0].notDone], [0, 1, 2]);
+  // approved: Maya gets 10 of 10 on HER submission only
+  as(T, 'review', { email: M, node: 't1', approve: true });
+  r = as(T, 'classroomGrades', { classId, tiers: [1] });
+  assert.strictEqual(r.results[0].graded, 1); assert.strictEqual(r.results[0].points, 10);
+  assert.strictEqual(created.grades[q1.id + '|u-maya.lopez@school.org'].grade, 10);
+  assert.ok(!created.grades[q1.id + '|u-liam.chen@school.org'], 'unfinished students are left blank');
+  // running it again sends nothing new; returning marks the submission returned
+  const before = counters.gradePatches;
+  r = as(T, 'classroomGrades', { classId, tiers: [1], returnGrades: true });
+  assert.strictEqual(counters.gradePatches, before); assert.strictEqual(r.results[0].returned, 1);
+  assert.strictEqual(created.grades[q1.id + '|u-maya.lopez@school.org'].state, 'RETURNED');
+  // all posted quests at once; an ungraded assignment explains itself
+  r = as(T, 'classroomGrades', { classId });
+  assert.deepStrictEqual(r.results.map(x => x.tier), Object.keys(as(T, 'teacherData').classes.find(c => c.id === classId).posted).map(Number).sort((a, b) => a - b));
+  assert.ok(/no points/.test(r.results.find(x => x.tier === 2).note));
+  // Google refuses grades on assignments another app made: a clear message, not a crash
+  delete created.grades[q1.id + '|u-maya.lopez@school.org'];
+  flags.foreignWork = true;
+  r = as(T, 'classroomGrades', { classId, tiers: [1] });
+  assert.ok(/not posted from Scratch Quest/.test(r.results[0].note));
+  flags.foreignWork = false;
 });
 test('Class Screen: teacher only, shows wins, and never shows negative information', () => {
   assert.throws(() => as('maya.lopez@school.org', 'classScreen', { classId }), /Teachers only/);

@@ -159,6 +159,7 @@ var SQ_API = (function () {
 
   var service = SQ_SERVICE(store);
   // A pretend Google Classroom for the demo
+  var DEMO_CW = {};
   var fakeClassroom = {
     listCourses: function () {
       return [{ id: 'gc101', name: '6th Grade Computer Science', section: 'Period 1', link: 'https://classroom.google.com/' },
@@ -167,10 +168,18 @@ var SQ_API = (function () {
     listStudents: function (courseId) {
       var names = courseId === 'gc101' ? [['Amelia', 'Ortiz'], ['Ben', 'Walsh'], ['Carmen', 'Diaz'], ['Dev', 'Patel'], ['Elena', 'Rossi'], ['Finn', 'Murphy']]
         : [['Grace', 'Nguyen'], ['Hugo', 'Silva'], ['Iris', 'Cohen']];
-      return names.map(function (n) { return { email: (n[0] + '.' + n[1]).toLowerCase() + '@demo.school', given: n[0], family: n[1] }; });
+      return names.map(function (n) { var email = (n[0] + '.' + n[1]).toLowerCase() + '@demo.school'; return { email: email, userId: 'u-' + email, given: n[0], family: n[1] }; });
     },
     ensureTopic: function () { return 'topic1'; },
-    createCourseWork: function (courseId, cw) { var id = 'cw' + Math.floor(Math.random() * 1e6); return { id: id, link: 'https://classroom.google.com/' }; },
+    createCourseWork: function (courseId, cw) { var id = 'cw' + Math.floor(Math.random() * 1e6); DEMO_CW[id] = { maxPoints: cw.maxPoints || 0, state: cw.state, subs: {} }; return { id: id, link: 'https://classroom.google.com/' }; },
+    // pretend grades: every rostered student has a submission on every posted assignment
+    getCourseWork: function (courseId, id) { var w = DEMO_CW[id] || { maxPoints: 10, state: 'PUBLISHED' }; return { maxPoints: w.maxPoints, state: w.state === 'DRAFT' ? 'PUBLISHED' : w.state }; },
+    listSubmissions: function (courseId, id) {
+      var w = DEMO_CW[id] = DEMO_CW[id] || { maxPoints: 10, state: 'PUBLISHED', subs: {} };
+      return fakeClassroom.listStudents(courseId).map(function (p) { var s = w.subs[p.userId] || {}; return { id: 's-' + p.userId, userId: p.userId, state: s.state || 'CREATED', assignedGrade: s.grade }; });
+    },
+    setGrade: function (courseId, id, subId, grade) { var w = DEMO_CW[id]; (w.subs[subId.slice(2)] = w.subs[subId.slice(2)] || {}).grade = grade; },
+    returnSubmission: function (courseId, id, subId) { var w = DEMO_CW[id]; (w.subs[subId.slice(2)] = w.subs[subId.slice(2)] || {}).state = 'RETURNED'; },
     appUrl: function () { return String(location.href).split('#')[0].split('?')[0]; }
   };
   var classroom = SQ_CLASSROOM(store, fakeClassroom);

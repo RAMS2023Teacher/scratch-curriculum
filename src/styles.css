@@ -1566,3 +1566,10 @@ html.font-easy h1, html.font-easy h2, html.font-easy h3, html.font-easy .p-h, ht
 .gc-left { margin-top: 8px; padding: 8px 12px; border-radius: 10px; background: rgba(108, 76, 241, .1); }
 .gc-left.warn { background: #fff3c4; color: #5c3d00; }
 .gc-left .btn { margin-left: 6px; }
+
+/* Send grades to Classroom */
+.gc-grade-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: .92rem; }
+.gc-grade-table th, .gc-grade-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.gc-grade-table td:not(:first-child), .gc-grade-table th:not(:first-child) { text-align: center; white-space: nowrap; }
+.gc-note { color: #9a5b00; margin-top: 2px; }
+.spinner.sm { width: 16px; height: 16px; border-width: 3px; margin: 0; display: inline-block; vertical-align: -3px; }

@@ -68,8 +68,8 @@ function setup() {
   }
 }
 
-var CLASSROOM_ACTIONS_ = { classroomCourses: 1, classroomImport: 1, classroomPost: 1, classroomUnlink: 1, classroomRestore: 1 };
-var NO_LOCK_ = { translate: 1, reportBug: 1, askHelp: 0 };
+var CLASSROOM_ACTIONS_ = { classroomCourses: 1, classroomImport: 1, classroomPost: 1, classroomUnlink: 1, classroomRestore: 1, classroomGrades: 1 };
+var NO_LOCK_ = { translate: 1, reportBug: 1, askHelp: 0, classroomGrades: 1 };
 var READ_ONLY_ = { bootstrap: 1, classView: 1, teacherData: 1, classroomCourses: 1, lessons: 1, classScreen: 1, arcade: 1, arcadeBoardFor: 1, myHelp: 1, helpList: 1, bugList: 1, pendingReviews: 1 };
 
 /** Single entry point used by the web page: google.script.run.api(action, args). */
@@ -152,7 +152,7 @@ function classroomAdapter_() {
           .map(function (s) {
             var p = s.profile || {}, n = p.name || {};
             // Only what we need: email (identity) and the name parts used to make "First L."
-            return { email: p.emailAddress || '', given: n.givenName || (n.fullName || '').split(' ')[0], family: n.familyName || '' };
+            return { email: p.emailAddress || '', userId: String(s.userId || p.id || ''), given: n.givenName || (n.fullName || '').split(' ')[0], family: n.familyName || '' };
           });
       });
     },
@@ -171,8 +171,36 @@ function classroomAdapter_() {
     },
     appUrl: function () {
       try { return ScriptApp.getService().getUrl() || ''; } catch (e) { return ''; }
+    },
+    // ---- grades
+    getCourseWork: function (courseId, id) {
+      return call(function () {
+        var w = Classroom.Courses.CourseWork.get(courseId, id);
+        return { maxPoints: w.maxPoints || 0, state: w.state || '', title: w.title || '' };
+      });
+    },
+    listSubmissions: function (courseId, cwId) {
+      return call(function () {
+        return all(function (t) { return Classroom.Courses.CourseWork.StudentSubmissions.list(courseId, cwId, { pageSize: 100, pageToken: t }); }, 'studentSubmissions')
+          .map(function (s) { return { id: s.id, userId: String(s.userId), state: s.state || '', assignedGrade: s.assignedGrade, draftGrade: s.draftGrade }; });
+      });
+    },
+    setGrade: function (courseId, cwId, subId, grade) {
+      try {
+        Classroom.Courses.CourseWork.StudentSubmissions.patch({ draftGrade: grade, assignedGrade: grade }, courseId, cwId, subId, { updateMask: 'draftGrade,assignedGrade' });
+      } catch (e) { throw gradeError_(e); }
+    },
+    returnSubmission: function (courseId, cwId, subId) {
+      var S = Classroom.Courses.CourseWork.StudentSubmissions;
+      try { (S['return'] || S.return_).call(S, {}, courseId, cwId, subId); } catch (e) { throw gradeError_(e); }
     }
   };
+}
+// Google only lets an app set grades on assignments that the same app created
+function gradeError_(e) {
+  var m = String(e && e.message || e);
+  if (/ProjectPermissionDenied|Developer Console project|developer project/i.test(m)) return new Error('OUTSIDE: this assignment was not posted by Scratch Quest');
+  return new Error('Google Classroom error: ' + m);
 }
 
 // ------------------------------------------------------------------ Sheets storage

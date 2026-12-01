@@ -44,7 +44,7 @@ function makeSpreadsheet(id, name) {
     deleteSheet: (s) => { sheets.splice(sheets.indexOf(s), 1); }
   };
 }
-const created = { coursework: [], topics: [] };
+const created = { coursework: [], topics: [], grades: {} };
 const COURSES = [
   { id: '111', name: '6th Grade CS', section: 'Period 3', alternateLink: 'https://classroom.google.com/c/111' },
   { id: '222', name: '6th Grade CS', section: 'Period 5', alternateLink: 'https://classroom.google.com/c/222' }
@@ -79,14 +79,21 @@ const ctx = {
       list: (q) => { assert.strictEqual(q.teacherId, 'me'); return { courses: COURSES }; },
       Students: {
         // paginate one student per page to exercise nextPageToken handling
-        list: (courseId, q) => { const all = ROSTER[courseId] || []; const i = q.pageToken ? Number(q.pageToken) : 0; return { students: all.slice(i, i + 1), nextPageToken: i + 1 < all.length ? String(i + 1) : undefined }; }
+        list: (courseId, q) => { const all = (ROSTER[courseId] || []).map(x => Object.assign({ userId: 'u-' + ((x.profile || {}).emailAddress || 'hidden') }, x)); const i = q.pageToken ? Number(q.pageToken) : 0; return { students: all.slice(i, i + 1), nextPageToken: i + 1 < all.length ? String(i + 1) : undefined }; }
       },
       Topics: {
         list: (courseId) => ({ topic: created.topics.filter(t => t.courseId === courseId) }),
         create: (body, courseId) => { const t = { courseId, name: body.name, topicId: 'topic' + (created.topics.length + 1) }; created.topics.push(t); return t; }
       },
       CourseWork: {
-        create: (cw, courseId) => { const id = 'cw' + (created.coursework.length + 1); created.coursework.push(Object.assign({ courseId, id }, cw)); return { id, alternateLink: 'https://classroom.google.com/c/' + courseId + '/a/' + id }; }
+        create: (cw, courseId) => { const id = 'cw' + (created.coursework.length + 1); created.coursework.push(Object.assign({ courseId, id }, cw)); return { id, alternateLink: 'https://classroom.google.com/c/' + courseId + '/a/' + id }; },
+        get: (courseId, id) => { const w = created.coursework.find(c => c.id === id); if (!w) throw new Error('not found'); return w; },
+        // a pretend gradebook: one submission per rostered student; flags.foreignWork makes Google refuse grading
+        StudentSubmissions: {
+          list: (courseId, cwId) => ({ studentSubmissions: (ROSTER[courseId] || []).filter(x => x.profile.emailAddress).map(x => { const uid = 'u-' + x.profile.emailAddress, g = created.grades[cwId + '|' + uid] || {}; return { id: cwId + '|' + uid, userId: uid, state: g.state || 'CREATED', assignedGrade: g.grade }; }) }),
+          patch: (body, courseId, cwId, subId, q) => { if (flags.foreignWork) throw new Error('@ProjectPermissionDenied The Developer Console project is not permitted to make this request.'); assert.strictEqual(q.updateMask, 'draftGrade,assignedGrade'); (created.grades[subId] = created.grades[subId] || {}).grade = body.assignedGrade; counters.gradePatches = (counters.gradePatches || 0) + 1; return {}; },
+          return: (body, courseId, cwId, subId) => { (created.grades[subId] = created.grades[subId] || {}).state = 'RETURNED'; return {}; }
+        }
       }
     }
   }

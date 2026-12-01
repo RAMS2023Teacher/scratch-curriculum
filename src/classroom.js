@@ -116,6 +116,54 @@ function SQ_CLASSROOM(store, gc) {
         removed: removed, held: hold ? gone.map(function (s) { return { email: s.email, name: s.name }; }) : [], holdWhy: hold };
     },
 
+    // Send grades to Google Classroom: for every quest Scratch Quest posted as a Classroom assignment,
+    // a student whose quest is approved (done) gets the assignment's full points on their own submission.
+    // Students who have not finished, or whose work still waits for review, are left alone, so a grade
+    // you typed in Classroom yourself is never wiped. Grades go in as the assigned grade; tick "return"
+    // to also return them so students can see them.
+    classroomGrades: function (user, args) {
+      requireTeacher(user);
+      var cls = findClass(args.classId);
+      if (!cls || !cls.courseId) err('Link this class to Google Classroom first.');
+      var posted = cls.posted || {};
+      var tiers = (args.tiers && args.tiers.length ? args.tiers : Object.keys(posted)).map(Number).filter(function (t) { return posted[t] && posted[t].id; }).sort(function (a, b) { return a - b; });
+      if (!tiers.length) err('Post a quest to Classroom first. Grades can only go to assignments Scratch Quest posted.');
+      var byUser = {};
+      gc.listStudents(cls.courseId).forEach(function (p) { if (p.userId && p.email) byUser[p.userId] = String(p.email).toLowerCase(); });
+      var mine = {};
+      store.getStudents().forEach(function (s) { if (s.classId === cls.id && !s.isTeacher) mine[s.email] = s; });
+      var started = now(), out = [], partial = false;
+      tiers.forEach(function (t) {
+        var row = { tier: t, title: tierTitle(t), graded: 0, returned: 0, same: 0, waiting: 0, notDone: 0, failed: 0, points: 0, note: '' };
+        out.push(row);
+        if (partial || now() - started > 270e3) { partial = true; row.note = 'Not sent yet: run it again to finish.'; return; }
+        var cw = gc.getCourseWork(cls.courseId, posted[t].id);
+        row.points = cw.maxPoints;
+        if (!cw.maxPoints) { row.note = 'This assignment has no points in Classroom, so there is no grade to send. Give it points in Classroom first.'; return; }
+        if (cw.state === 'DRAFT') { row.note = 'This assignment is still a draft in Classroom. Assign it first.'; return; }
+        var nodes = R.NODES.filter(function (n) { return n.tier === t; });
+        var subs = gc.listSubmissions(cls.courseId, posted[t].id);
+        for (var i = 0; i < subs.length; i++) {
+          if (now() - started > 270e3) { partial = true; row.note = 'Stopped early (Google time limit): run it again to finish.'; break; }
+          var sub = subs[i], st = mine[byUser[sub.userId]];
+          if (!st) continue;
+          var ns = nodes.map(function (n) { return st.state.nodes[n.id]; }).filter(Boolean);
+          var done = ns.some(function (x) { return x.status === 'done'; });
+          if (!done) { if (ns.some(function (x) { return x.status === 'submitted'; })) row.waiting++; else row.notDone++; continue; }
+          var needReturn = !!args.returnGrades && sub.state !== 'RETURNED';
+          if (sub.assignedGrade === cw.maxPoints && !needReturn) { row.same++; continue; }
+          try {
+            if (sub.assignedGrade !== cw.maxPoints) { gc.setGrade(cls.courseId, posted[t].id, sub.id, cw.maxPoints); row.graded++; } else row.same++;
+            if (needReturn) { gc.returnSubmission(cls.courseId, posted[t].id, sub.id); row.returned++; }
+          } catch (e) {
+            if (/^OUTSIDE/.test(e.message)) { row.note = 'Google won’t let Scratch Quest grade this assignment because it was not posted from Scratch Quest. Post the quest from here to grade it automatically.'; break; }
+            row.failed++; row.note = String(e.message).slice(0, 160);
+          }
+        }
+      });
+      return { results: out, partial: partial, returned: !!args.returnGrades };
+    },
+
     // "Undo" after a sync: put the students that sync took out back into the class
     classroomRestore: function (user, args) {
       requireTeacher(user);
@@ -173,7 +221,7 @@ function SQ_CLASSROOM(store, gc) {
         if (points) cw.maxPoints = points;
         if (due) { cw.dueDate = due.dueDate; cw.dueTime = due.dueTime; }
         var made = gc.createCourseWork(cls.courseId, cw);
-        cls.posted[t] = { id: made.id, link: made.link || '', state: state, at: now() };
+        cls.posted[t] = { id: made.id, link: made.link || '', state: state, at: now(), points: points };
         results.push({ tier: t, posted: true, link: made.link || '' });
       });
       store.saveClass(cls);
