@@ -86,7 +86,7 @@ const ctx = {
         create: (body, courseId) => { const t = { courseId, name: body.name, topicId: 'topic' + (created.topics.length + 1) }; created.topics.push(t); return t; }
       },
       CourseWork: {
-        create: (cw, courseId) => { const id = 'cw' + (created.coursework.length + 1); created.coursework.push(Object.assign({ courseId, id }, cw)); return { id, alternateLink: 'https://classroom.google.com/c/' + courseId + '/a/' + id }; },
+        create: (cw, courseId) => { const id = 'cw' + (created.cwSeq = (created.cwSeq || 0) + 1); created.coursework.push(Object.assign({ courseId, id }, cw)); return { id, alternateLink: 'https://classroom.google.com/c/' + courseId + '/a/' + id }; },
         get: (courseId, id) => { const w = created.coursework.find(c => c.id === id); if (!w) throw new Error('not found'); return w; },
         // a pretend gradebook: one submission per rostered student; flags.foreignWork makes Google refuse grading
         StudentSubmissions: {

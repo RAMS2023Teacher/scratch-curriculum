@@ -130,6 +130,23 @@ function SQ_CLASSROOM(store, gc) {
         removed: removed, held: hold ? gone.map(function (s) { return { email: s.email, name: s.name }; }) : [], holdWhy: hold };
     },
 
+    // Look at each posted assignment in Classroom: forget the ones deleted there (so they can be posted again),
+    // and pick up changes made in Classroom (published, points, due date)
+    classroomCheck: function (user, args) {
+      requireTeacher(user);
+      var cls = findClass(args.classId);
+      if (!cls || !cls.courseId) err('Link this class to Google Classroom first.');
+      var gone = [], changed = 0;
+      Object.keys(cls.posted || {}).forEach(function (t) {
+        var p = cls.posted[t], w = gc.getCourseWork(cls.courseId, p.id);
+        if (!w) { gone.push(Number(t)); delete cls.posted[t]; return; }
+        if (w.state !== p.state || (w.maxPoints || 0) !== (p.points || 0) || (w.due || '') !== (p.due || '')) { p.state = w.state; p.points = w.maxPoints || 0; p.due = w.due || ''; changed++; }
+        if (w.link) p.link = w.link;
+      });
+      store.saveClass(cls);
+      return { gone: gone, changed: changed, posted: cls.posted };
+    },
+
     // Remember this class's posting choices (topic, unit number, label, points, publish) as they are typed
     classroomPrefs: function (user, args) {
       requireTeacher(user);
@@ -162,6 +179,7 @@ function SQ_CLASSROOM(store, gc) {
         out.push(row);
         if (partial || now() - started > 270e3) { partial = true; row.note = 'Not sent yet: run it again to finish.'; return; }
         var cw = gc.getCourseWork(cls.courseId, posted[t].id);
+        if (!cw) { row.note = 'This assignment was deleted in Classroom. Post the quest again, then send grades.'; return; }
         row.points = cw.maxPoints;
         if (!cw.maxPoints) { row.note = 'This assignment has no points in Classroom, so there is no grade to send. Give it points in Classroom first.'; return; }
         if (cw.state === 'DRAFT') { row.note = 'This assignment is still a draft in Classroom. Assign it first.'; return; }
@@ -244,7 +262,11 @@ function SQ_CLASSROOM(store, gc) {
       var label = function (t) { return (word ? word + ' ' : '') + (unit ? unit + '.' : '') + t; };
       var results = [];
       tiers.sort(function (a, b) { return a - b; }).forEach(function (t) {
-        if (cls.posted[t] && !args.repost) { results.push({ tier: t, skipped: true, link: cls.posted[t].link }); return; }
+        // already posted: post again only if the assignment was deleted in Classroom (or the teacher asked to repost)
+        if (cls.posted[t] && !args.repost) {
+          if (gc.getCourseWork(cls.courseId, cls.posted[t].id)) { results.push({ tier: t, skipped: true, link: cls.posted[t].link }); return; }
+          delete cls.posted[t];
+        }
         var nodes = R.NODES.filter(function (n) { return n.tier === t; });
         var fork = nodes.length > 1;
         var desc = fork

@@ -68,7 +68,7 @@ function setup() {
   }
 }
 
-var CLASSROOM_ACTIONS_ = { classroomCourses: 1, classroomImport: 1, classroomPost: 1, classroomUnlink: 1, classroomRestore: 1, classroomGrades: 1, classroomPrefs: 1 };
+var CLASSROOM_ACTIONS_ = { classroomCourses: 1, classroomImport: 1, classroomPost: 1, classroomUnlink: 1, classroomRestore: 1, classroomGrades: 1, classroomPrefs: 1, classroomCheck: 1 };
 var NO_LOCK_ = { translate: 1, reportBug: 1, askHelp: 0, classroomGrades: 1 };
 var READ_ONLY_ = { bootstrap: 1, classView: 1, teacherData: 1, classroomCourses: 1, lessons: 1, classScreen: 1, arcade: 1, arcadeBoardFor: 1, myHelp: 1, helpList: 1, bugList: 1, pendingReviews: 1 };
 
@@ -175,8 +175,10 @@ function classroomAdapter_() {
     // ---- grades
     getCourseWork: function (courseId, id) {
       return call(function () {
-        var w = Classroom.Courses.CourseWork.get(courseId, id);
-        return { maxPoints: w.maxPoints || 0, state: w.state || '', title: w.title || '' };
+        try { var w = Classroom.Courses.CourseWork.get(courseId, id); }
+        catch (e) { if (/not ?found|404|requested entity/i.test(String(e && e.message || e))) return null; throw e; } // deleted in Classroom
+        if (!w || w.state === 'DELETED') return null;
+        return { maxPoints: w.maxPoints || 0, state: w.state || '', title: w.title || '', link: w.alternateLink || '', due: w.dueDate ? w.dueDate.year + '-' + ('0' + w.dueDate.month).slice(-2) + '-' + ('0' + w.dueDate.day).slice(-2) : '' };
       });
     },
     listSubmissions: function (courseId, cwId) {

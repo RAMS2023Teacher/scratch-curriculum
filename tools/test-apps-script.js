@@ -151,6 +151,29 @@ test('student work shows in the Progress tab, and only teachers can approve', ()
   assert.strictEqual(row[header.indexOf('Q1 Hello, Sprite!')], '✔');
   assert.strictEqual(row[1], 'Maya L.');
 });
+test('a quest deleted in Classroom can be posted again; one still there is never copied', () => {
+  const n0 = created.coursework.length;
+  const posted = as(T, 'teacherData').classes.find(c => c.id === classId).posted;
+  const id3 = posted[3].id;
+  // still in Classroom: ticking it again does not make a copy
+  let r = as(T, 'classroomPost', { classId, tiers: [3] });
+  assert.ok(r.results[0].skipped); assert.strictEqual(created.coursework.length, n0);
+  // the teacher deletes it in Classroom: posting it again makes a new assignment
+  created.coursework.splice(created.coursework.findIndex(w => w.id === id3), 1);
+  r = as(T, 'classroomPost', { classId, tiers: [3] });
+  assert.ok(r.results[0].posted);
+  const now3 = as(T, 'teacherData').classes.find(c => c.id === classId).posted[3];
+  assert.notStrictEqual(now3.id, id3);
+  // Check Classroom: forgets deleted ones and picks up changes made in Classroom
+  const w3 = created.coursework.find(w => w.id === now3.id); w3.state = 'PUBLISHED';
+  const id5 = posted[5].id; created.coursework.splice(created.coursework.findIndex(w => w.id === id5), 1);
+  const ck = as(T, 'classroomCheck', { classId });
+  assert.deepStrictEqual(ck.gone, [5]);
+  assert.strictEqual(ck.posted[3].state, 'PUBLISHED');
+  assert.ok(!ck.posted[5]);
+  assert.throws(() => as('maya.lopez@school.org', 'classroomCheck', { classId }), /Teachers only/);
+  as(T, 'classroomPost', { classId, tiers: [5] }); // put it back for the tests that follow
+});
 test('send grades: approved quests get full points on the student’s own Classroom submission; nothing else is touched', () => {
   const q1 = created.coursework[0];
   assert.throws(() => as('maya.lopez@school.org', 'classroomGrades', { classId }), /Teachers only/);

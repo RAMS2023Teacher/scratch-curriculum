@@ -2623,11 +2623,12 @@
         for (var t = 1; t <= R.MAX_TIER; t++) {
           var p = posted[t];
           // each quest has its own due date box (shown once the quest is ticked)
-          h += '<div class="gc-tier' + (p ? ' posted' : '') + '"><label class="gc-pick"><input type="checkbox" name="t' + t + '"' + (p ? ' disabled' : '') + '><span class="gc-num">' + (c.gcUnit ? esc(c.gcUnit) + '.' : '') + t + '</span><span class="gc-t">' + tierTitleUI(t) + '</span><span class="gc-pts' + (R.tierIsProject(t) ? ' proj' : '') + '" data-proj="' + (R.tierIsProject(t) ? 1 : 0) + '">' + (p && p.points ? p.points : R.tierIsProject(t) ? c.gcPointsProject : c.gcPoints) + ' pts</span></label>' +
+          h += '<div class="gc-tier' + (p ? ' posted' : '') + '"><label class="gc-pick"' + (p ? ' title="Already posted. Tick it to post it again if you deleted it in Classroom (it won’t make a copy if it is still there)."' : '') + '><input type="checkbox" name="t' + t + '"' + (p ? ' data-posted="1"' : '') + '><span class="gc-num">' + (c.gcUnit ? esc(c.gcUnit) + '.' : '') + t + '</span><span class="gc-t">' + tierTitleUI(t) + '</span><span class="gc-pts' + (R.tierIsProject(t) ? ' proj' : '') + '" data-proj="' + (R.tierIsProject(t) ? 1 : 0) + '">' + (p && p.points ? p.points : R.tierIsProject(t) ? c.gcPointsProject : c.gcPoints) + ' pts</span></label>' +
             (p ? '<span class="gc-done"><a class="small" href="' + esc(p.link || '#') + '" target="_blank" rel="noopener">' + (p.state === 'PUBLISHED' ? '<svg class="i"><use href="#i-check-circle"/></svg> Posted' : '<svg class="i"><use href="#i-pencil"/></svg> Draft') + ' <svg class="i"><use href="#i-external"/></svg></a>' + (p.due ? '<span class="small muted">due ' + esc(fmtDue(p.due)) + '</span>' : '') + '</span>'
               : '<label class="gc-due"><span>Due</span><input type="date" name="d' + t + '" aria-label="Due date for quest ' + t + '"></label>') + '</div>';
         }
-        h += '</div><div class="row gc-opts"><button type="button" class="btn small ghost" data-act="gc-select" data-n="5">Select the next 5</button>' +
+        h += '</div>' + (Object.keys(posted).length ? '<p class="small muted gc-check-row">Deleted an assignment in Classroom? Tick it and post again, or <button type="button" class="btn small" data-act="gc-check" data-class="' + c.id + '"><svg class="i"><use href="#i-refresh"/></svg> Check Classroom</button> to unlock deleted ones and pick up changes made there.</p>' : '') +
+          '<div class="row gc-opts"><button type="button" class="btn small ghost" data-act="gc-select" data-n="5">Select the next 5</button>' +
           '<label class="switch"><input type="checkbox" name="publish" data-act="gc-pref"' + (c.gcPublish ? ' checked' : '') + '> Publish now (otherwise saved as drafts for you to review)</label>' +
           '<label title="Points for each lesson quest">Lesson points <input type="number" name="lessonPoints" min="0" max="1000" class="tiny-input" data-act="gc-pref" value="' + esc(c.gcPoints) + '"></label>' +
           '<label title="Points for a quest that finishes a project (Part 2 of a project, Capstone, Showcase)">Project points <input type="number" name="projectPoints" min="0" max="1000" class="tiny-input" data-act="gc-pref" value="' + esc(c.gcPointsProject) + '"></label>' +
@@ -3007,6 +3008,14 @@
       qf.removeAttribute('data-auto'); SQ_SOUND.play('tap');
       return;
     }
+    if (act === 'gc-check') {
+      t.disabled = true; t.innerHTML = '<span class="spinner sm"></span> Checking…';
+      call('classroomCheck', { classId: t.getAttribute('data-class') }).then(function (r) {
+        toast(r.gone.length ? '<svg class="i"><use href="#i-refresh"/></svg> <div>' + r.gone.length + ' deleted in Classroom: ' + r.gone.map(function (x) { return 'Quest ' + x; }).join(', ') + '. Tick them and post again.</div>' : '<svg class="i"><use href="#i-check-circle"/></svg> Everything posted is still in Classroom' + (r.changed ? ' (' + r.changed + ' updated from Classroom)' : '') + '.');
+        return loadTeacher();
+      }).then(function () { var y = window.scrollY; render(); window.scrollTo(0, y); }).catch(function () { render(); });
+      return;
+    }
     if (act === 'gc-grades') { gcSendGrades(t.getAttribute('data-class'), t); return; }
     if (act === 'gc-undo') {
       t.disabled = true;
@@ -3027,7 +3036,7 @@
       return;
     }
     if (act === 'gc-select') {
-      var boxes = Array.prototype.filter.call(document.querySelectorAll('.gc-tier input[type=checkbox]'), function (x) { return !x.disabled; });
+      var boxes = Array.prototype.filter.call(t.closest('form').querySelectorAll('.gc-tier input[type=checkbox]'), function (x) { return !x.disabled && !x.hasAttribute('data-posted'); });
       boxes.forEach(function (x, i) { x.checked = i < +t.getAttribute('data-n'); });
       return;
     }
@@ -3370,8 +3379,9 @@
       if (!tiers.length) { toast('Tick at least one quest to post.'); done(); return; }
       var dues = {}; tiers.forEach(function (x) { if (v['d' + x]) dues[x] = v['d' + x]; });
       p = call('classroomPost', { classId: f.getAttribute('data-class'), tiers: tiers, publish: !!v.publish, lessonPoints: v.lessonPoints, projectPoints: v.projectPoints, due: v.due, dues: dues, topic: v.topic, unit: v.unit, word: v.word }).then(function (r) {
-        var n = r.results.filter(function (x) { return x.posted; }).length;
-        toast('<svg class="i"><use href="#i-upload"/></svg> Posted ' + n + ' quest' + (n === 1 ? '' : 's') + ' to Classroom' + (v.publish ? '' : ' as drafts') + '.');
+        var n = r.results.filter(function (x) { return x.posted; }).length, still = r.results.filter(function (x) { return x.skipped; }).map(function (x) { return x.tier; });
+        if (still.length) toast('Still in Classroom, so not posted again: Quest ' + still.join(', '));
+        if (n || !still.length) toast('<svg class="i"><use href="#i-upload"/></svg> Posted ' + n + ' quest' + (n === 1 ? '' : 's') + ' to Classroom' + (v.publish ? '' : ' as drafts') + '.');
         return loadTeacher().then(render);
       });
     } else if (kind === 'delete-class') p = call('deleteClass', { id: f.getAttribute('data-id'), confirm: v.confirm }).then(function (r) {
