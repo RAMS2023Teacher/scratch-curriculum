@@ -1636,6 +1636,49 @@ kbd { display: inline-block; padding: 0 6px; border-radius: 5px; border: 1px sol
 .wiz-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 6px 10px; border-radius: 8px; background: var(--bg); }
 .wiz-list .row { gap: 6px; }
 
+/* ---- Feature Cards and the Build Kit ---- */
+.chip-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 4px; }
+.chip-tab { padding: 6px 14px; border-radius: 999px; background: var(--card); box-shadow: var(--shadow); font-weight: 800; text-decoration: none; color: var(--ink); }
+.chip-tab.on { background: var(--brand); color: #fff; }
+.fc-h { display: flex; align-items: center; gap: 10px; margin: 22px 0 8px; font-size: 1.3rem; }
+.fc-h::before { content: ""; width: 14px; height: 14px; border-radius: 4px; background: var(--cc); }
+.fc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.fc-tile { background: var(--card); border-radius: 14px; box-shadow: var(--shadow); border-top: 8px solid var(--cc); display: flex; flex-direction: column; overflow: hidden; }
+.fc-open { all: unset; cursor: pointer; display: flex; flex-direction: column; gap: 4px; padding: 12px 14px 8px; flex: 1; }
+.fc-open:focus-visible { outline: 3px solid var(--brand); outline-offset: -3px; }
+.fc-cat { font-size: .72rem; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; color: var(--cc); }
+.fc-t { font-family: var(--display); font-weight: 400; font-size: 1.15rem; line-height: 1.2; }
+.fc-what { font-size: .9rem; color: var(--muted); }
+.fc-lv { color: #f5a623; letter-spacing: 2px; font-size: .95rem; }
+.fc-lv .off { color: var(--line); }
+.fc-add { margin: 0 12px 12px; }
+.fc-in { margin: 0 12px 12px; font-weight: 800; font-size: .85rem; color: #188a4b; }
+.fc-card { border-top: 10px solid var(--cc); margin: -28px -28px 0; padding: 22px 28px 0; border-radius: 12px 12px 0 0; }
+.fc-head { display: flex; justify-content: space-between; align-items: center; }
+.fc-card h2 { margin: 4px 0; }
+.fc-card .fc-what.big { font-size: 1.05rem; color: var(--ink); }
+.fc-steps { margin: 10px 0; padding-left: 22px; font-weight: 600; }
+.fc-steps li { margin: 4px 0; }
+.fc-twist { background: #fff3c4; color: #5c3d00; border-radius: 10px; padding: 10px 14px; margin: 10px 0; }
+.kit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; margin-top: 12px; }
+.kit-pick { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 22px 16px; border-radius: 16px; background: var(--card); border: 3px solid var(--line); cursor: pointer; font: inherit; color: var(--ink); box-shadow: var(--shadow); }
+.kit-pick:hover { border-color: var(--brand); }
+.kit-pick b { font-family: var(--display); font-weight: 400; font-size: 1.3rem; }
+.kit-pick span:last-child { color: var(--muted); font-size: .92rem; }
+.kit-ico { font-size: 2.2rem; line-height: 1; }
+.kit-head { display: flex; align-items: center; gap: 14px; }
+.kit-head b, .kit-head span { display: block; }
+.my-feats { list-style: none; padding: 0; margin: 8px 0; display: flex; flex-direction: column; gap: 6px; }
+.my-feats li { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; background: var(--bg); border-left: 6px solid var(--cc); }
+.my-feats li .linklike { flex: 1; text-align: left; font-weight: 800; }
+.my-feats li.done .linklike { text-decoration: line-through; opacity: .7; }
+.my-feats .check { margin: 0; }
+.icon-x { border: 0; background: none; font-size: 1.3rem; cursor: pointer; color: var(--muted); padding: 0 4px; }
+.build-box { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; border: 2px solid var(--brand); background: var(--bg); border-radius: 12px; padding: 10px 14px; margin: 12px 0; }
+.build-box .grow { min-width: 200px; flex: 1; }
+.build-box b, .build-box .grow span { display: block; }
+.gr-kit .chip { margin: 2px; }
+
 </style>
 
 <div id="app"><div style="padding:60px 16px;text-align:center;font:18px/1.5 system-ui,sans-serif;color:#555">Loading Scratch Quest…</div></div>
@@ -12573,6 +12616,17 @@ function SQ_SERVICE(store) {
       return { done: done, failed: failed };
     },
 
+    // ---------------------------------------------------------- Build Kit (Feature Cards)
+    // What the student is making, which must-haves they ticked, and the feature cards they picked (0 planned, 1 built)
+    saveBuild: function (user, args) {
+      var st = requireStudent(user), b = args.build || {}, out = { kind: '', must: [], cards: {} };
+      if (['game', 'story', 'app', 'art'].indexOf(b.kind) >= 0) out.kind = b.kind;
+      (b.must || []).slice(0, 8).forEach(function (v, i) { out.must[i] = !!v; });
+      Object.keys(b.cards || {}).slice(0, 30).forEach(function (id) { if (/^[a-z0-9-]{1,24}$/.test(id)) out.cards[id] = b.cards[id] ? 1 : 0; });
+      st.state.build = out;
+      return { student: persist(st) };
+    },
+
     // ---------------------------------------------------------- testing out of a starter quest
     // A student who already knows the skills answers a harder check. Passing marks the steps and quick
     // checks done; the student still builds the proof project and turns it in for review. One try per quest.
@@ -13579,6 +13633,214 @@ var SQ_UBD = {
 };
 
 
+/* Scratch Quest — Feature Cards and Build Kits.
+ * Feature Cards work like Scratch's Coding Cards: one feature per card, a few steps, the blocks,
+ * and a "Level it up" twist. Build Kits say what a project of each kind must have, and point to
+ * cards that fit it. Students pick cards for their own build (Capstone, or any time after Quest 5).
+ * Card fields: id, kinds (game|story|app|art|any), cat, level (1-3), title, what, steps[], blocks, twist
+ * Blocks are scratchblocks text (checked by tools/validate.js).
+ */
+var SQ_CARDS = (function () {
+  var CATS = {
+    move:  { name: 'Move',          color: '#4c97ff' },
+    score: { name: 'Score & Win',   color: '#ff8c1a' },
+    danger:{ name: 'Challenge',     color: '#e0457b' },
+    look:  { name: 'Look & Sound',  color: '#9966ff' },
+    story: { name: 'Story',         color: '#2fa36b' },
+    tool:  { name: 'Buttons & Data', color: '#0fa5b4' },
+    polish:{ name: 'Polish',        color: '#cc8a00' }
+  };
+  var KITS = {
+    game: { name: 'Game', icon: '🎮', pitch: 'Something to do, a way to win, and something in your way.',
+      must: ['Controls: the player moves with keys or the mouse', 'A goal: a way to score or win', 'A challenge: something to avoid, or a timer', 'An ending: a win or game over screen', 'The green flag resets everything'],
+      cards: ['arrow-move', 'score', 'falling', 'enemy-chase', 'patrol', 'timer', 'lives', 'jump', 'levels', 'end-screens', 'title-screen', 'power-up', 'shoot', 'high-score', 'speed-up'] },
+    story: { name: 'Story', icon: '📖', pitch: 'Characters, scenes, and a beginning, middle and end.',
+      must: ['At least 2 characters who talk to each other', 'At least 2 scenes (backdrops)', 'A beginning, a middle and an end', 'The viewer does something: clicks, types or chooses', 'The green flag starts the story from the beginning'],
+      cards: ['talk', 'scene', 'walk-in', 'ask-name', 'choice', 'fade', 'animate', 'music', 'title-screen'] },
+    app: { name: 'App or quiz', icon: '📱', pitch: 'A tool that helps someone do one thing.',
+      must: ['A clear job: it helps the user do one thing', 'Buttons or questions the user uses', 'It reacts to what the user does', 'Instructions on the screen', 'The green flag resets everything'],
+      cards: ['button', 'quiz', 'ask-name', 'random-pick', 'list-save', 'draw', 'scene', 'sound-fx', 'instructions'] },
+    art: { name: 'Animation or music', icon: '🎨', pitch: 'Things that move, change and make sound, on their own.',
+      must: ['At least 2 sprites that move', 'A costume animation', 'Sound or music', 'It loops, or it has a clear ending', 'The green flag starts it from the beginning'],
+      cards: ['animate', 'walk-in', 'fade', 'music', 'draw', 'scene', 'spin-grow', 'sound-fx'] }
+  };
+  var CARDS = [
+    // ---- move
+    { id: 'arrow-move', kinds: ['game'], cat: 'move', level: 1, title: 'Move with the arrow keys',
+      what: 'The player glides smoothly while you hold an arrow key.',
+      steps: ['Pick your Player sprite.', 'Build the script below.', 'Add up and down the same way.'],
+      blocks: 'when green flag clicked\nforever\nif <key (right arrow v) pressed?> then\nchange x by (5)\nend\nif <key (left arrow v) pressed?> then\nchange x by (-5)\nend\nend',
+      twist: 'Use a speed variable instead of 5, so a power-up can make you faster.' },
+    { id: 'follow-mouse', kinds: ['game', 'art'], cat: 'move', level: 1, title: 'Follow the mouse',
+      what: 'A sprite chases your mouse pointer.',
+      steps: ['Pick a sprite.', 'Build the script.', 'Change 5 to make it faster or slower.'],
+      blocks: 'when green flag clicked\nforever\npoint towards (mouse-pointer v)\nmove (5) steps\nend',
+      twist: 'Use set rotation style left-right so it does not flip upside down.' },
+    { id: 'jump', kinds: ['game'], cat: 'move', level: 2, title: 'Jump',
+      what: 'Press space to jump up and come back down.',
+      steps: ['Pick your Player.', 'Build the script.', 'Try different numbers for a higher or faster jump.'],
+      blocks: 'when [space v] key pressed\nrepeat (10)\nchange y by (10)\nend\nrepeat (10)\nchange y by (-10)\nend',
+      twist: 'For real gravity, look back at Quest 10, Gravity & Jumping.' },
+    { id: 'walk-in', kinds: ['story', 'art'], cat: 'move', level: 1, title: 'Walk onto the stage',
+      what: 'A character walks in from the side, animating as they go.',
+      steps: ['Pick a sprite with walking costumes.', 'Build both scripts.', 'Change 2 secs to walk faster or slower.'],
+      blocks: 'when green flag clicked\ngo to x: (-240) y: (-100)\nglide (2) secs to x: (0) y: (-100)\n\nwhen green flag clicked\nrepeat (20)\nnext costume\nwait (0.1) seconds\nend',
+      twist: 'Make a second character walk in from the right while the first one waits.' },
+    // ---- score & win
+    { id: 'score', kinds: ['game', 'app'], cat: 'score', level: 1, title: 'Keep score',
+      what: 'Catch the star, get a point, and the star jumps somewhere new.',
+      steps: ['Make a variable called score.', 'Put this script on the Star sprite.', 'Check that score goes back to 0 on the green flag.'],
+      blocks: 'when green flag clicked\nset [score v] to (0)\nforever\nif <touching (Player v)?> then\nchange [score v] by (1)\ngo to (random position v)\nend\nend',
+      twist: 'Play a sound each time you score.' },
+    { id: 'timer', kinds: ['game', 'app'], cat: 'score', level: 2, title: 'Countdown timer',
+      what: 'A clock counts down, and the game ends at 0.',
+      steps: ['Make a variable called time.', 'Put this on the Stage.', 'Make a script that reacts when it hears game over.'],
+      blocks: 'when green flag clicked\nset [time v] to (30)\nrepeat until <(time) = (0)>\nwait (1) seconds\nchange [time v] by (-1)\nend\nbroadcast (game over v)',
+      twist: 'Give the player 5 extra seconds when they catch a clock.' },
+    { id: 'levels', kinds: ['game'], cat: 'score', level: 2, title: 'Next level',
+      what: 'Reach a goal and the game moves to a new backdrop.',
+      steps: ['Paint a backdrop for each level.', 'Make a variable called level.', 'Broadcast next level when the player reaches the goal.'],
+      blocks: 'when I receive [next level v]\nchange [level v] by (1)\nswitch backdrop to (next backdrop v)\ngo to x: (-200) y: (-150)',
+      twist: 'Make each level faster: use level in your speed numbers.' },
+    { id: 'end-screens', kinds: ['game'], cat: 'score', level: 2, title: 'Win and Game Over screens',
+      what: 'Show a big message when the game ends.',
+      steps: ['Paint a You Win backdrop and a Game Over backdrop.', 'Broadcast win or game over from your game.', 'Put these scripts on the Stage.'],
+      blocks: 'when I receive [game over v]\nswitch backdrop to (Game Over v)\nstop [all v]\n\nwhen I receive [win v]\nswitch backdrop to (You Win v)\nstop [all v]',
+      twist: 'Show the final score on the end screen.' },
+    { id: 'high-score', kinds: ['game'], cat: 'score', level: 3, title: 'High score',
+      what: 'Remember the best score ever played.',
+      steps: ['Make a variable called high score.', 'Do NOT reset it on the green flag.', 'Run this check when the game ends.'],
+      blocks: 'when I receive [game over v]\nif <(score) > (high score)> then\nset [high score v] to (score)\nsay [New high score!] for (2) seconds\nend',
+      twist: 'Ask the player for their name and save it next to the high score.' },
+    // ---- challenge
+    { id: 'enemy-chase', kinds: ['game'], cat: 'danger', level: 2, title: 'An enemy that chases you',
+      what: 'An enemy slowly follows the player.',
+      steps: ['Add an Enemy sprite.', 'Build the script.', 'Keep the speed low, or the game is too hard!'],
+      blocks: 'when green flag clicked\ngo to x: (200) y: (150)\nforever\npoint towards (Player v)\nmove (2) steps\nend',
+      twist: 'Make the enemy speed up a little every 10 seconds.' },
+    { id: 'patrol', kinds: ['game'], cat: 'danger', level: 1, title: 'An enemy that patrols',
+      what: 'An enemy walks back and forth.',
+      steps: ['Add an Enemy sprite.', 'Build the script.', 'Put it where the player must get past it.'],
+      blocks: 'when green flag clicked\nset rotation style [left-right v]\nforever\nmove (4) steps\nif on edge, bounce\nend',
+      twist: 'Add a second patroller that moves up and down instead.' },
+    { id: 'lives', kinds: ['game'], cat: 'danger', level: 2, title: 'Lives',
+      what: 'Lose a life when you get hit. At 0, game over.',
+      steps: ['Make a variable called lives.', 'Put this on the Player.', 'The wait stops you losing all your lives at once.'],
+      blocks: 'when green flag clicked\nset [lives v] to (3)\nforever\nif <touching (Enemy v)?> then\nchange [lives v] by (-1)\nwait (1) seconds\nend\nif <(lives) = (0)> then\nbroadcast (game over v)\nend\nend',
+      twist: 'Flash the player (ghost effect) while they are safe after a hit.' },
+    { id: 'falling', kinds: ['game'], cat: 'danger', level: 2, title: 'Things fall from the sky',
+      what: 'Copies of a sprite fall from random spots (clones).',
+      steps: ['Pick the falling sprite.', 'Build both scripts on it.', 'Add a touching check to catch or dodge them.'],
+      blocks: 'when green flag clicked\nhide\nforever\ncreate clone of (myself v)\nwait (1) seconds\nend\n\nwhen I start as a clone\ngo to x: (pick random (-220) to (220)) y: (180)\nshow\nrepeat until <(y position) < (-170)>\nchange y by (-5)\nend\ndelete this clone',
+      twist: 'Make some clones fall faster by picking a random speed.' },
+    { id: 'shoot', kinds: ['game'], cat: 'danger', level: 3, title: 'Shoot',
+      what: 'Press space to fire a laser from the player.',
+      steps: ['Paint a small Laser sprite.', 'Put both scripts on the Laser.', 'Make enemies hide when they touch the Laser.'],
+      blocks: 'when green flag clicked\nhide\n\nwhen [space v] key pressed\ncreate clone of (myself v)\n\nwhen I start as a clone\ngo to (Player v)\nshow\nrepeat until <touching (edge v)?>\nchange y by (10)\nend\ndelete this clone',
+      twist: 'Add a short wait so players cannot fire too fast.' },
+    { id: 'power-up', kinds: ['game'], cat: 'danger', level: 2, title: 'Power-up',
+      what: 'Touch a power-up to grow for 5 seconds.',
+      steps: ['Add a power-up sprite.', 'Put this script on the Player.', 'Make the power-up hide after it is used.'],
+      blocks: 'when green flag clicked\nforever\nif <touching (Power Up v)?> then\nchange size by (20)\nwait (5) seconds\nset size to (100) %\nend\nend',
+      twist: 'Make a power-up that slows the enemies down instead.' },
+    { id: 'speed-up', kinds: ['game'], cat: 'danger', level: 2, title: 'Faster and faster',
+      what: 'The game gets harder the longer you play.',
+      steps: ['Make a variable called speed.', 'Use speed in your move or change y blocks.', 'Put this on the Stage.'],
+      blocks: 'when green flag clicked\nset [speed v] to (3)\nforever\nwait (5) seconds\nchange [speed v] by (1)\nend',
+      twist: 'Show a message like Faster! each time the speed goes up.' },
+    // ---- look & sound
+    { id: 'animate', kinds: ['story', 'art', 'game'], cat: 'look', level: 1, title: 'Costume animation',
+      what: 'Switch costumes quickly to make a sprite look alive.',
+      steps: ['Pick a sprite with 2 or more costumes, or paint them.', 'Build the script.', 'Try different wait times.'],
+      blocks: 'when green flag clicked\nforever\nnext costume\nwait (0.2) seconds\nend',
+      twist: 'Only animate while the sprite is moving.' },
+    { id: 'fade', kinds: ['story', 'art'], cat: 'look', level: 2, title: 'Fade in',
+      what: 'A sprite slowly appears like magic.',
+      steps: ['Pick a sprite.', 'Build the script.', 'Use change ghost effect by 5 to fade OUT.'],
+      blocks: 'when green flag clicked\nset [ghost v] effect to (100)\nshow\nrepeat (20)\nchange [ghost v] effect by (-5)\nend',
+      twist: 'Fade one scene out and the next one in.' },
+    { id: 'spin-grow', kinds: ['art', 'app'], cat: 'look', level: 1, title: 'Spin and grow when clicked',
+      what: 'Click a sprite and it does a little dance.',
+      steps: ['Pick a sprite.', 'Build the script.', 'The last block puts it back, so it works every time.'],
+      blocks: 'when this sprite clicked\nrepeat (10)\nturn cw (36) degrees\nchange size by (5)\nend\nset size to (100) %',
+      twist: 'Add a color effect and clear graphic effects at the end.' },
+    { id: 'music', kinds: ['story', 'art', 'game'], cat: 'look', level: 1, title: 'Background music',
+      what: 'Music plays the whole time.',
+      steps: ['Click the Stage, then the Sounds tab.', 'Choose a loop from the Loops category.', 'Put this on the Stage.'],
+      blocks: 'when green flag clicked\nforever\nplay sound (Dance Around v) until done\nend',
+      twist: 'Change the music when the scene changes.' },
+    { id: 'sound-fx', kinds: ['game', 'app', 'art'], cat: 'look', level: 1, title: 'Sound effects',
+      what: 'Play a sound when something happens.',
+      steps: ['Add a sound to the sprite.', 'Find the moment (scoring, clicking, getting hit).', 'Put start sound there.'],
+      blocks: 'when this sprite clicked\nstart sound (Pop v)\nsay [Click!] for (0.5) seconds',
+      twist: 'Use change pitch effect so each click sounds a little higher.' },
+    // ---- story
+    { id: 'talk', kinds: ['story'], cat: 'story', level: 1, title: 'Two characters talk',
+      what: 'One character speaks, then the other answers.',
+      steps: ['Add two characters.', 'Put the first script on character 1.', 'Put the when I receive script on character 2.'],
+      blocks: 'when green flag clicked\nsay [Hi! Where are we?] for (2) seconds\nbroadcast (your turn v)\n\nwhen I receive [your turn v]\nsay [I think we are lost!] for (2) seconds',
+      twist: 'Keep the talk going with a second message back and forth.' },
+    { id: 'scene', kinds: ['story', 'app', 'art'], cat: 'story', level: 1, title: 'Change the scene',
+      what: 'Switch backdrops, and sprites show or hide for each scene.',
+      steps: ['Add two backdrops and name them.', 'Switch backdrop when the scene should change.', 'Each sprite decides if it is in that scene.'],
+      blocks: 'when green flag clicked\nswitch backdrop to (Forest v)\nwait (4) seconds\nswitch backdrop to (Castle v)\n\nwhen backdrop switches to [Castle v]\nshow\nsay [Welcome to my castle!] for (2) seconds',
+      twist: 'Move to the next scene with a click instead of a wait.' },
+    { id: 'ask-name', kinds: ['story', 'app'], cat: 'story', level: 1, title: 'Ask the player’s name',
+      what: 'A character asks your name and uses it.',
+      steps: ['Pick a character.', 'Build the script.', 'The space inside Hello matters!'],
+      blocks: 'when green flag clicked\nask [What is your name?] and wait\nsay (join [Hello, ] (answer)) for (2) seconds',
+      twist: 'Save the name in a variable and use it again later in the story.' },
+    { id: 'choice', kinds: ['story'], cat: 'story', level: 2, title: 'Let the reader choose',
+      what: 'The reader picks what happens next.',
+      steps: ['Plan two paths for your story.', 'Build the ask and the if else.', 'Make a script for each broadcast.'],
+      blocks: 'when green flag clicked\nask [Go left or right?] and wait\nif <(answer) = [left]> then\nbroadcast (path left v)\nelse\nbroadcast (path right v)\nend',
+      twist: 'Make a third path for answers you did not expect.' },
+    // ---- buttons & data
+    { id: 'button', kinds: ['app', 'story'], cat: 'tool', level: 1, title: 'Make a button',
+      what: 'A sprite that acts like a button you can press.',
+      steps: ['Paint a button sprite with words on it.', 'Build the script.', 'Make another sprite react to the message.'],
+      blocks: 'when this sprite clicked\nchange size by (-10)\nwait (0.1) seconds\nchange size by (10)\nbroadcast (button pressed v)',
+      twist: 'Make a second costume so the button changes color when pressed.' },
+    { id: 'quiz', kinds: ['app'], cat: 'tool', level: 2, title: 'Quiz question',
+      what: 'Ask a question and score a point for the right answer.',
+      steps: ['Make a variable called score.', 'Build the script.', 'Copy the if else for more questions.'],
+      blocks: 'when green flag clicked\nset [score v] to (0)\nask [What is 7 x 8?] and wait\nif <(answer) = [56]> then\nchange [score v] by (1)\nsay [Correct!] for (2) seconds\nelse\nsay [Not quite. It is 56.] for (2) seconds\nend',
+      twist: 'Tell the player their score at the end, like 3 out of 5.' },
+    { id: 'random-pick', kinds: ['app'], cat: 'tool', level: 1, title: 'Random picker',
+      what: 'Click to get a random answer, like a magic 8 ball.',
+      steps: ['Make a list called answers and type some in.', 'Build the script.', 'Click the sprite to try it.'],
+      blocks: 'when this sprite clicked\nsay (item (pick random (1) to (length of [answers v])) of [answers v]) for (2) seconds',
+      twist: 'Let the user add their own answers with ask and add to list.' },
+    { id: 'list-save', kinds: ['app'], cat: 'tool', level: 3, title: 'Save things in a list',
+      what: 'The user types things and your app remembers them.',
+      steps: ['Make a list called things.', 'Build the script.', 'Show the list on the Stage to see it grow.'],
+      blocks: 'when green flag clicked\ndelete all of [things v]\nrepeat (3)\nask [Name something you like] and wait\nadd (answer) to [things v]\nend\nsay (join [You like ] (item (1) of [things v])) for (2) seconds',
+      twist: 'Say how many things are in the list with length of.' },
+    { id: 'draw', kinds: ['app', 'art'], cat: 'tool', level: 2, title: 'Drawing pen',
+      what: 'Draw on the Stage with your mouse (Pen extension).',
+      steps: ['Add the Pen extension (bottom left button).', 'Build the script on a small sprite.', 'Press the mouse to draw.'],
+      blocks: 'when green flag clicked\nerase all\nforever\ngo to (mouse-pointer v)\nif <mouse down?> then\npen down\nelse\npen up\nend\nend',
+      twist: 'Change the pen color with number keys.' },
+    // ---- polish
+    { id: 'title-screen', kinds: ['game', 'story', 'any'], cat: 'polish', level: 2, title: 'Title screen',
+      what: 'Show the name of your project and wait for the player to start.',
+      steps: ['Paint a Title backdrop with your project’s name.', 'Put this on the Stage.', 'Start your game when you hear start.'],
+      blocks: 'when green flag clicked\nswitch backdrop to (Title v)\nwait until <key (space v) pressed?>\nswitch backdrop to (Level 1 v)\nbroadcast (start v)',
+      twist: 'Add a blinking Press space to start sprite.' },
+    { id: 'instructions', kinds: ['game', 'app', 'any'], cat: 'polish', level: 1, title: 'How to play',
+      what: 'Tell people how to use your project.',
+      steps: ['Add a sprite to be the helper.', 'Build the script.', 'Also type instructions in the project page.'],
+      blocks: 'when green flag clicked\nsay [Use the arrow keys to move.] for (3) seconds\nsay [Catch the stars and dodge the rocks!] for (3) seconds',
+      twist: 'Show the instructions only when the player presses the i key.' }
+  ];
+  var CARD = {};
+  CARDS.forEach(function (c) { CARD[c.id] = c; });
+  // which kit fits a quest branch
+  var KIT_FOR_BRANCH = { games: 'game', stories: 'story', apps: 'app' };
+  return { CATS: CATS, KITS: KITS, CARDS: CARDS, CARD: CARD, KIT_FOR_BRANCH: KIT_FOR_BRANCH };
+})();
+
+
 /* "New to this?" primer cards.
  * A lesson lists the skills it uses in `needs`. If the student hasn't finished any lesson that
  * teaches that skill (their path skipped it), the quest shows this short primer card right after
@@ -14026,7 +14288,7 @@ var SQ_SOUND = (function () {
 })();
 
 
-var SQ_BUILD = "2026-12-02T15:15";
+var SQ_BUILD = "2026-12-02T15:28";
 var SQ_BLOCKS_PT = {"commands":{"MOTION_MOVESTEPS":"mova %1 passos","MOTION_TURNRIGHT":"gire @turnRight %1 graus","MOTION_TURNLEFT":"gire @turnLeft %1 graus","MOTION_POINTINDIRECTION":"aponte para a direção %1","MOTION_POINTTOWARDS":"aponte para %1","MOTION_GOTOXY":"vá para x: %1 y: %2","MOTION_GOTO":"vá para %1","MOTION_GLIDESECSTOXY":"deslize por %1 segs. até x: %2 y: %3","MOTION_GLIDETO":"deslize por %1 segs. até %2","MOTION_CHANGEXBY":"adicione %1 a x","MOTION_SETX":"mude x para %1","MOTION_CHANGEYBY":"adicione %1 a y","MOTION_SETY":"mude y para %1","MOTION_SETROTATIONSTYLE":"defina o estilo de rotação para %1","LOOKS_SAYFORSECS":"diga %1 por %2 segundos","LOOKS_SAY":"diga %1","LOOKS_THINKFORSECS":"pense %1 por %2 segundos","LOOKS_THINK":"pense %1","LOOKS_SHOW":"mostre","LOOKS_HIDE":"esconda","LOOKS_SWITCHCOSTUMETO":"mude para a fantasia %1","LOOKS_NEXTCOSTUME":"próxima fantasia","LOOKS_NEXTBACKDROP_BLOCK":"próximo cenário","LOOKS_SWITCHBACKDROPTO":"mude para o cenário %1","LOOKS_SWITCHBACKDROPTOANDWAIT":"mude para o cenário %1 e espere","LOOKS_CHANGEEFFECTBY":"mude %2 ao efeito %1","LOOKS_SETEFFECTTO":"defina o efeito %1 como %2","LOOKS_CLEARGRAPHICEFFECTS":"remova os efeitos gráficos","LOOKS_CHANGESIZEBY":"mude %1 no tamanho","LOOKS_SETSIZETO":"defina o tamanho como %1 %","LOOKS_GOTOFRONTBACK":"vá para a camada %1","LOOKS_GOFORWARDBACKWARDLAYERS":"vá para %1 %2 camadas","SOUND_PLAY":"toque o som %1","SOUND_CHANGEEFFECTBY":"mude  %2 no efeito %1","SOUND_SETEFFECTO":"mude o efeito %1 para %2","SOUND_CLEAREFFECTS":"remova os efeitos sonoros","SOUND_PLAYUNTILDONE":"toque o som %1 até o fim","SOUND_STOPALLSOUNDS":"pare todos os sons","music.playDrumForBeats":"toque instrumento %1 por %2 batidas","music.restForBeats":"pausa por %1 batidas","music.playNoteForBeats":"toque a nota %1 por %2 batidas","music.setInstrument":"mudar instrumento para %1","SOUND_CHANGEVOLUMEBY":"mude volume em %1","SOUND_SETVOLUMETO":"mude o volume para %1%","music.changeTempo":"alterar ritmo por %1","music.setTempo":"ajuste ritmo para %1","pen.clear":"apague tudo","pen.stamp":"carimbe","pen.penDown":"use a caneta","pen.penUp":"levante a caneta","pen.setColor":"mude a cor da caneta para %1","pen.changeHue":"adicione %1 a cor da caneta","pen.setColorParam":"mude %1 da caneta para %2","pen.changeColorParam":"adicione %2 %1 da caneta","pen.setHue":"mude a cor da caneta para %1","pen.changeShade":"adicione %1 a tonalidade da caneta","pen.setShade":"mude a tonalidade da caneta para %1","pen.changeSize":"adicione %1 ao tamanho da caneta","pen.setSize":"mude o tamanho da caneta para %1","EVENT_WHENFLAGCLICKED":"quando @greenFlag for clicado","EVENT_WHENKEYPRESSED":"quando a tecla %1 for pressionada","EVENT_WHENTHISSPRITECLICKED":"quando este ator for clicado","EVENT_WHENSTAGECLICKED":"quando o palco for clicado","EVENT_WHENBACKDROPSWITCHESTO":"quando o cenário mudar para %1","EVENT_WHENGREATERTHAN":"quando %1 > %2","EVENT_WHENBROADCASTRECEIVED":"quando eu receber %1","EVENT_BROADCAST":"transmita %1","EVENT_BROADCASTANDWAIT":"transmita %1 e espere","CONTROL_WAIT":"espere %1 seg","CONTROL_REPEAT":"repita %1 vezes","CONTROL_FOREVER":"sempre","CONTROL_IF":"se %1 então","CONTROL_WAITUNTIL":"espere até que %1","CONTROL_REPEATUNTIL":"repita até que %1","CONTROL_STOP":"pare %1","CONTROL_STARTASCLONE":"quando eu começar como um clone","CONTROL_CREATECLONEOF":"crie clone de %1","CONTROL_DELETETHISCLONE":"apague este clone","SENSING_ASKANDWAIT":"pergunte %1 e espere","videoSensing.videoToggle":"mude vídeo para %1","videoSensing.setVideoTransparency":"ajuste transparência do vídeo para %1","videoSensing.whenMotionGreaterThan":"quando detectar sensor de vídeo > %1","SENSING_RESETTIMER":"zere o cronômetro","DATA_SETVARIABLETO":"mude %1 para %2","DATA_CHANGEVARIABLEBY":"adicione %2 a %1","DATA_SHOWVARIABLE":"mostre a variável %1","DATA_HIDEVARIABLE":"esconda a variável %1","DATA_ADDTOLIST":"adicione %1 a %2","DATA_DELETEOFLIST":"apague %1 de %2","DATA_DELETEALLOFLIST":"apague todos os itens de %1","MOTION_IFONEDGEBOUNCE":"se tocar na borda, volte","DATA_INSERTATLIST":"insira %1 na posição %2 de %3","DATA_REPLACEITEMOFLIST":"substitua o item %1 de %2 por %3","DATA_SHOWLIST":"mostre a lista %1","DATA_HIDELIST":"esconda a lista %1","SENSING_OF_XPOSITION":"posição x","SENSING_OF_YPOSITION":"posição y","SENSING_OF_DIRECTION":"direção","SENSING_OF_COSTUMENUMBER":"n° da fantasia","LOOKS_COSTUMENUMBERNAME":"fantasia %1","SENSING_OF_SIZE":"tamanho","SENSING_OF_BACKDROPNAME":"nome do cenário","LOOKS_BACKDROPNUMBERNAME":"cenário %1","SENSING_OF_BACKDROPNUMBER":"n° do cenário","SOUND_VOLUME":"volume","music.getTempo":"ritmo","SENSING_TOUCHINGOBJECT":"tocando em %1?","SENSING_TOUCHINGCOLOR":"tocando na cor %1?","SENSING_COLORISTOUCHINGCOLOR":"a cor %1 está tocando na cor %2?","SENSING_DISTANCETO":"distância até %1","SENSING_ANSWER":"resposta","SENSING_KEYPRESSED":"tecla %1 pressionada?","SENSING_MOUSEDOWN":"mouse pressionado?","SENSING_MOUSEX":"posição x do mouse","SENSING_MOUSEY":"posição y do mouse","SENSING_SETDRAGMODE":"defina modo de arrasto para %1","SENSING_LOUDNESS":"ruído","videoSensing.videoOn":"vídeo %1 para %2","SENSING_TIMER":"cronômetro","SENSING_OF":"%1 de %2","SENSING_CURRENT":"%1 atual","SENSING_DAYSSINCE2000":"número de dias desde 2000","SENSING_USERNAME":"nome de usuário","OPERATORS_ADD":"%1 + %2","OPERATORS_SUBTRACT":"%1 - %2","OPERATORS_MULTIPLY":"%1 * %2","OPERATORS_DIVIDE":"%1 / %2","OPERATORS_RANDOM":"número aleatório entre %1 e %2","OPERATORS_LT":"%1 < %2","OPERATORS_EQUALS":"%1 = %2","OPERATORS_GT":"%1 > %2","OPERATORS_AND":"%1 e %2","OPERATORS_OR":"%1 ou %2","OPERATORS_NOT":"não %1","OPERATORS_JOIN":"junte %1 com %2","OPERATORS_LETTEROF":"letra %1 de %2","OPERATORS_LENGTH":"tamanho de %1","OPERATORS_MOD":"resto de %1 por %2","OPERATORS_ROUND":"arredondamento de %1","OPERATORS_MATHOP":"%1 de %2","OPERATORS_CONTAINS":"%1 contém %2?","DATA_ITEMOFLIST":"item %1 de %2","DATA_ITEMNUMOFLIST":"item # de %1 em %2","DATA_LENGTHOFLIST":"tamanho de %1","DATA_LISTCONTAINSITEM":"%1 contém %2?","CONTROL_ELSE":"senão","SENSING_USERID":"id do usuário","SENSING_LOUD":"alto?","text2speech.speakAndWaitBlock":"falar %1","text2speech.setVoiceBlock":"defina a voz para %1","text2speech.setLanguageBlock":"defina o idioma como %1","translate.translateBlock":"traduza %1 para %2","translate.viewerLanguage":"idioma","makeymakey.whenKeyPressed":"quando a tecla %1 for pressionada","makeymakey.whenKeysPressedInOrder":"quando %1 forem pressionados em ordem","microbit.whenButtonPressed":"quando o botão %1 for pressionado","microbit.isButtonPressed":"botão %1 pressionado?","microbit.whenGesture":"quando %1","microbit.displaySymbol":"exiba %1","microbit.displayText":"exiba o texto %1","microbit.clearDisplay":"limpe a tela","microbit.whenTilted":"quando inclinado para %1","microbit.isTilted":"inclinado para %1?","microbit.tiltAngle":"ângulo de inclinação para %1","microbit.whenPinConnected":"quando o pino %1 for conectado","ev3.motorTurnClockwise":"gire o motor %1 nesse sentido por %2 segundos","ev3.motorTurnCounterClockwise":"gire o motor %1 naquele sentido por %2 segundos","ev3.motorSetPower":"defina potência do motor %1 em %2 %","ev3.getMotorPosition":"posição do motor %1","ev3.whenButtonPressed":"quando botão %1 for pressionado","ev3.whenDistanceLessThan":"quando distância < %1","ev3.whenBrightnessLessThan":"quando brilho < %1","ev3.buttonPressed":"botão %1 pressionado?","ev3.getDistance":"distância","ev3.getBrightness":"brilho","ev3.beepNote":"som de bip %1 por %2 segundos","wedo2.motorOn":"ligue o motor %1","wedo2.motorOff":"desligue o motor %1","wedo2.startMotorPower":"defina a potência de %1 como %2","wedo2.setMotorDirection":"defina a direção de %1 como %2","wedo2.whenDistance":"quando distância %1 %2","wedo2.getDistance":"distância","wedo2.motorOnFor":"ligue o motor %1 por %2 segundos","wedo2.setLightHue":"defina a cor como %1","wedo2.playNoteFor":"toque a nota %1 por %2 segundos","wedo2.whenTilted":"quando inclinado para %1","wedo2.isTilted":"inclinado para %1?","wedo2.getTiltAngle":"ângulo de inclinação %1","gdxfor.whenGesture":"quando %1","gdxfor.whenForcePushedOrPulled":"quando o sensor de força estiver sendo %1","gdxfor.getForce":"força","gdxfor.whenTilted":"quando inclinado para %1","gdxfor.isTilted":"inclinado para %1?","gdxfor.getTilt":"ângulo de inclinação para %1","gdxfor.isFreeFalling":"caindo?","gdxfor.getSpin":"velocidade de rotação %1","gdxfor.getAcceleration":"aceleração %1","boost.motorOnFor":"ligue o motor %1 por %2 segundos","boost.motorOnForRotation":"ligue o motor %1 por %2 rotações","boost.motorOn":"ligue o motor %1","boost.motorOff":"desligue o motor %1","boost.setMotorPower":"mude a velocidade do motor %1 para %2 %","boost.setMotorDirection":"mude a direção do motor %1 para %2","boost.getMotorPosition":"posição do motor %1","boost.whenColor":"quando um bloco %1 for visto","boost.seeingColor":"vendo bloco %1?","boost.whenTilted":"quando inclinado para %1","boost.getTiltAngle":"ângulo de inclinação %1","boost.setLightHue":"defina a cor como %1"},"dropdowns":{},"ignorelt":[],"soundEffects":["tom","balanço esquerda/direita"],"microbitWhen":["mover","agitar","pular"],"osis":["outros scripts no ator"],"definePrefix":["defina"],"defineSuffix":[],"palette":{"Motion":"Movimento","Looks":"Aparência","Sound":"Som","Events":"Eventos","Control":"Controle","Sensing":"Sensores","Operators":"Operadores","Variables":"Variáveis","My Blocks":"Meus Blocos"},"math":["módulo","arredondamento para baixo de","arredondamento para cima de","raiz quadrada","sen","cos","tg","arcsen","arccos","arctg","ln","logaritmo","e elevado à","10 elevado à"],"aliases":{},"name":"Português Brasileiro","percentTranslated":100};
 
 /* Scratch Quest — page translation for students (Brazilian Portuguese).
@@ -15047,7 +15309,7 @@ var SQ_MAPART = (function () {
       tabs = [['#/t/dash', '<svg class="i"><use href="#i-chart"/></svg>', 'Dashboard'], ['#/t/review', '<svg class="i"><use href="#i-inbox"/></svg>', 'Review' + (pending ? ' <span class="pill">' + pending + '</span>' : '')],
         ['#/t/map', '<svg class="i"><use href="#i-map"/></svg>', 'Class Map'], ['#/t/lessons', '<svg class="i"><use href="#i-library"/></svg>', 'Lessons'], ['#/t/standards', '<svg class="i"><use href="#i-ruler"/></svg>', 'Standards'], ['#/t/feedback', '<svg class="i"><use href="#i-message"/></svg>', 'Feedback' + (S.teacher && S.teacher.newBugs ? ' <span class="pill">' + S.teacher.newBugs + '</span>' : '')], ['#/t/classroom', '<svg class="i"><use href="#i-school"/></svg>', 'Classroom'], ['#/t/classes', '<svg class="i"><use href="#i-sliders"/></svg>', 'Classes']];
     } else {
-      tabs = [['#/map', '<svg class="i"><use href="#i-map"/></svg>', 'Quest Map'], ['#/avatar', '<svg class="i"><use href="#i-palette"/></svg>', 'My Avatar'], ['#/badges', '<svg class="i"><use href="#i-award"/></svg>', 'Badges'], ['#/arcade', '<svg class="i"><use href="#i-gamepad"/></svg>', 'Arcade'], ['#/class', '<svg class="i"><use href="#i-users"/></svg>', 'My Class']];
+      tabs = [['#/map', '<svg class="i"><use href="#i-map"/></svg>', 'Quest Map'], ['#/avatar', '<svg class="i"><use href="#i-palette"/></svg>', 'My Avatar'], ['#/badges', '<svg class="i"><use href="#i-award"/></svg>', 'Badges'], ['#/cards', '<svg class="i"><use href="#i-blocks"/></svg>', 'Cards'], ['#/arcade', '<svg class="i"><use href="#i-gamepad"/></svg>', 'Arcade'], ['#/class', '<svg class="i"><use href="#i-users"/></svg>', 'My Class']];
     }
     var cur = location.hash || '#/map';
     var html = '<header class="top"><a class="logo" href="' + (isTeacher() && r === 't' ? '#/t/dash' : '#/map') + '"><span class="logo-ico"><svg class="i"><use href="#i-compass"/></svg></span><span>Scratch<b>Quest</b></span></a><nav class="tabs">';
@@ -15106,6 +15368,8 @@ var SQ_MAPART = (function () {
     if (r[0] === 'quest' && L[r[1]]) body = viewPlayer(r[1]);
     else if (r[0] === 'avatar') body = viewAvatar();
     else if (r[0] === 'badges') body = viewBadges();
+    else if (r[0] === 'cards') body = viewCards();
+    else if (r[0] === 'build') body = viewBuild();
     else if (r[0] === 'class') body = viewClass();
     else if (r[0] === 'arcade') body = viewArcade();
     else body = viewMap();
@@ -15596,6 +15860,7 @@ var SQ_MAPART = (function () {
         '<span class="sg-blocks" aria-hidden="true"><i></i><i></i><i></i></span><span class="sg-t"><b>Open Scratch</b><small>build it here</small></span><svg class="i"><use href="#i-external"/></svg></a>' +
       (readOnly ? '' : '<button class="help-big help-btn' + (S.help && S.help.open ? ' on' : '') + '" data-act="ask-help" data-node="' + id + '" data-step="' + (helpWhere(c) == null ? '' : helpWhere(c)) + '"><span class="hb-hand" aria-hidden="true">✋</span><span class="sg-t"><b>I’m stuck</b><small>' + (S.help && S.help.open ? 'help is on the way' : 'ask for help') + '</small></span></button>') +
       '<button class="side-btn" data-act="words" data-node="' + id + '"><svg class="i"><use href="#i-book"/></svg><span class="sg-t"><b>Words</b><small>word bank</small></span></button>' +
+      (n.tier >= 6 ? '<a class="side-btn" href="#/cards/' + (K.KIT_FOR_BRANCH[n.branch] || (myBuild().kind || 'all')) + '"><svg class="i"><use href="#i-blocks"/></svg><span class="sg-t"><b>Cards</b><small>feature ideas</small></span></a>' : '') +
       (function () {
         // a small "how am I doing" card: this quest's progress, and the student's level
         var core = R.coreSteps(Ls), sd = core.filter(function (i) { return ns.steps[i]; }).length, qd = Ls.quiz.filter(function (_, i) { return ns.quiz[i] && ns.quiz[i].correct; }).length, pp = prof();
@@ -15633,6 +15898,7 @@ var SQ_MAPART = (function () {
         (SQ_UBD.lessons[id] ? '<div class="p-bigq"><b><svg class="i"><use href="#i-help"/></svg> Big question</b><p class="say">' + esc(SQ_UBD.lessons[id].eq) + '</p></div>' : '') +
         '<div class="p-meta"><span><svg class="i"><use href="#i-clock"/></svg> ' + esc(Ls.minutes) + ' min</span><span><svg class="i"><use href="#i-list"/></svg> ' + core + ' steps' + (Ls.steps.length > core && !accom().coreOnly ? ' + ' + (Ls.steps.length - core) + ' stretch' : '') + '</span></div>' +
         testOutBox(id, Ls, ns, readOnly || frozen || status === 'returned') +
+        (n.branch === 'finale' ? buildBox(id) : '') +
         (Ls.starter && starter ? '<div class="starter"><svg class="i"><use href="#i-briefcase"/></svg> <b>Missed the last quest, or lost your project?</b> <a href="' + esc(starter) + '" target="_blank" rel="noopener">Open the starter project <svg class="i"><use href="#i-external"/></svg></a>, click <b>Remix</b>, and start from here.</div>' : '') +
         (Ls.warmup ? '<details class="p-more"><summary><svg class="i"><use href="#i-flame"/></svg> Warm-up question</summary><p class="say">' + esc(Ls.warmup) + '</p></details>' : '') +
         (stdOf(id).s.length ? '<details class="p-more std-mini"><summary><svg class="i"><use href="#i-ruler"/></svg> Standards</summary><ul>' + stdOf(id).s.map(function (x) { return '<li><b>6-8.' + esc(x[0]) + '</b> ' + esc(SQ_DLCS.standards[x[0]]) + '</li>'; }).join('') + '</ul></details>' : '') +
@@ -16491,6 +16757,75 @@ var SQ_MAPART = (function () {
     return h + '</div>';
   }
 
+  // ============================================================ FEATURE CARDS & BUILD KIT
+  var K = SQ_CARDS;
+  function myBuild() { var b = (S.me && S.me.state.build) || {}; b.must = b.must || []; b.cards = b.cards || {}; return b; }
+  function stars(n) { return '<span class="fc-lv" title="Level ' + n + ' of 3">' + '★★★'.slice(0, n) + '<span class="off">' + '★★★'.slice(n) + '</span></span>'; }
+  function cardTile(c, b) {
+    var cat = K.CATS[c.cat], has = b && b.cards[c.id] !== undefined;
+    return '<div class="fc-tile" style="--cc:' + cat.color + '"><button class="fc-open" data-act="card-open" data-id="' + c.id + '"><span class="fc-cat">' + esc(cat.name) + '</span>' +
+      '<b class="fc-t">' + esc(c.title) + '</b><span class="fc-what">' + esc(c.what) + '</span>' + stars(c.level) + '</button>' +
+      (b && b.kind ? (has ? '<span class="fc-in">' + (b.cards[c.id] ? '✓ Done' : '✓ In my build') + '</span>' : '<button class="btn small fc-add" data-act="card-add" data-id="' + c.id + '">＋ Add to my build</button>') : '') + '</div>';
+  }
+  function viewCards() {
+    var b = myBuild(), kind = route()[1] || S.cardKind || (b.kind || 'all');
+    S.cardKind = kind;
+    var tabs = [['all', 'All cards']].concat(Object.keys(K.KITS).map(function (k) { return [k, K.KITS[k].icon + ' ' + K.KITS[k].name]; }));
+    var list = K.CARDS.filter(function (c) { return kind === 'all' || c.kinds.indexOf(kind) >= 0 || c.kinds.indexOf('any') >= 0; });
+    var h = '<div class="cards-page"><div class="row between wrap"><div><h1>🃏 Feature Cards</h1><p class="muted">Each card shows how to build one feature. Follow it, then change it to make it yours.</p></div>' +
+      '<a class="btn primary" href="#/build">🧰 My Build Kit' + (b.kind ? ': ' + esc(K.KITS[b.kind].name) : '') + '</a></div>' +
+      '<div class="chip-tabs">' + tabs.map(function (t) { return '<a class="chip-tab' + (t[0] === kind ? ' on' : '') + '" href="#/cards/' + t[0] + '">' + t[1] + '</a>'; }).join('') + '</div>';
+    Object.keys(K.CATS).forEach(function (cat) {
+      var cs = list.filter(function (c) { return c.cat === cat; });
+      if (!cs.length) return;
+      h += '<h2 class="fc-h" style="--cc:' + K.CATS[cat].color + '">' + esc(K.CATS[cat].name) + '</h2><div class="fc-grid">' + cs.map(function (c) { return cardTile(c, b); }).join('') + '</div>';
+    });
+    return h + '</div>';
+  }
+  function cardModal(id) {
+    var c = K.CARD[id]; if (!c) return;
+    var cat = K.CATS[c.cat], b = myBuild(), has = b.cards[id] !== undefined;
+    modal('<div class="fc-card" style="--cc:' + cat.color + '"><div class="fc-head"><span class="fc-cat">' + esc(cat.name) + '</span>' + stars(c.level) + '</div>' +
+      '<h2>' + esc(c.title) + '</h2><p class="fc-what big">' + esc(c.what) + '</p>' +
+      '<ol class="fc-steps">' + c.steps.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol>' +
+      '<pre class="blocks">' + esc(c.blocks) + '</pre>' +
+      '<div class="fc-twist"><b>⚡ Level it up</b> ' + esc(c.twist) + '</div>' +
+      '<div class="row">' + (b.kind ? (has ? '<button class="btn" data-act="card-done" data-id="' + id + '">' + (b.cards[id] ? '↩ Not done yet' : '✓ I built this') + '</button>' : '<button class="btn primary" data-act="card-add" data-id="' + id + '">＋ Add to my build</button>') : '<a class="btn" href="#/build" data-act="close-modal">🧰 Choose what to build first</a>') +
+      '<a class="btn ghost" href="https://scratch.mit.edu/projects/editor/" target="scratchwin" rel="noopener">Open Scratch <svg class="i"><use href="#i-external"/></svg></a></div></div>', 'wide');
+    renderBlocks();
+  }
+  function viewBuild() {
+    var b = myBuild();
+    var h = '<div class="build-page"><a class="back" href="#/cards"><svg class="i"><use href="#i-arrow-left"/></svg> Feature Cards</a><h1>🧰 My Build Kit</h1>';
+    if (!b.kind) {
+      return h + '<p class="big">What are you making? Pick one. You get a list of what it must have, and feature cards to help you build it.</p><div class="kit-grid">' +
+        Object.keys(K.KITS).map(function (k) { var x = K.KITS[k]; return '<button class="kit-pick" data-act="kit-pick" data-kind="' + k + '"><span class="kit-ico">' + x.icon + '</span><b>' + esc(x.name) + '</b><span>' + esc(x.pitch) + '</span></button>'; }).join('') + '</div></div>';
+    }
+    var kit = K.KITS[b.kind], mine = Object.keys(b.cards).filter(function (id) { return K.CARD[id]; });
+    var mustDone = kit.must.filter(function (_, i) { return b.must[i]; }).length, featDone = mine.filter(function (id) { return b.cards[id]; }).length;
+    h += '<div class="card kit-head"><span class="kit-ico">' + kit.icon + '</span><div class="grow"><b>My ' + esc(kit.name.toLowerCase()) + '</b><span class="muted small">' + esc(kit.pitch) + '</span></div><button class="btn small ghost" data-act="kit-change">Change</button></div>';
+    h += '<div class="two-col"><div class="card"><h2>✅ It must have <span class="muted small">' + mustDone + ' of ' + kit.must.length + '</span></h2><div class="xpbar"><i style="width:' + Math.round(mustDone / kit.must.length * 100) + '%"></i></div>' +
+      kit.must.map(function (m, i) { return '<label class="check"><input type="checkbox" data-act="kit-must" data-i="' + i + '"' + (b.must[i] ? ' checked' : '') + '><span class="box"></span><span>' + esc(m) + '</span></label>'; }).join('') + '</div>';
+    h += '<div class="card"><h2>🃏 My features <span class="muted small">' + featDone + ' built</span></h2>' + (mine.length ? '<ul class="my-feats">' + mine.map(function (id) {
+      var c = K.CARD[id];
+      return '<li class="' + (b.cards[id] ? 'done' : '') + '" style="--cc:' + K.CATS[c.cat].color + '"><label class="check"><input type="checkbox" data-act="card-done" data-id="' + id + '"' + (b.cards[id] ? ' checked' : '') + '><span class="box"></span></label><button class="linklike" data-act="card-open" data-id="' + id + '">' + esc(c.title) + '</button>' + stars(c.level) + '<button class="icon-x" data-act="card-remove" data-id="' + id + '" aria-label="Remove ' + esc(c.title) + '">×</button></li>';
+    }).join('') + '</ul>' : '<p class="muted">Add 2 or 3 features from the cards below. Start with one ★ card.</p>') + '<p class="small muted">Make each one yours: change the sprites, numbers, sounds and words.</p></div></div>';
+    var sugg = kit.cards.filter(function (id) { return b.cards[id] === undefined; }).map(function (id) { return K.CARD[id]; });
+    h += '<h2>Ideas for your ' + esc(kit.name.toLowerCase()) + '</h2><div class="fc-grid">' + sugg.map(function (c) { return cardTile(c, b); }).join('') + '</div><p><a href="#/cards/all">See every card</a></p></div>';
+    return h;
+  }
+  // build changes show at once and save shortly after
+  function buildSave(change) {
+    var b = myBuild(); change(b); S.me.state.build = b;
+    var y = window.scrollY; S.keepScroll = true; render(); window.scrollTo(0, y);
+    clearTimeout(S.buildT);
+    S.buildT = setTimeout(function () { call('saveBuild', { build: S.me.state.build }).then(function (res) { S.me.state.build = res.student.state.build; }).catch(function () { }); }, 800);
+  }
+  function buildBox(id) {
+    var b = myBuild();
+    return '<div class="build-box"><span class="kit-ico">🧰</span><div class="grow"><b>Your Build Kit</b><span>' + (b.kind ? 'You are making a ' + esc(K.KITS[b.kind].name.toLowerCase()) + '. Check what it must have and pick feature cards.' : 'Choose Game, Story, App or Animation. You get a must-have list and feature cards to help.') + '</span></div><a class="btn primary" href="#/build">Open my Build Kit</a></div>';
+  }
+
   // ------------------------------------------------------------ class
   function viewClass() {
     return '<div class="class-page"><h1><svg class="i"><use href="#i-users"/></svg> ' + esc(S.cls.name) + '</h1><div id="goal-box"></div>' + wizardCard() + '<div id="class-box">' + (S.view ? classBody(S.view) : '<div class="loading"><div class="spinner"></div></div>') + '</div></div>';
@@ -16684,6 +17019,9 @@ var SQ_MAPART = (function () {
     var s = it.s, ns = it.ns, B = br(it.id), Ls = L[it.id] || {}, tested = !!(ns.test && ns.test.pass);
     var proj = scratchId(ns.link);
     var crit = (tested && Ls.testOut ? Ls.testOut.spec : Ls.checklist) || [];
+    var bk = s.state.build, kitR = bk && bk.kind && R.NODE[it.id].branch === 'finale' && K.KITS[bk.kind];
+    if (kitR) crit = kitR.must.concat(crit);
+    var feats = kitR ? Object.keys(bk.cards || {}).filter(function (cid) { return K.CARD[cid]; }) : [];
     return '<div class="card review grade" data-key="' + esc(revKey(it)) + '" style="--c:' + B.color + '"' + (waiting ? ' hidden' : '') + '>' +
       '<div class="gr-proj">' + (proj
         ? '<div class="gr-frame"><iframe src="https://scratch.mit.edu/projects/' + proj + '/embed" title="' + esc(s.name) + '’s project" allowfullscreen></iframe></div>' +
@@ -16691,6 +17029,7 @@ var SQ_MAPART = (function () {
         : '<div class="gr-none"><svg class="i"><use href="#i-link"/></svg><p>' + (ns.link ? 'This link isn’t a Scratch project, so it can’t play here.<br><a href="' + esc(ns.link) + '" target="_blank" rel="noopener">Open the link</a>' : 'No link. The student will show you their project.') + '</p></div>') + '</div>' +
       '<div class="gr-side"><div class="rv-who">' + A.svg(s.state.avatar, 48) + '<div><b>' + esc(s.name) + '</b><div class="muted small">Turned in ' + ago(ns.submittedAt) + '</div></div></div>' +
       '<div class="eyebrow">' + SQ_ICONS.branch(R.NODE[it.id].branch) + ' Quest ' + R.NODE[it.id].tier + '</div><h3>' + esc(title(it.id)) + '</h3>' +
+      (kitR ? '<p class="small gr-kit">' + kitR.icon + ' <b>' + esc(kitR.name) + '</b> · features: ' + (feats.length ? feats.map(function (cid) { return '<span class="chip' + (bk.cards[cid] ? ' gold' : '') + '">' + (bk.cards[cid] ? '✓ ' : '') + esc(K.CARD[cid].title) + '</span>'; }).join(' ') : '<span class="muted">none picked</span>') + '</p>' : '') +
       '<p class="gr-chips">' + (tested ? '<span class="chip gold">🎓 tested out: proof project</span>' : '') + (ns.challenge ? '<span class="chip gold"><svg class="i"><use href="#i-zap"/></svg> did the challenge</span>' : '') + '</p>' +
       (ns.reflection ? '<blockquote>' + esc(ns.reflection) + '</blockquote>' : '') +
       '<form class="rv-act" data-form="review" data-email="' + esc(s.email) + '" data-node="' + it.id + '">' +
@@ -17680,6 +18019,13 @@ var SQ_MAPART = (function () {
       call('classroomCourses').then(function (r) { S.gc = { courses: r.courses }; render(); }).catch(function () { t.disabled = false; t.textContent = 'Try again'; });
       return;
     }
+    if (act === 'card-open') { cardModal(t.getAttribute('data-id')); return; }
+    if (act === 'kit-pick') { var kk = t.getAttribute('data-kind'); SQ_SOUND.play('sparkle'); buildSave(function (b) { b.kind = kk; b.must = []; }); return; }
+    if (act === 'kit-change') { ask('Pick a different kind of project? Your must-have ticks for this one are cleared. Your feature cards stay.', 'Change it').then(function (ok) { if (ok) buildSave(function (b) { b.kind = ''; b.must = []; }); }); return; }
+    if (act === 'kit-must') { var mi = +t.getAttribute('data-i'), mv = t.checked; if (mv) SQ_SOUND.play('step'); buildSave(function (b) { b.must[mi] = mv; }); return; }
+    if (act === 'card-add') { var ca = t.getAttribute('data-id'); closeModal(); SQ_SOUND.play('pop'); toast('🃏 <div>Added <b>' + esc(K.CARD[ca].title) + '</b> to your build</div>'); buildSave(function (b) { b.cards[ca] = 0; }); return; }
+    if (act === 'card-done') { var cd = t.getAttribute('data-id'); closeModal(); buildSave(function (b) { b.cards[cd] = b.cards[cd] ? 0 : 1; if (b.cards[cd]) { SQ_SOUND.play('correct'); toast('✓ <div>Nice! <b>' + esc(K.CARD[cd].title) + '</b> is built.</div>'); } }); return; }
+    if (act === 'card-remove') { var cr = t.getAttribute('data-id'); buildSave(function (b) { delete b.cards[cr]; }); return; }
     if (act === 'rv-skip') { revSkipNow(t.closest('form')); return; }
     if (act === 'rv-undo') { t.closest('.toast') && t.closest('.toast').remove(); revUndo(t.getAttribute('data-key')); return; }
     if (act === 'rv-retry') { S.revFails = 0; revFlush(); return; }

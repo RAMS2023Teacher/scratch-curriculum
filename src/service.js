@@ -420,6 +420,17 @@ function SQ_SERVICE(store) {
       return { done: done, failed: failed };
     },
 
+    // ---------------------------------------------------------- Build Kit (Feature Cards)
+    // What the student is making, which must-haves they ticked, and the feature cards they picked (0 planned, 1 built)
+    saveBuild: function (user, args) {
+      var st = requireStudent(user), b = args.build || {}, out = { kind: '', must: [], cards: {} };
+      if (['game', 'story', 'app', 'art'].indexOf(b.kind) >= 0) out.kind = b.kind;
+      (b.must || []).slice(0, 8).forEach(function (v, i) { out.must[i] = !!v; });
+      Object.keys(b.cards || {}).slice(0, 30).forEach(function (id) { if (/^[a-z0-9-]{1,24}$/.test(id)) out.cards[id] = b.cards[id] ? 1 : 0; });
+      st.state.build = out;
+      return { student: persist(st) };
+    },
+
     // ---------------------------------------------------------- testing out of a starter quest
     // A student who already knows the skills answers a harder check. Passing marks the steps and quick
     // checks done; the student still builds the proof project and turns it in for review. One try per quest.

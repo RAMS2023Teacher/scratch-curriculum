@@ -626,6 +626,11 @@ test('Quest Wizards: students ask, only the teacher makes Wizards and awards the
   as(T, 'updateClass', { id: cid, patch: { wizards: false } });
   assert.throws(() => as('ada@school.org', 'setWizard', { on: true }), /turned off/);
 });
+test('Build Kit: the plan is saved and cleaned on the server', () => {
+  const r = as('ada@school.org', 'saveBuild', { build: { kind: 'game', must: [true, false, 'x', true], cards: { 'arrow-move': 1, score: 0, '<bad>': 1, timer: 'yes' }, junk: 1 } });
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(r.student.state.build)), { kind: 'game', must: [true, false, true, true], cards: { 'arrow-move': 1, score: 0, timer: 1 } });
+  assert.strictEqual(as('ada@school.org', 'saveBuild', { build: { kind: 'hack' } }).student.state.build.kind, '');
+});
 test('review: many decisions save together in one request', () => {
   const cid = as('ben@school.org', 'bootstrap').cls.id;
   as(T, 'updateClass', { id: cid, patch: { requireApproval: true, stepSec: 0, quizWait: 0, inOrder: false } });

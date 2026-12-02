@@ -75,6 +75,26 @@ for (const id of ids) {
   if (c.answer) scripts.push([id + ' challenge answer', c.answer]);
 }
 
+// Feature Cards (src/cards.js): every card complete, every kit points at real cards, every script real
+if (process.argv.length <= 2) {
+  const SQ_CARDS = new Function(fs.readFileSync(path.join(root, 'src/cards.js'), 'utf8') + '\nreturn SQ_CARDS;')();
+  SQ_CARDS.CARDS.forEach(c => {
+    const E = m => errors.push('card ' + c.id + ': ' + m);
+    ['title', 'what', 'blocks', 'twist'].forEach(k => { if (!c[k]) E('missing ' + k); });
+    if (!SQ_CARDS.CATS[c.cat]) E('unknown cat ' + c.cat);
+    if (!(c.level >= 1 && c.level <= 3)) E('level must be 1-3');
+    if (!Array.isArray(c.steps) || c.steps.length < 2 || c.steps.length > 4) E('needs 2-4 steps');
+    if (words(c.what) > 16) E('what too long');
+    scripts.push(['card ' + c.id, c.blocks]);
+  });
+  Object.keys(SQ_CARDS.KITS).forEach(k => {
+    const K = SQ_CARDS.KITS[k];
+    if (!Array.isArray(K.must) || K.must.length < 3) errors.push('kit ' + k + ': needs 3+ must-haves');
+    K.cards.forEach(id => { if (!SQ_CARDS.CARD[id]) errors.push('kit ' + k + ': unknown card ' + id); });
+  });
+  console.log(SQ_CARDS.CARDS.length + ' feature cards, ' + Object.keys(SQ_CARDS.KITS).length + ' build kits');
+}
+
 (async () => {
   if (scripts.length) {
     const { chromium } = require('playwright');

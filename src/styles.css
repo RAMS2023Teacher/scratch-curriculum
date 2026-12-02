@@ -1631,3 +1631,46 @@ kbd { display: inline-block; padding: 0 6px; border-radius: 5px; border: 1px sol
 .wiz-list { list-style: none; padding: 0; margin: 4px 0 10px; display: flex; flex-direction: column; gap: 6px; }
 .wiz-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 6px 10px; border-radius: 8px; background: var(--bg); }
 .wiz-list .row { gap: 6px; }
+
+/* ---- Feature Cards and the Build Kit ---- */
+.chip-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 4px; }
+.chip-tab { padding: 6px 14px; border-radius: 999px; background: var(--card); box-shadow: var(--shadow); font-weight: 800; text-decoration: none; color: var(--ink); }
+.chip-tab.on { background: var(--brand); color: #fff; }
+.fc-h { display: flex; align-items: center; gap: 10px; margin: 22px 0 8px; font-size: 1.3rem; }
+.fc-h::before { content: ""; width: 14px; height: 14px; border-radius: 4px; background: var(--cc); }
+.fc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.fc-tile { background: var(--card); border-radius: 14px; box-shadow: var(--shadow); border-top: 8px solid var(--cc); display: flex; flex-direction: column; overflow: hidden; }
+.fc-open { all: unset; cursor: pointer; display: flex; flex-direction: column; gap: 4px; padding: 12px 14px 8px; flex: 1; }
+.fc-open:focus-visible { outline: 3px solid var(--brand); outline-offset: -3px; }
+.fc-cat { font-size: .72rem; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; color: var(--cc); }
+.fc-t { font-family: var(--display); font-weight: 400; font-size: 1.15rem; line-height: 1.2; }
+.fc-what { font-size: .9rem; color: var(--muted); }
+.fc-lv { color: #f5a623; letter-spacing: 2px; font-size: .95rem; }
+.fc-lv .off { color: var(--line); }
+.fc-add { margin: 0 12px 12px; }
+.fc-in { margin: 0 12px 12px; font-weight: 800; font-size: .85rem; color: #188a4b; }
+.fc-card { border-top: 10px solid var(--cc); margin: -28px -28px 0; padding: 22px 28px 0; border-radius: 12px 12px 0 0; }
+.fc-head { display: flex; justify-content: space-between; align-items: center; }
+.fc-card h2 { margin: 4px 0; }
+.fc-card .fc-what.big { font-size: 1.05rem; color: var(--ink); }
+.fc-steps { margin: 10px 0; padding-left: 22px; font-weight: 600; }
+.fc-steps li { margin: 4px 0; }
+.fc-twist { background: #fff3c4; color: #5c3d00; border-radius: 10px; padding: 10px 14px; margin: 10px 0; }
+.kit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; margin-top: 12px; }
+.kit-pick { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 22px 16px; border-radius: 16px; background: var(--card); border: 3px solid var(--line); cursor: pointer; font: inherit; color: var(--ink); box-shadow: var(--shadow); }
+.kit-pick:hover { border-color: var(--brand); }
+.kit-pick b { font-family: var(--display); font-weight: 400; font-size: 1.3rem; }
+.kit-pick span:last-child { color: var(--muted); font-size: .92rem; }
+.kit-ico { font-size: 2.2rem; line-height: 1; }
+.kit-head { display: flex; align-items: center; gap: 14px; }
+.kit-head b, .kit-head span { display: block; }
+.my-feats { list-style: none; padding: 0; margin: 8px 0; display: flex; flex-direction: column; gap: 6px; }
+.my-feats li { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; background: var(--bg); border-left: 6px solid var(--cc); }
+.my-feats li .linklike { flex: 1; text-align: left; font-weight: 800; }
+.my-feats li.done .linklike { text-decoration: line-through; opacity: .7; }
+.my-feats .check { margin: 0; }
+.icon-x { border: 0; background: none; font-size: 1.3rem; cursor: pointer; color: var(--muted); padding: 0 4px; }
+.build-box { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; border: 2px solid var(--brand); background: var(--bg); border-radius: 12px; padding: 10px 14px; margin: 12px 0; }
+.build-box .grow { min-width: 200px; flex: 1; }
+.build-box b, .build-box .grow span { display: block; }
+.gr-kit .chip { margin: 2px; }

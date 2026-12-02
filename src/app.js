@@ -222,7 +222,7 @@
       tabs = [['#/t/dash', '<svg class="i"><use href="#i-chart"/></svg>', 'Dashboard'], ['#/t/review', '<svg class="i"><use href="#i-inbox"/></svg>', 'Review' + (pending ? ' <span class="pill">' + pending + '</span>' : '')],
         ['#/t/map', '<svg class="i"><use href="#i-map"/></svg>', 'Class Map'], ['#/t/lessons', '<svg class="i"><use href="#i-library"/></svg>', 'Lessons'], ['#/t/standards', '<svg class="i"><use href="#i-ruler"/></svg>', 'Standards'], ['#/t/feedback', '<svg class="i"><use href="#i-message"/></svg>', 'Feedback' + (S.teacher && S.teacher.newBugs ? ' <span class="pill">' + S.teacher.newBugs + '</span>' : '')], ['#/t/classroom', '<svg class="i"><use href="#i-school"/></svg>', 'Classroom'], ['#/t/classes', '<svg class="i"><use href="#i-sliders"/></svg>', 'Classes']];
     } else {
-      tabs = [['#/map', '<svg class="i"><use href="#i-map"/></svg>', 'Quest Map'], ['#/avatar', '<svg class="i"><use href="#i-palette"/></svg>', 'My Avatar'], ['#/badges', '<svg class="i"><use href="#i-award"/></svg>', 'Badges'], ['#/arcade', '<svg class="i"><use href="#i-gamepad"/></svg>', 'Arcade'], ['#/class', '<svg class="i"><use href="#i-users"/></svg>', 'My Class']];
+      tabs = [['#/map', '<svg class="i"><use href="#i-map"/></svg>', 'Quest Map'], ['#/avatar', '<svg class="i"><use href="#i-palette"/></svg>', 'My Avatar'], ['#/badges', '<svg class="i"><use href="#i-award"/></svg>', 'Badges'], ['#/cards', '<svg class="i"><use href="#i-blocks"/></svg>', 'Cards'], ['#/arcade', '<svg class="i"><use href="#i-gamepad"/></svg>', 'Arcade'], ['#/class', '<svg class="i"><use href="#i-users"/></svg>', 'My Class']];
     }
     var cur = location.hash || '#/map';
     var html = '<header class="top"><a class="logo" href="' + (isTeacher() && r === 't' ? '#/t/dash' : '#/map') + '"><span class="logo-ico"><svg class="i"><use href="#i-compass"/></svg></span><span>Scratch<b>Quest</b></span></a><nav class="tabs">';
@@ -281,6 +281,8 @@
     if (r[0] === 'quest' && L[r[1]]) body = viewPlayer(r[1]);
     else if (r[0] === 'avatar') body = viewAvatar();
     else if (r[0] === 'badges') body = viewBadges();
+    else if (r[0] === 'cards') body = viewCards();
+    else if (r[0] === 'build') body = viewBuild();
     else if (r[0] === 'class') body = viewClass();
     else if (r[0] === 'arcade') body = viewArcade();
     else body = viewMap();
@@ -771,6 +773,7 @@
         '<span class="sg-blocks" aria-hidden="true"><i></i><i></i><i></i></span><span class="sg-t"><b>Open Scratch</b><small>build it here</small></span><svg class="i"><use href="#i-external"/></svg></a>' +
       (readOnly ? '' : '<button class="help-big help-btn' + (S.help && S.help.open ? ' on' : '') + '" data-act="ask-help" data-node="' + id + '" data-step="' + (helpWhere(c) == null ? '' : helpWhere(c)) + '"><span class="hb-hand" aria-hidden="true">✋</span><span class="sg-t"><b>I’m stuck</b><small>' + (S.help && S.help.open ? 'help is on the way' : 'ask for help') + '</small></span></button>') +
       '<button class="side-btn" data-act="words" data-node="' + id + '"><svg class="i"><use href="#i-book"/></svg><span class="sg-t"><b>Words</b><small>word bank</small></span></button>' +
+      (n.tier >= 6 ? '<a class="side-btn" href="#/cards/' + (K.KIT_FOR_BRANCH[n.branch] || (myBuild().kind || 'all')) + '"><svg class="i"><use href="#i-blocks"/></svg><span class="sg-t"><b>Cards</b><small>feature ideas</small></span></a>' : '') +
       (function () {
         // a small "how am I doing" card: this quest's progress, and the student's level
         var core = R.coreSteps(Ls), sd = core.filter(function (i) { return ns.steps[i]; }).length, qd = Ls.quiz.filter(function (_, i) { return ns.quiz[i] && ns.quiz[i].correct; }).length, pp = prof();
@@ -808,6 +811,7 @@
         (SQ_UBD.lessons[id] ? '<div class="p-bigq"><b><svg class="i"><use href="#i-help"/></svg> Big question</b><p class="say">' + esc(SQ_UBD.lessons[id].eq) + '</p></div>' : '') +
         '<div class="p-meta"><span><svg class="i"><use href="#i-clock"/></svg> ' + esc(Ls.minutes) + ' min</span><span><svg class="i"><use href="#i-list"/></svg> ' + core + ' steps' + (Ls.steps.length > core && !accom().coreOnly ? ' + ' + (Ls.steps.length - core) + ' stretch' : '') + '</span></div>' +
         testOutBox(id, Ls, ns, readOnly || frozen || status === 'returned') +
+        (n.branch === 'finale' ? buildBox(id) : '') +
         (Ls.starter && starter ? '<div class="starter"><svg class="i"><use href="#i-briefcase"/></svg> <b>Missed the last quest, or lost your project?</b> <a href="' + esc(starter) + '" target="_blank" rel="noopener">Open the starter project <svg class="i"><use href="#i-external"/></svg></a>, click <b>Remix</b>, and start from here.</div>' : '') +
         (Ls.warmup ? '<details class="p-more"><summary><svg class="i"><use href="#i-flame"/></svg> Warm-up question</summary><p class="say">' + esc(Ls.warmup) + '</p></details>' : '') +
         (stdOf(id).s.length ? '<details class="p-more std-mini"><summary><svg class="i"><use href="#i-ruler"/></svg> Standards</summary><ul>' + stdOf(id).s.map(function (x) { return '<li><b>6-8.' + esc(x[0]) + '</b> ' + esc(SQ_DLCS.standards[x[0]]) + '</li>'; }).join('') + '</ul></details>' : '') +
@@ -1666,6 +1670,75 @@
     return h + '</div>';
   }
 
+  // ============================================================ FEATURE CARDS & BUILD KIT
+  var K = SQ_CARDS;
+  function myBuild() { var b = (S.me && S.me.state.build) || {}; b.must = b.must || []; b.cards = b.cards || {}; return b; }
+  function stars(n) { return '<span class="fc-lv" title="Level ' + n + ' of 3">' + '★★★'.slice(0, n) + '<span class="off">' + '★★★'.slice(n) + '</span></span>'; }
+  function cardTile(c, b) {
+    var cat = K.CATS[c.cat], has = b && b.cards[c.id] !== undefined;
+    return '<div class="fc-tile" style="--cc:' + cat.color + '"><button class="fc-open" data-act="card-open" data-id="' + c.id + '"><span class="fc-cat">' + esc(cat.name) + '</span>' +
+      '<b class="fc-t">' + esc(c.title) + '</b><span class="fc-what">' + esc(c.what) + '</span>' + stars(c.level) + '</button>' +
+      (b && b.kind ? (has ? '<span class="fc-in">' + (b.cards[c.id] ? '✓ Done' : '✓ In my build') + '</span>' : '<button class="btn small fc-add" data-act="card-add" data-id="' + c.id + '">＋ Add to my build</button>') : '') + '</div>';
+  }
+  function viewCards() {
+    var b = myBuild(), kind = route()[1] || S.cardKind || (b.kind || 'all');
+    S.cardKind = kind;
+    var tabs = [['all', 'All cards']].concat(Object.keys(K.KITS).map(function (k) { return [k, K.KITS[k].icon + ' ' + K.KITS[k].name]; }));
+    var list = K.CARDS.filter(function (c) { return kind === 'all' || c.kinds.indexOf(kind) >= 0 || c.kinds.indexOf('any') >= 0; });
+    var h = '<div class="cards-page"><div class="row between wrap"><div><h1>🃏 Feature Cards</h1><p class="muted">Each card shows how to build one feature. Follow it, then change it to make it yours.</p></div>' +
+      '<a class="btn primary" href="#/build">🧰 My Build Kit' + (b.kind ? ': ' + esc(K.KITS[b.kind].name) : '') + '</a></div>' +
+      '<div class="chip-tabs">' + tabs.map(function (t) { return '<a class="chip-tab' + (t[0] === kind ? ' on' : '') + '" href="#/cards/' + t[0] + '">' + t[1] + '</a>'; }).join('') + '</div>';
+    Object.keys(K.CATS).forEach(function (cat) {
+      var cs = list.filter(function (c) { return c.cat === cat; });
+      if (!cs.length) return;
+      h += '<h2 class="fc-h" style="--cc:' + K.CATS[cat].color + '">' + esc(K.CATS[cat].name) + '</h2><div class="fc-grid">' + cs.map(function (c) { return cardTile(c, b); }).join('') + '</div>';
+    });
+    return h + '</div>';
+  }
+  function cardModal(id) {
+    var c = K.CARD[id]; if (!c) return;
+    var cat = K.CATS[c.cat], b = myBuild(), has = b.cards[id] !== undefined;
+    modal('<div class="fc-card" style="--cc:' + cat.color + '"><div class="fc-head"><span class="fc-cat">' + esc(cat.name) + '</span>' + stars(c.level) + '</div>' +
+      '<h2>' + esc(c.title) + '</h2><p class="fc-what big">' + esc(c.what) + '</p>' +
+      '<ol class="fc-steps">' + c.steps.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol>' +
+      '<pre class="blocks">' + esc(c.blocks) + '</pre>' +
+      '<div class="fc-twist"><b>⚡ Level it up</b> ' + esc(c.twist) + '</div>' +
+      '<div class="row">' + (b.kind ? (has ? '<button class="btn" data-act="card-done" data-id="' + id + '">' + (b.cards[id] ? '↩ Not done yet' : '✓ I built this') + '</button>' : '<button class="btn primary" data-act="card-add" data-id="' + id + '">＋ Add to my build</button>') : '<a class="btn" href="#/build" data-act="close-modal">🧰 Choose what to build first</a>') +
+      '<a class="btn ghost" href="https://scratch.mit.edu/projects/editor/" target="scratchwin" rel="noopener">Open Scratch <svg class="i"><use href="#i-external"/></svg></a></div></div>', 'wide');
+    renderBlocks();
+  }
+  function viewBuild() {
+    var b = myBuild();
+    var h = '<div class="build-page"><a class="back" href="#/cards"><svg class="i"><use href="#i-arrow-left"/></svg> Feature Cards</a><h1>🧰 My Build Kit</h1>';
+    if (!b.kind) {
+      return h + '<p class="big">What are you making? Pick one. You get a list of what it must have, and feature cards to help you build it.</p><div class="kit-grid">' +
+        Object.keys(K.KITS).map(function (k) { var x = K.KITS[k]; return '<button class="kit-pick" data-act="kit-pick" data-kind="' + k + '"><span class="kit-ico">' + x.icon + '</span><b>' + esc(x.name) + '</b><span>' + esc(x.pitch) + '</span></button>'; }).join('') + '</div></div>';
+    }
+    var kit = K.KITS[b.kind], mine = Object.keys(b.cards).filter(function (id) { return K.CARD[id]; });
+    var mustDone = kit.must.filter(function (_, i) { return b.must[i]; }).length, featDone = mine.filter(function (id) { return b.cards[id]; }).length;
+    h += '<div class="card kit-head"><span class="kit-ico">' + kit.icon + '</span><div class="grow"><b>My ' + esc(kit.name.toLowerCase()) + '</b><span class="muted small">' + esc(kit.pitch) + '</span></div><button class="btn small ghost" data-act="kit-change">Change</button></div>';
+    h += '<div class="two-col"><div class="card"><h2>✅ It must have <span class="muted small">' + mustDone + ' of ' + kit.must.length + '</span></h2><div class="xpbar"><i style="width:' + Math.round(mustDone / kit.must.length * 100) + '%"></i></div>' +
+      kit.must.map(function (m, i) { return '<label class="check"><input type="checkbox" data-act="kit-must" data-i="' + i + '"' + (b.must[i] ? ' checked' : '') + '><span class="box"></span><span>' + esc(m) + '</span></label>'; }).join('') + '</div>';
+    h += '<div class="card"><h2>🃏 My features <span class="muted small">' + featDone + ' built</span></h2>' + (mine.length ? '<ul class="my-feats">' + mine.map(function (id) {
+      var c = K.CARD[id];
+      return '<li class="' + (b.cards[id] ? 'done' : '') + '" style="--cc:' + K.CATS[c.cat].color + '"><label class="check"><input type="checkbox" data-act="card-done" data-id="' + id + '"' + (b.cards[id] ? ' checked' : '') + '><span class="box"></span></label><button class="linklike" data-act="card-open" data-id="' + id + '">' + esc(c.title) + '</button>' + stars(c.level) + '<button class="icon-x" data-act="card-remove" data-id="' + id + '" aria-label="Remove ' + esc(c.title) + '">×</button></li>';
+    }).join('') + '</ul>' : '<p class="muted">Add 2 or 3 features from the cards below. Start with one ★ card.</p>') + '<p class="small muted">Make each one yours: change the sprites, numbers, sounds and words.</p></div></div>';
+    var sugg = kit.cards.filter(function (id) { return b.cards[id] === undefined; }).map(function (id) { return K.CARD[id]; });
+    h += '<h2>Ideas for your ' + esc(kit.name.toLowerCase()) + '</h2><div class="fc-grid">' + sugg.map(function (c) { return cardTile(c, b); }).join('') + '</div><p><a href="#/cards/all">See every card</a></p></div>';
+    return h;
+  }
+  // build changes show at once and save shortly after
+  function buildSave(change) {
+    var b = myBuild(); change(b); S.me.state.build = b;
+    var y = window.scrollY; S.keepScroll = true; render(); window.scrollTo(0, y);
+    clearTimeout(S.buildT);
+    S.buildT = setTimeout(function () { call('saveBuild', { build: S.me.state.build }).then(function (res) { S.me.state.build = res.student.state.build; }).catch(function () { }); }, 800);
+  }
+  function buildBox(id) {
+    var b = myBuild();
+    return '<div class="build-box"><span class="kit-ico">🧰</span><div class="grow"><b>Your Build Kit</b><span>' + (b.kind ? 'You are making a ' + esc(K.KITS[b.kind].name.toLowerCase()) + '. Check what it must have and pick feature cards.' : 'Choose Game, Story, App or Animation. You get a must-have list and feature cards to help.') + '</span></div><a class="btn primary" href="#/build">Open my Build Kit</a></div>';
+  }
+
   // ------------------------------------------------------------ class
   function viewClass() {
     return '<div class="class-page"><h1><svg class="i"><use href="#i-users"/></svg> ' + esc(S.cls.name) + '</h1><div id="goal-box"></div>' + wizardCard() + '<div id="class-box">' + (S.view ? classBody(S.view) : '<div class="loading"><div class="spinner"></div></div>') + '</div></div>';
@@ -1859,6 +1932,9 @@
     var s = it.s, ns = it.ns, B = br(it.id), Ls = L[it.id] || {}, tested = !!(ns.test && ns.test.pass);
     var proj = scratchId(ns.link);
     var crit = (tested && Ls.testOut ? Ls.testOut.spec : Ls.checklist) || [];
+    var bk = s.state.build, kitR = bk && bk.kind && R.NODE[it.id].branch === 'finale' && K.KITS[bk.kind];
+    if (kitR) crit = kitR.must.concat(crit);
+    var feats = kitR ? Object.keys(bk.cards || {}).filter(function (cid) { return K.CARD[cid]; }) : [];
     return '<div class="card review grade" data-key="' + esc(revKey(it)) + '" style="--c:' + B.color + '"' + (waiting ? ' hidden' : '') + '>' +
       '<div class="gr-proj">' + (proj
         ? '<div class="gr-frame"><iframe src="https://scratch.mit.edu/projects/' + proj + '/embed" title="' + esc(s.name) + '’s project" allowfullscreen></iframe></div>' +
@@ -1866,6 +1942,7 @@
         : '<div class="gr-none"><svg class="i"><use href="#i-link"/></svg><p>' + (ns.link ? 'This link isn’t a Scratch project, so it can’t play here.<br><a href="' + esc(ns.link) + '" target="_blank" rel="noopener">Open the link</a>' : 'No link. The student will show you their project.') + '</p></div>') + '</div>' +
       '<div class="gr-side"><div class="rv-who">' + A.svg(s.state.avatar, 48) + '<div><b>' + esc(s.name) + '</b><div class="muted small">Turned in ' + ago(ns.submittedAt) + '</div></div></div>' +
       '<div class="eyebrow">' + SQ_ICONS.branch(R.NODE[it.id].branch) + ' Quest ' + R.NODE[it.id].tier + '</div><h3>' + esc(title(it.id)) + '</h3>' +
+      (kitR ? '<p class="small gr-kit">' + kitR.icon + ' <b>' + esc(kitR.name) + '</b> · features: ' + (feats.length ? feats.map(function (cid) { return '<span class="chip' + (bk.cards[cid] ? ' gold' : '') + '">' + (bk.cards[cid] ? '✓ ' : '') + esc(K.CARD[cid].title) + '</span>'; }).join(' ') : '<span class="muted">none picked</span>') + '</p>' : '') +
       '<p class="gr-chips">' + (tested ? '<span class="chip gold">🎓 tested out: proof project</span>' : '') + (ns.challenge ? '<span class="chip gold"><svg class="i"><use href="#i-zap"/></svg> did the challenge</span>' : '') + '</p>' +
       (ns.reflection ? '<blockquote>' + esc(ns.reflection) + '</blockquote>' : '') +
       '<form class="rv-act" data-form="review" data-email="' + esc(s.email) + '" data-node="' + it.id + '">' +
@@ -2855,6 +2932,13 @@
       call('classroomCourses').then(function (r) { S.gc = { courses: r.courses }; render(); }).catch(function () { t.disabled = false; t.textContent = 'Try again'; });
       return;
     }
+    if (act === 'card-open') { cardModal(t.getAttribute('data-id')); return; }
+    if (act === 'kit-pick') { var kk = t.getAttribute('data-kind'); SQ_SOUND.play('sparkle'); buildSave(function (b) { b.kind = kk; b.must = []; }); return; }
+    if (act === 'kit-change') { ask('Pick a different kind of project? Your must-have ticks for this one are cleared. Your feature cards stay.', 'Change it').then(function (ok) { if (ok) buildSave(function (b) { b.kind = ''; b.must = []; }); }); return; }
+    if (act === 'kit-must') { var mi = +t.getAttribute('data-i'), mv = t.checked; if (mv) SQ_SOUND.play('step'); buildSave(function (b) { b.must[mi] = mv; }); return; }
+    if (act === 'card-add') { var ca = t.getAttribute('data-id'); closeModal(); SQ_SOUND.play('pop'); toast('🃏 <div>Added <b>' + esc(K.CARD[ca].title) + '</b> to your build</div>'); buildSave(function (b) { b.cards[ca] = 0; }); return; }
+    if (act === 'card-done') { var cd = t.getAttribute('data-id'); closeModal(); buildSave(function (b) { b.cards[cd] = b.cards[cd] ? 0 : 1; if (b.cards[cd]) { SQ_SOUND.play('correct'); toast('✓ <div>Nice! <b>' + esc(K.CARD[cd].title) + '</b> is built.</div>'); } }); return; }
+    if (act === 'card-remove') { var cr = t.getAttribute('data-id'); buildSave(function (b) { delete b.cards[cr]; }); return; }
     if (act === 'rv-skip') { revSkipNow(t.closest('form')); return; }
     if (act === 'rv-undo') { t.closest('.toast') && t.closest('.toast').remove(); revUndo(t.getAttribute('data-key')); return; }
     if (act === 'rv-retry') { S.revFails = 0; revFlush(); return; }

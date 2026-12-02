@@ -21,7 +21,7 @@ fs.readdirSync(shotDir).filter(f => f.endsWith('.webp')).forEach(f => {
   shots[f.replace('.webp', '')] = 'data:image/webp;base64,' + fs.readFileSync(path.join(shotDir, f)).toString('base64');
 });
 const shotsJs = 'var SQ_SHOTS = ' + JSON.stringify(shots) + ';\n' + rd('src/shotmap.js');
-const client = shared + '\n\n' + rd('src/standards.js') + '\n\n' + rd('src/understandings.js') + '\n\n' + rd('src/primers.js') + '\n\n' + shotsJs + '\n\n' + rd('src/api.js') + '\n\n' + rd('src/icons.js') + '\n\n' + rd('src/sounds.js') + '\n\n' + EXTRA + '\n\n' + rd('src/i18n.js') + '\n\n' + rd('src/fx.js') + '\n\n' + rd('src/game.js') + '\n\n' + rd('src/kart.js') + '\n\n' + rd('src/mapart.js') + '\n\n' + rd('src/app.js');
+const client = shared + '\n\n' + rd('src/standards.js') + '\n\n' + rd('src/understandings.js') + '\n\n' + rd('src/cards.js') + '\n\n' + rd('src/primers.js') + '\n\n' + shotsJs + '\n\n' + rd('src/api.js') + '\n\n' + rd('src/icons.js') + '\n\n' + rd('src/sounds.js') + '\n\n' + EXTRA + '\n\n' + rd('src/i18n.js') + '\n\n' + rd('src/fx.js') + '\n\n' + rd('src/game.js') + '\n\n' + rd('src/kart.js') + '\n\n' + rd('src/mapart.js') + '\n\n' + rd('src/app.js');
 const safe = (s) => s.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
 
 const html = rd('src/index.template.html')
@@ -53,7 +53,7 @@ const gasBuild = (async () => {
   const shotUrls = {};
   Object.keys(shots).forEach(k => { shotUrls[k] = SHOT_CDN + k + '.webp?v=' + require('crypto').createHash('md5').update(shots[k]).digest('hex').slice(0, 8); });
   addPart('Shots', '<script>\nvar SQ_SHOTS = ' + JSON.stringify(shotUrls) + ';\n</script>');
-  const engine = [rd('src/rules.js'), rd('src/avatar.js'), rd('src/arcade.js'), rd('src/game.js'), rd('src/kart.js'), EXTRA, rd('src/i18n.js'), rd('src/fx.js'), rd('src/standards.js'), rd('src/understandings.js'), rd('src/primers.js'), rd('src/shotmap.js'), rd('src/api.js'), rd('src/icons.js'), rd('src/sounds.js'), rd('src/mapart.js'), rd('src/app.js')].join('\n;\n');
+  const engine = [rd('src/rules.js'), rd('src/avatar.js'), rd('src/arcade.js'), rd('src/game.js'), rd('src/kart.js'), EXTRA, rd('src/i18n.js'), rd('src/fx.js'), rd('src/standards.js'), rd('src/understandings.js'), rd('src/cards.js'), rd('src/primers.js'), rd('src/shotmap.js'), rd('src/api.js'), rd('src/icons.js'), rd('src/sounds.js'), rd('src/mapart.js'), rd('src/app.js')].join('\n;\n');
   addPart('Engine', '<script>\n' + safe(await mini(engine)) + '\n</script>');
   const order = parts.map(x => x.name);
   const shell = rd('src/index.template.html')
