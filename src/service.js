@@ -860,14 +860,14 @@ function SQ_SERVICE(store) {
       c.screen = {
         endAt: sc.endAt === undefined ? cur.endAt || null : num(sc.endAt),
         startAt: sc.startAt === undefined ? cur.startAt || null : num(sc.startAt),
-        focus: sc.focus === undefined ? cur.focus || [] : (sc.focus || []).filter(function (id) { return !!R.NODE[id]; }).slice(0, 4),
+        focus: sc.focus === undefined ? cur.focus || [] : (sc.focus || []).filter(function (id) { return !!R.NODE[id]; }).slice(0, 6),
         agenda: sc.agenda === undefined ? cur.agenda || '' : String(sc.agenda || '').replace(/[<>]/g, '').slice(0, 300),
         question: sc.question === undefined ? cur.question || '' : clean(sc.question, 220),
         showHelpers: sc.showHelpers === undefined ? cur.showHelpers !== false : !!sc.showHelpers,
         showWins: sc.showWins === undefined ? cur.showWins !== false : !!sc.showWins,
         dark: sc.dark === undefined ? !!cur.dark : !!sc.dark,
         raceQuest: sc.raceQuest === undefined ? cur.raceQuest || '' : (R.NODE[sc.raceQuest] ? sc.raceQuest : ''),
-        view: sc.view === undefined ? (cur.view || 'quest') : (['map', 'teams'].indexOf(sc.view) >= 0 ? sc.view : 'quest')
+        view: sc.view === undefined ? (cur.view || 'quest') : (['map', 'teams', 'focus'].indexOf(sc.view) >= 0 ? sc.view : 'quest')
       };
       if (args.teams) {
         c.teams = (args.teams || []).slice(0, 8).map(function (t, i) { return { id: 'tm' + i, name: clean(t.name, 24) || ('Team ' + (i + 1)), color: /^#[0-9a-f]{6}$/i.test(t.color || '') ? t.color : '#94a3b8' }; });

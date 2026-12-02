@@ -2266,11 +2266,13 @@
     var ab = document.getElementById('cs-arcbtn'); if (ab) ab.classList.toggle('on', !!arcOn);
     root.classList.toggle('dark', !!sc.dark); document.body.classList.toggle('cs-dark', !!sc.dark);
     var teams = d.cls.teams || [];
-    var view = sc.view === 'map' ? 'map' : (sc.view === 'teams' && teams.length ? 'teams' : 'quest');
+    // the focus quests the teacher picked, in quest order
+    var focusIds = (sc.focus || []).filter(function (id) { return R.NODE[id]; }).sort(function (a, b) { return R.NODE[a].tier - R.NODE[b].tier; });
+    var view = sc.view === 'map' ? 'map' : sc.view === 'focus' && focusIds.length ? 'focus' : (sc.view === 'teams' && teams.length ? 'teams' : 'quest');
     csSet('cs-class', esc(d.cls.name));
     csSet('cs-today', race ? 'Today: Quest ' + race.tier + ' · ' + esc(race.title) : 'Scratch Quest');
     csSet('cs-xp', '<svg class="i"><use href="#i-zap"/></svg> <b>' + fmtN(d.classXP) + '</b> class XP' + (d.cls.classGoal ? '<div class="cs-bar sm"><i style="width:' + Math.min(100, Math.round(d.classXP / d.cls.classGoal * 100)) + '%"></i></div>' : ''));
-    csSet('cs-views', [['quest', 'Today\'s quest'], ['map', 'Whole map']].concat(teams.length ? [['teams', 'Teams']] : []).map(function (v) {
+    csSet('cs-views', [['quest', 'Today\'s quest']].concat(focusIds.length ? [['focus', 'Focus quests']] : []).concat([['map', 'Whole map']]).concat(teams.length ? [['teams', 'Teams']] : []).map(function (v) {
       return '<button class="cs-chip' + (v[0] === view ? ' on' : '') + '" data-act="cs-view" data-v="' + v[0] + '">' + v[1] + '</button>';
     }).join(''));
     csSet('cs-quest-pick', view === 'quest' ? '<label>Showing <select data-act="cs-quest" aria-label="Quest shown on the track"><option value="">Auto (where most students are)</option>' + R.NODES.map(function (n) {
@@ -2288,6 +2290,24 @@
       csSet('cs-race-meta', working + ' on their way · ' + fin + ' finished');
       csSet('cs-others', race.others.length ? '<b>On other quests:</b> ' + race.others.sort(function (a, b) { return a.tier - b.tier || a.name.localeCompare(b.name); }).map(function (o) {
         return '<span class="cs-other' + (csNeeds[o.hid] ? ' needs-help' : '') + '">' + avatarImgTag(o.avatar, 'cs-av sm') + (csNeeds[o.hid] ? '✋ ' : '') + esc(o.name) + ' · ' + o.tier + '</span>';
+      }).join('') : '');
+    } else if (view === 'focus') {
+      // a map of only the focus quests: one stop for each, plus a finish line for students who did them all
+      stations = focusIds.map(function (id) {
+        return { key: 'f_' + id, label: title(id), icon: '<b>' + R.NODE[id].tier + '</b>', color: br(id).color, finish: false };
+      });
+      stations.push({ key: 'f_done', label: 'All done!', icon: SQ_ICONS.ic('flag'), color: '#22a559', finish: true });
+      var elsewhere = [];
+      d.members.forEach(function (m) {
+        if (focusIds.indexOf(m.current) >= 0 && m.done.indexOf(m.current) < 0) (groups['f_' + m.current] = groups['f_' + m.current] || []).push(m);
+        else if (focusIds.every(function (id) { return m.done.indexOf(id) >= 0; })) (groups.f_done = groups.f_done || []).push(m);
+        else elsewhere.push(m);
+      });
+      csSet('cs-race-h', '<svg class="i"><use href="#i-target"/></svg> Focus quests');
+      csSet('cs-race-meta', (groups.f_done || []).length + ' finished all ' + focusIds.length + ' · ' + (d.members.length - elsewhere.length - (groups.f_done || []).length) + ' working on them');
+      csSet('cs-others', elsewhere.length ? '<b>On other quests:</b> ' + elsewhere.sort(function (a, b) { return a.name.localeCompare(b.name); }).map(function (o) {
+        var on = R.NODE[o.current];
+        return '<span class="cs-other' + (csNeeds[o.hid] ? ' needs-help' : '') + '">' + avatarImgTag(o.avatar, 'cs-av sm') + (csNeeds[o.hid] ? '✋ ' : '') + esc(o.name) + (on ? ' · ' + on.tier : '') + '</span>';
       }).join('') : '');
     } else if (view === 'map') {
       stations = [];
@@ -2551,7 +2571,7 @@
     S.csDraft = { teams: teams.map(function (t) { return { name: t.name, color: t.color, id: t.id }; }), teamOf: teamOf };
     var h = '<h2><svg class="i"><use href="#i-sliders"/></svg> Class Screen setup</h2><form data-form="cs-setup" class="cs-setup">' +
       '<h3><svg class="i"><use href="#i-target"/></svg> What to work on</h3><label>Steps for today (one per line)<textarea name="agenda" rows="3">' + esc(sc.agenda || CS_AGENDA) + '</textarea></label>' +
-      '<div class="small"><b>Focus quests</b> (up to 4)</div><div class="cs-pick">' + R.NODES.map(function (n) {
+      '<div class="small"><b>Focus quests</b> (up to 6). The board shows them as their own map, with each student on the quest they are doing.</div><div class="cs-pick">' + R.NODES.map(function (n) {
         return '<label class="cs-pickq"><input type="checkbox" name="f_' + n.id + '"' + (focus.indexOf(n.id) >= 0 ? ' checked' : '') + '> ' + SQ_ICONS.branch(R.NODE[n.id].branch) + ' ' + esc(title(n.id)) + '</label>';
       }).join('') + '</div>' +
       '<h3><svg class="i"><use href="#i-message"/></svg> Essential question</h3><p class="small muted">Leave this empty to show the quest’s essential question and big idea (recommended). Or type your own.</p><textarea name="question" rows="2" id="cs-qbox" placeholder="Leave empty to use the quest’s essential question">' + esc(sc.question || '') + '</textarea>' +
@@ -3338,11 +3358,12 @@
     } else if (kind === 'review') {
       revDecide(f, !!(btn && btn.value === '1')); done();
     } else if (kind === 'cs-setup') {
-      var fsel = R.NODES.filter(function (n) { return v['f_' + n.id]; }).map(function (n) { return n.id; }).slice(0, 4);
+      var fsel = R.NODES.filter(function (n) { return v['f_' + n.id]; }).map(function (n) { return n.id; }).slice(0, 6);
       var T2 = S.csDraft.teams.map(function (t, i) { var inp = f.querySelector('[data-tname="' + i + '"]'); return { name: inp ? inp.value : t.name, color: t.color }; });
       var tOf = {};
       Array.prototype.forEach.call(f.querySelectorAll('[data-temail]'), function (sel) { if (sel.value !== '') tOf[sel.getAttribute('data-temail')] = 'tm' + sel.value; });
-      p = csSave({ agenda: v.agenda, question: v.question, focus: fsel, showWins: !!v.showWins, showHelpers: !!v.showHelpers, dark: !!v.dark }, { teams: T2, teamOf: tOf }).then(function () { closeModal(); toast('<svg class="i"><use href="#i-monitor"/></svg> Screen updated'); });
+      var vNow = (S.cs.data.cls.screen || {}).view;
+      p = csSave({ agenda: v.agenda, question: v.question, focus: fsel, view: fsel.length ? 'focus' : (vNow === 'focus' ? 'quest' : vNow), showWins: !!v.showWins, showHelpers: !!v.showHelpers, dark: !!v.dark }, { teams: T2, teamOf: tOf }).then(function () { closeModal(); toast('<svg class="i"><use href="#i-monitor"/></svg> Screen updated'); });
     } else if (kind === 'gc-import') p = gcImport(f.getAttribute('data-course'), v.classId, v.nameStyle);
     else if (kind === 'gc-post') {
       var tiers = []; for (var tt = 1; tt <= R.MAX_TIER; tt++) if (v['t' + tt]) tiers.push(tt);
