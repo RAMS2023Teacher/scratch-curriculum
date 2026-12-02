@@ -22,6 +22,18 @@ function SQ_CLASSROOM(store, gc) {
   function clean(s, max) { return String(s == null ? '' : s).replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max || 200); }
   function findClass(id) { return store.getClasses().filter(function (c) { return c.id === id; })[0] || null; }
 
+  // A class's posting defaults, so the form is filled in the same way next time
+  function saveDefaults(cls, a) {
+    var c = function (x, max) { return String(x == null ? '' : x).replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max); };
+    if (a.topic !== undefined && c(a.topic, 80)) {
+      if (cls.topicId && cls.topicName === undefined) cls.topicName = cls.gcTopic; // remember which topic topicId is
+      cls.gcTopic = c(a.topic, 80);
+    }
+    if (a.unit !== undefined) cls.gcUnit = c(a.unit, 6);
+    if (a.word !== undefined) cls.gcWord = c(a.word, 20);
+    if (a.points !== undefined) cls.gcPoints = a.points === '' ? '' : Math.max(0, Math.min(1000, Math.round(Number(a.points) || 0)));
+    if (a.publish !== undefined) cls.gcPublish = !!a.publish;
+  }
   // Take students out of a class without deleting their progress
   function takeOut(list, classId, at) {
     var out = list.map(function (s) {
@@ -116,6 +128,16 @@ function SQ_CLASSROOM(store, gc) {
         removed: removed, held: hold ? gone.map(function (s) { return { email: s.email, name: s.name }; }) : [], holdWhy: hold };
     },
 
+    // Remember this class's posting choices (topic, unit number, label, points, publish) as they are typed
+    classroomPrefs: function (user, args) {
+      requireTeacher(user);
+      var cls = findClass(args.classId);
+      if (!cls) err('Class not found.');
+      saveDefaults(cls, args);
+      store.saveClass(cls);
+      return { ok: true };
+    },
+
     // Send grades to Google Classroom: for every quest Scratch Quest posted as a Classroom assignment,
     // a student whose quest is approved (done) gets the assignment's full points on their own submission.
     // Students who have not finished, or whose work still waits for review, are left alone, so a grade
@@ -188,18 +210,23 @@ function SQ_CLASSROOM(store, gc) {
       if (!tiers.length) err('Pick at least one quest to post.');
       var state = args.publish ? 'PUBLISHED' : 'DRAFT';
       var points = Math.max(0, Math.min(1000, Math.round(Number(args.points) || 0)));
-      var due = null;
-      if (args.due && /^\d{4}-\d{2}-\d{2}$/.test(args.due)) {
-        var d = args.due.split('-').map(Number);
-        due = { dueDate: { year: d[0], month: d[1], day: d[2] }, dueTime: { hours: 23, minutes: 59 } };
-      }
+      // each quest can have its own due date (args.dues[tier]); args.due is the date for any left blank
+      var dueFor = function (t) {
+        var x = (args.dues && args.dues[t]) || args.due;
+        if (!x || !/^\d{4}-\d{2}-\d{2}$/.test(x)) return null;
+        var d = x.split('-').map(Number);
+        return { text: x, dueDate: { year: d[0], month: d[1], day: d[2] }, dueTime: { hours: 23, minutes: 59 } };
+      };
+      saveDefaults(cls, args);
       cls.posted = cls.posted || {};
       // The teacher chooses the Classroom topic (unit title) and how lessons are numbered, e.g. "Lesson 2.3: ..."
       var clean = function (x, max) { return String(x == null ? '' : x).replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max); };
       var topic = clean(args.topic, 80) || cls.gcTopic || 'Scratch Quest';
       var unit = args.unit === undefined ? (cls.gcUnit || '') : clean(args.unit, 6);
       var word = args.word === undefined ? (cls.gcWord === undefined ? 'Quest' : cls.gcWord) : clean(args.word, 20);
-      if (!cls.topicId || cls.gcTopic !== topic) { cls.topicId = gc.ensureTopic(cls.courseId, topic); }
+      // topicName is the Classroom topic topicId points to (the saved default can change before posting)
+      if (!cls.topicId || (cls.topicName === undefined ? cls.gcTopic : cls.topicName) !== topic) { cls.topicId = gc.ensureTopic(cls.courseId, topic); }
+      cls.topicName = topic;
       cls.gcTopic = topic; cls.gcUnit = unit; cls.gcWord = word;
       store.saveClass(cls);
       var label = function (t) { return (word ? word + ' ' : '') + (unit ? unit + '.' : '') + t; };
@@ -219,9 +246,10 @@ function SQ_CLASSROOM(store, gc) {
         }).filter(Boolean);
         var cw = { title: label(t) + ': ' + tierTitle(t), description: desc, workType: 'ASSIGNMENT', state: state, topicId: cls.topicId, materials: materials };
         if (points) cw.maxPoints = points;
+        var due = dueFor(t);
         if (due) { cw.dueDate = due.dueDate; cw.dueTime = due.dueTime; }
         var made = gc.createCourseWork(cls.courseId, cw);
-        cls.posted[t] = { id: made.id, link: made.link || '', state: state, at: now(), points: points };
+        cls.posted[t] = { id: made.id, link: made.link || '', state: state, at: now(), points: points, due: due ? due.text : '' };
         results.push({ tier: t, posted: true, link: made.link || '' });
       });
       store.saveClass(cls);

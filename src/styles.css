@@ -1573,3 +1573,45 @@ html.font-easy h1, html.font-easy h2, html.font-easy h3, html.font-easy .p-h, ht
 .gc-grade-table td:not(:first-child), .gc-grade-table th:not(:first-child) { text-align: center; white-space: nowrap; }
 .gc-note { color: #9a5b00; margin-top: 2px; }
 .spinner.sm { width: 16px; height: 16px; border-width: 3px; margin: 0; display: inline-block; vertical-align: -3px; }
+
+/* posting: each quest row has its own due date */
+.gc-tier { flex-wrap: wrap; }
+.gc-pick { display: flex; align-items: center; gap: 8px; flex: 1 1 200px; min-width: 0; margin: 0; cursor: pointer; }
+.gc-due { display: none; align-items: center; gap: 6px; margin: 0 0 0 auto; font-size: .82rem; font-weight: 700; }
+.gc-due input { width: auto; padding: 3px 6px; font-size: .85rem; }
+.gc-tier:has(input[type=checkbox]:checked) .gc-due { display: flex; }
+.gc-tier:has(input[type=checkbox]:checked) { box-shadow: 0 0 0 2px var(--brand), var(--shadow); }
+.gc-done { display: flex; flex-direction: column; align-items: flex-end; gap: 0; margin-left: auto; }
+
+/* grading view: the project plays beside the rubric and standards */
+.review.grade { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 20px; align-items: start; border-left: 6px solid var(--c); }
+.gr-frame { position: relative; width: 100%; aspect-ratio: 485 / 402; border-radius: 10px; overflow: hidden; background: #e9e4f5; }
+.gr-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.gr-proj p.row { gap: 16px; margin: 6px 0 0; }
+.gr-none { aspect-ratio: 485 / 402; border: 2px dashed var(--line); border-radius: 10px; display: grid; place-items: center; text-align: center; color: var(--muted); padding: 20px; }
+.gr-none .i { width: 32px; height: 32px; }
+.gr-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.gr-side h3 { margin: 0; }
+.gr-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 0; }
+.gr-chips:empty { display: none; }
+.gr-rubric { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; }
+.gr-row { display: flex; align-items: center; gap: 10px; justify-content: space-between; padding: 6px 8px; border-radius: 8px; background: var(--bg); font-size: .92rem; }
+.gr-pick { display: flex; gap: 4px; flex: none; }
+.gr-pick label { margin: 0; cursor: pointer; }
+.gr-pick input { position: absolute; opacity: 0; pointer-events: none; }
+.gr-pick span { display: inline-block; padding: 3px 10px; border-radius: 999px; border: 2px solid var(--line); font-size: .8rem; font-weight: 800; background: var(--card); }
+.gr-pick input:checked + span { background: #22a559; border-color: #22a559; color: #fff; }
+.gr-pick input[value="0"]:checked + span { background: #e0912b; border-color: #e0912b; color: #2a1650; }
+.gr-pick input:focus-visible + span { outline: 3px solid var(--brand); outline-offset: 2px; }
+.gr-std ul { margin: 6px 0 0; padding-left: 18px; }
+.gr-std summary { cursor: pointer; }
+.review.grade .rv-act { display: flex; flex-direction: column; gap: 8px; }
+.review.has-miss .btn.primary { opacity: .75; }
+@media (max-width: 900px) { .review.grade { grid-template-columns: 1fr; } }
+
+/* one-tap feedback comments */
+.fb-quick { display: flex; flex-wrap: wrap; gap: 5px; }
+.fb-chip { border: 2px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px; padding: 3px 10px; font: 700 .8rem "Nunito", sans-serif; cursor: pointer; box-shadow: none; }
+.fb-chip.good { border-color: #b7e4c7; }
+.fb-chip.fix { border-color: #f2c94c; }
+.fb-chip.on { background: var(--ink); color: var(--card); border-color: var(--ink); }

@@ -124,6 +124,19 @@ test('posting quests creates assignments with deep links, a topic, and no duplic
   as(T, 'classroomPost', { classId, tiers: [3], word: '' });
   assert.strictEqual(created.coursework[3].title, '2.3: Loop-de-Loop', 'a blank label gives just the number');
   assert.strictEqual(created.topics.length, 2, 'the saved topic is reused');
+  // each quest can have its own due date; the shared date fills the rest
+  as(T, 'classroomPost', { classId, tiers: [4, 5], due: '2026-12-10', dues: { 4: '2026-12-08' } });
+  const [q4, q5] = created.coursework.slice(-2);
+  assert.ok(/4: /.test(q4.title) && /5: /.test(q5.title));
+  assert.strictEqual(JSON.stringify(q4.dueDate), JSON.stringify({ year: 2026, month: 12, day: 8 }));
+  assert.strictEqual(JSON.stringify(q5.dueDate), JSON.stringify({ year: 2026, month: 12, day: 10 }));
+  assert.strictEqual(as(T, 'teacherData').classes.find(c => c.id === classId).posted[4].due, '2026-12-08');
+  // posting choices are remembered for the class, also when only typed (not posted)
+  as(T, 'classroomPrefs', { classId, topic: 'Unit 2: Scratch', unit: '2', word: 'Lesson', points: '10', publish: true });
+  const prefs = as(T, 'teacherData').classes.find(c => c.id === classId);
+  assert.deepStrictEqual([prefs.gcTopic, prefs.gcUnit, prefs.gcWord, prefs.gcPoints, prefs.gcPublish], ['Unit 2: Scratch', '2', 'Lesson', 10, true]);
+  assert.throws(() => as('maya.lopez@school.org', 'classroomPrefs', { classId, unit: '9' }), /Teachers only/);
+  as(T, 'classroomPrefs', { classId, topic: 'Scratch Quest', unit: '', word: 'Quest', points: '', publish: false });
 });
 test('student work shows in the Progress tab, and only teachers can approve', () => {
   const M = 'maya.lopez@school.org';
