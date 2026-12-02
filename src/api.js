@@ -178,6 +178,7 @@ var SQ_API = (function () {
       var w = DEMO_CW[id] = DEMO_CW[id] || { maxPoints: 10, state: 'PUBLISHED', subs: {} };
       return fakeClassroom.listStudents(courseId).map(function (p) { var s = w.subs[p.userId] || {}; return { id: 's-' + p.userId, userId: p.userId, state: s.state || 'CREATED', assignedGrade: s.grade }; });
     },
+    setDue: function (courseId, id, due) { var w = DEMO_CW[id]; if (w) w.due = due ? due.dueDate.year + '-' + ('0' + due.dueDate.month).slice(-2) + '-' + ('0' + due.dueDate.day).slice(-2) : ''; },
     setGrade: function (courseId, id, subId, grade) { var w = DEMO_CW[id]; (w.subs[subId.slice(2)] = w.subs[subId.slice(2)] || {}).grade = grade; },
     returnSubmission: function (courseId, id, subId) { var w = DEMO_CW[id]; (w.subs[subId.slice(2)] = w.subs[subId.slice(2)] || {}).state = 'RETURNED'; },
     appUrl: function () { return String(location.href).split('#')[0].split('?')[0]; }

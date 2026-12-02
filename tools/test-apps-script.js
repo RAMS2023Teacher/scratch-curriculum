@@ -174,6 +174,21 @@ test('a quest deleted in Classroom can be posted again; one still there is never
   assert.throws(() => as('maya.lopez@school.org', 'classroomCheck', { classId }), /Teachers only/);
   as(T, 'classroomPost', { classId, tiers: [5] }); // put it back for the tests that follow
 });
+test('a posted quest’s due date can be changed or removed', () => {
+  const p = as(T, 'teacherData').classes.find(c => c.id === classId).posted[3];
+  as(T, 'classroomSetDue', { classId, tier: 3, due: '2026-12-15' });
+  const w = created.coursework.find(x => x.id === p.id);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(w.dueDate)), { year: 2026, month: 12, day: 15 });
+  assert.strictEqual(as(T, 'teacherData').classes.find(c => c.id === classId).posted[3].due, '2026-12-15');
+  as(T, 'classroomSetDue', { classId, tier: 3, due: '' });
+  assert.ok(!w.dueDate, 'an empty date removes it');
+  assert.throws(() => as(T, 'classroomSetDue', { classId, tier: 3, due: 'soon' }), /doesn’t look right/);
+  assert.throws(() => as(T, 'classroomSetDue', { classId, tier: 9, due: '2026-12-15' }), /Post this quest first/);
+  assert.throws(() => as('maya.lopez@school.org', 'classroomSetDue', { classId, tier: 3, due: '2026-12-15' }), /Teachers only/);
+  flags.foreignWork = true;
+  assert.throws(() => as(T, 'classroomSetDue', { classId, tier: 3, due: '2026-12-15' }), /wasn’t posted from Scratch Quest/);
+  flags.foreignWork = false;
+});
 test('send grades: approved quests get full points on the student’s own Classroom submission; nothing else is touched', () => {
   const q1 = created.coursework[0];
   assert.throws(() => as('maya.lopez@school.org', 'classroomGrades', { classId }), /Teachers only/);

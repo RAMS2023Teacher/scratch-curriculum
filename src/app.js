@@ -2624,7 +2624,7 @@
           var p = posted[t];
           // each quest has its own due date box (shown once the quest is ticked)
           h += '<div class="gc-tier' + (p ? ' posted' : '') + '"><label class="gc-pick"' + (p ? ' title="Already posted. Tick it to post it again if you deleted it in Classroom (it won’t make a copy if it is still there)."' : '') + '><input type="checkbox" name="t' + t + '"' + (p ? ' data-posted="1"' : '') + '><span class="gc-num">' + (c.gcUnit ? esc(c.gcUnit) + '.' : '') + t + '</span><span class="gc-t">' + tierTitleUI(t) + '</span><span class="gc-pts' + (R.tierIsProject(t) ? ' proj' : '') + '" data-proj="' + (R.tierIsProject(t) ? 1 : 0) + '">' + (p && p.points ? p.points : R.tierIsProject(t) ? c.gcPointsProject : c.gcPoints) + ' pts</span></label>' +
-            (p ? '<span class="gc-done"><a class="small" href="' + esc(p.link || '#') + '" target="_blank" rel="noopener">' + (p.state === 'PUBLISHED' ? '<svg class="i"><use href="#i-check-circle"/></svg> Posted' : '<svg class="i"><use href="#i-pencil"/></svg> Draft') + ' <svg class="i"><use href="#i-external"/></svg></a>' + (p.due ? '<span class="small muted">due ' + esc(fmtDue(p.due)) + '</span>' : '') + '</span>'
+            (p ? '<span class="gc-done"><a class="small" href="' + esc(p.link || '#') + '" target="_blank" rel="noopener">' + (p.state === 'PUBLISHED' ? '<svg class="i"><use href="#i-check-circle"/></svg> Posted' : '<svg class="i"><use href="#i-pencil"/></svg> Draft') + ' <svg class="i"><use href="#i-external"/></svg></a>' + '<label class="gc-due-posted small"><span>Due</span><input type="date" data-act="gc-due-set" data-class="' + c.id + '" data-tier="' + t + '" value="' + esc(p.due || '') + '" aria-label="Due date for quest ' + t + ' in Classroom"></label></span>'
               : '<label class="gc-due"><span>Due</span><input type="date" name="d' + t + '" aria-label="Due date for quest ' + t + '"></label>') + '</div>';
         }
         h += '</div>' + (Object.keys(posted).length ? '<p class="small muted gc-check-row">Deleted an assignment in Classroom? Tick it and post again, or <button type="button" class="btn small" data-act="gc-check" data-class="' + c.id + '"><svg class="i"><use href="#i-refresh"/></svg> Check Classroom</button> to unlock deleted ones and pick up changes made there.</p>' : '') +
@@ -3279,6 +3279,15 @@
         var met = rvf.querySelectorAll('input[data-crit][value="1"]:checked').length, mxs = +sb.getAttribute('data-max');
         sb.value = Math.round(mxs * met / rows * 2) / 2;
       }
+    }
+    // a posted quest's due date: changed in Classroom right away
+    if (e.target.getAttribute && e.target.getAttribute('data-act') === 'gc-due-set') {
+      var dEl = e.target, dCls = (S.teacher.classes || []).filter(function (k) { return k.id === dEl.getAttribute('data-class'); })[0], dT = dEl.getAttribute('data-tier');
+      var was = dCls && dCls.posted[dT] ? dCls.posted[dT].due || '' : '';
+      if (dCls && dCls.posted[dT]) dCls.posted[dT].due = dEl.value;
+      call('classroomSetDue', { classId: dEl.getAttribute('data-class'), tier: dT, due: dEl.value }).then(function () {
+        toast('<svg class="i"><use href="#i-check-circle"/></svg> ' + (dEl.value ? 'Due ' + esc(fmtDue(dEl.value)) : 'Due date removed') + ' in Classroom');
+      }).catch(function () { dEl.value = was; if (dCls && dCls.posted[dT]) dCls.posted[dT].due = was; });
     }
     var gpf = e.target.closest && e.target.closest('form[data-form="gc-post"]');
     if (gpf && e.target.getAttribute('data-act') === 'gc-pref' && e.target.type === 'checkbox') gcPrefSave(gpf);

@@ -87,6 +87,7 @@ const ctx = {
       },
       CourseWork: {
         create: (cw, courseId) => { const id = 'cw' + (created.cwSeq = (created.cwSeq || 0) + 1); created.coursework.push(Object.assign({ courseId, id }, cw)); return { id, alternateLink: 'https://classroom.google.com/c/' + courseId + '/a/' + id }; },
+        patch: (body, courseId, id, q) => { const w = created.coursework.find(c => c.id === id); if (!w) throw new Error('Requested entity was not found.'); if (flags.foreignWork) throw new Error('@ProjectPermissionDenied The Developer Console project is not permitted to make this request.'); q.updateMask.split(',').forEach(k => { if (body[k] === undefined) delete w[k]; else w[k] = body[k]; }); return w; },
         get: (courseId, id) => { const w = created.coursework.find(c => c.id === id); if (!w) throw new Error('not found'); return w; },
         // a pretend gradebook: one submission per rostered student; flags.foreignWork makes Google refuse grading
         StudentSubmissions: {

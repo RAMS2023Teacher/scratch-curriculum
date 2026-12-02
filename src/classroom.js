@@ -130,6 +130,30 @@ function SQ_CLASSROOM(store, gc) {
         removed: removed, held: hold ? gone.map(function (s) { return { email: s.email, name: s.name }; }) : [], holdWhy: hold };
     },
 
+    // Change the due date of a quest that is already posted (an empty date removes it)
+    classroomSetDue: function (user, args) {
+      requireTeacher(user);
+      var cls = findClass(args.classId);
+      if (!cls || !cls.courseId) err('Link this class to Google Classroom first.');
+      var p = (cls.posted || {})[args.tier];
+      if (!p) err('Post this quest first.');
+      var x = String(args.due || ''), due = null;
+      if (x) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(x)) err('That date doesn’t look right.');
+        var d = x.split('-').map(Number);
+        due = { dueDate: { year: d[0], month: d[1], day: d[2] }, dueTime: { hours: 23, minutes: 59 } };
+      }
+      try { gc.setDue(cls.courseId, p.id, due); }
+      catch (e) {
+        if (/^OUTSIDE/.test(e.message)) err('Google won’t let Scratch Quest change this assignment because it wasn’t posted from Scratch Quest. Change the date in Classroom.');
+        if (/not ?found|404|requested entity/i.test(e.message)) err('This assignment was deleted in Classroom. Tick the quest and post it again.');
+        throw e;
+      }
+      p.due = x;
+      store.saveClass(cls);
+      return { tier: Number(args.tier), due: x };
+    },
+
     // Look at each posted assignment in Classroom: forget the ones deleted there (so they can be posted again),
     // and pick up changes made in Classroom (published, points, due date)
     classroomCheck: function (user, args) {
