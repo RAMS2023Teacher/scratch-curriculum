@@ -1683,3 +1683,21 @@ kbd { display: inline-block; padding: 0 6px; border-radius: 5px; border: 1px sol
 .gr-score input { width: 76px; font-weight: 800; font-size: 1.05rem; text-align: center; }
 .gr-score-note { flex: 1; min-width: 180px; }
 .big-chip { font-size: 1.05rem; padding: 6px 14px; }
+
+/* Dashboard sections and the More menu */
+.dash-sec { padding: 0; }
+.dash-sec > summary { cursor: pointer; padding: 16px 20px; list-style: none; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: 1.1rem; }
+.dash-sec > summary::-webkit-details-marker { display: none; }
+.dash-sec > summary::after { content: "▸"; margin-left: auto; color: var(--muted); transition: transform .15s; }
+.dash-sec[open] > summary::after { transform: rotate(90deg); }
+.dash-in { padding: 0 20px 18px; }
+.dash-in > .card { box-shadow: none; border: 2px solid var(--line); }
+.dash-in .class-set { margin: 0; }
+.dash-gc { margin-bottom: 10px; gap: 10px; }
+.more-menu { position: relative; }
+.more-menu > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; padding: 8px 14px; border-radius: 12px; font-weight: 800; color: #fff; }
+.more-menu > summary::-webkit-details-marker { display: none; }
+.more-menu.on > summary, .more-menu[open] > summary { background: rgba(255, 255, 255, .2); }
+.more-list { position: absolute; top: calc(100% + 6px); left: 0; z-index: 1000; min-width: 240px; background: var(--card); border-radius: 12px; box-shadow: 0 12px 30px rgba(0, 0, 0, .25); padding: 6px; display: flex; flex-direction: column; }
+.more-list a { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 8px; color: var(--ink); text-decoration: none; font-weight: 700; }
+.more-list a:hover, .more-list a.on { background: var(--bg); }

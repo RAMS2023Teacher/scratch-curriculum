@@ -216,11 +216,12 @@
   // ------------------------------------------------------------ chrome
   function header() {
     var r = route()[0], p = prof();
-    var tabs;
+    var tabs; var more = null;
     if (isTeacher() && route()[0] === 't') {
       var pending = S.teacher ? pendingList().length : 0;
       tabs = [['#/t/dash', '<svg class="i"><use href="#i-chart"/></svg>', 'Dashboard'], ['#/t/review', '<svg class="i"><use href="#i-inbox"/></svg>', 'Review' + (pending ? ' <span class="pill">' + pending + '</span>' : '')],
-        ['#/t/map', '<svg class="i"><use href="#i-map"/></svg>', 'Class Map'], ['#/t/lessons', '<svg class="i"><use href="#i-library"/></svg>', 'Lessons'], ['#/t/standards', '<svg class="i"><use href="#i-ruler"/></svg>', 'Standards'], ['#/t/feedback', '<svg class="i"><use href="#i-message"/></svg>', 'Feedback' + (S.teacher && S.teacher.newBugs ? ' <span class="pill">' + S.teacher.newBugs + '</span>' : '')], ['#/t/classroom', '<svg class="i"><use href="#i-school"/></svg>', 'Classroom'], ['#/t/classes', '<svg class="i"><use href="#i-sliders"/></svg>', 'Classes']];
+        ['#/t/lessons', '<svg class="i"><use href="#i-library"/></svg>', 'Lessons'], ['#/t/map', '<svg class="i"><use href="#i-map"/></svg>', 'Class Map']];
+      more = [['#/t/standards', '<svg class="i"><use href="#i-ruler"/></svg>', 'Standards'], ['#/t/feedback', '<svg class="i"><use href="#i-message"/></svg>', 'Feedback & bugs' + (S.teacher && S.teacher.newBugs ? ' <span class="pill">' + S.teacher.newBugs + '</span>' : '')], ['#/t/classroom', '<svg class="i"><use href="#i-school"/></svg>', 'Google Classroom setup'], ['#/t/classes', '<svg class="i"><use href="#i-sliders"/></svg>', 'All classes & data']];
     } else {
       tabs = [['#/map', '<svg class="i"><use href="#i-map"/></svg>', 'Quest Map'], ['#/avatar', '<svg class="i"><use href="#i-palette"/></svg>', 'My Avatar'], ['#/badges', '<svg class="i"><use href="#i-award"/></svg>', 'Badges'], ['#/cards', '<svg class="i"><use href="#i-blocks"/></svg>', 'Cards'], ['#/arcade', '<svg class="i"><use href="#i-gamepad"/></svg>', 'Arcade'], ['#/class', '<svg class="i"><use href="#i-users"/></svg>', 'My Class']];
     }
@@ -230,6 +231,11 @@
       var active = cur.indexOf(t[0]) === 0 || (t[0] === '#/map' && cur.indexOf('#/quest') === 0);
       html += '<a href="' + t[0] + '" class="' + (active ? 'on' : '') + '"><span aria-hidden="true">' + t[1] + '</span> <span class="tl">' + t[2] + '</span></a>';
     });
+    if (more) {
+      var mOn = more.some(function (t) { return cur.indexOf(t[0]) === 0; }), bugs = S.teacher && S.teacher.newBugs;
+      html += '<details class="more-menu' + (mOn ? ' on' : '') + '"><summary><span class="tl">More</span>' + (bugs ? ' <span class="pill">' + bugs + '</span>' : '') + ' ▾</summary><div class="more-list">' +
+        more.map(function (t) { return '<a href="' + t[0] + '"' + (cur.indexOf(t[0]) === 0 ? ' class="on"' : '') + '>' + t[1] + ' ' + t[2] + '</a>'; }).join('') + '</div></details>';
+    }
     html += '</nav><div class="me"><button class="snd-btn' + (SQ_SOUND.muted() ? ' off' : '') + '" data-act="sound-toggle" title="' + (SQ_SOUND.muted() ? 'Sound is off' : 'Sound is on') + '" aria-label="' + (SQ_SOUND.muted() ? 'Turn sound on' : 'Turn sound off') + '"><svg class="i"><use href="#i-volume"/></svg></button>' +
       (S.me && r !== 't' ? '<button class="snd-btn" data-act="display" title="Display settings" aria-label="Display settings"><svg class="i"><use href="#i-sliders"/></svg></button>' : '') +
       (S.me || isTeacher() ? '<button class="snd-btn" data-act="bug" title="Report a bug" aria-label="Report a bug"><svg class="i"><use href="#i-bug"/></svg></button>' : '');
@@ -1861,6 +1867,11 @@
   function classStudents() {
     return S.teacher.students.filter(function (s) { return s.classId === S.tClass && !s.isTeacher; });
   }
+  // a Dashboard section that opens and closes, and stays the way the teacher left it
+  function dashSec(key, title, sub, inner) {
+    var open = (S.dashOpen || {})[key];
+    return '<details class="card dash-sec" data-sec="' + key + '"' + (open ? ' open' : '') + '><summary><b>' + title + '</b> <span class="muted small">' + esc(sub) + '</span></summary><div class="dash-in">' + inner + '</div></details>';
+  }
   function tDash() {
     var c = tc(), ss = classStudents();
     var pend = pendingList();
@@ -1874,6 +1885,12 @@
       '<a class="stat link" href="#/t/review"><b>' + pend.length + '</b><span>waiting for review <svg class="i"><use href="#i-arrow-right"/></svg></span></a></div>';
     if (c.openThrough < R.MAX_TIER) h += '<div class="banner lock"><svg class="i"><use href="#i-clock"/></svg> Pacing gate: students can work through quest tier <b>' + c.openThrough + '</b> (' + esc(tierName(c.openThrough)) + '). <a href="#/t/classes">Change</a></div>';
     h = h.replace('<div class="stats">', '<div id="t-helpbox"></div><div class="stats">'); setTimeout(tHelpStart, 0);
+    h += dashSec('assign', '📝 Assignments & grades', c.courseId ? (c.posted && Object.keys(c.posted).length ? Object.keys(c.posted).length + ' quests posted' : 'nothing posted yet') : 'not linked to Classroom',
+      (S.gc && S.gc.msg ? '<div class="banner done small">' + S.gc.msg + '</div>' : '') +
+      (c.courseId
+        ? '<div class="row between wrap dash-gc"><span class="small">Linked to <b>' + esc(c.courseName || 'Classroom') + '</b>' + (c.syncedAt ? ' · roster synced ' + ago(c.syncedAt) : '') + '</span><button class="btn small" data-act="gc-import" data-course="' + esc(c.courseId) + '" data-style="' + esc(c.nameStyle || 'initial') + '"><svg class="i"><use href="#i-refresh"/></svg> Sync roster</button></div>' + gcAssignHTML(c, true)
+        : '<p>This class isn’t linked to Google Classroom yet. <a class="btn small primary" href="#/t/classroom">Link or import it</a></p>'));
+    h += dashSec('settings', '⚙️ Class settings', 'pacing, approval, Wizards, arcade and more', classSetHTML(c));
     h += tWizardCard(ss);
     h += tArcadeCard(c); tArcadeLoad(c);
     if (!ss.length) return h + '<div class="card"><h2>No students yet</h2><p>Have students open this web app and enter code <b class="code">' + esc(c.code) + '</b>.</p></div>';
@@ -2567,6 +2584,42 @@
           T.map(function (t, i) { return '<option value="' + i + '"' + (i === idx ? ' selected' : '') + '>' + esc(t.name) + '</option>'; }).join('') + '</select></label>';
       }).join('') + '</div>';
   }
+  // Posting quests to Classroom and sending grades, for one class (Classroom page and Dashboard)
+  function gcAssignHTML(c, onDash) {
+    var h = '';
+    // step 2: post quests
+    h += '<div class="card"><h2>2. Post quests to Classroom</h2>';
+    if (!c) h += '<p class="muted">Create or import a class first.</p>';
+    else {
+      if (!onDash) h += classPicker();
+      if (!c.courseId) h += '<p class="muted">This class isn\'t linked to Google Classroom yet. Import or link it above.</p>';
+      else {
+        var posted = c.posted || {};
+        h += '<p class="small">Linked to <a href="' + esc(c.courseLink || 'https://classroom.google.com/') + '" target="_blank" rel="noopener">' + esc(c.courseName || 'Classroom class') + ' <svg class="i"><use href="#i-external"/></svg></a>. Each quest becomes an assignment under the topic you choose, with a link that opens that quest. Students still turn quests in inside Scratch Quest.</p>' +
+          '<form data-form="gc-post" data-class="' + c.id + '"><div class="row gc-name"><label>Topic (unit title) <input name="topic" maxlength="80" value="' + esc(c.gcTopic || 'Scratch Quest') + '" data-act="gc-name"></label>' +
+          '<label>Unit number <input name="unit" maxlength="6" placeholder="e.g. 2" value="' + esc(c.gcUnit || '') + '" class="tiny-input" data-act="gc-name"></label>' +
+          '<label>Label <input name="word" maxlength="20" placeholder="Lesson" value="' + esc(c.gcWord === undefined ? 'Quest' : c.gcWord) + '" class="tiny-input wide" data-act="gc-name"></label></div>' +
+          '<p class="small gc-preview">Assignments will be titled like: <b id="gc-preview">' + esc(gcLabel(c.gcWord === undefined ? 'Quest' : c.gcWord, c.gcUnit || '', 3) + ': ' + title('t3')) + '</b></p><div class="gc-tiers">';
+        for (var t = 1; t <= R.MAX_TIER; t++) {
+          var p = posted[t];
+          // each quest has its own due date box (shown once the quest is ticked)
+          h += '<div class="gc-tier' + (p ? ' posted' : '') + '"><label class="gc-pick"><input type="checkbox" name="t' + t + '"' + (p ? ' disabled' : '') + '><span class="gc-num">' + (c.gcUnit ? esc(c.gcUnit) + '.' : '') + t + '</span><span class="gc-t">' + tierTitleUI(t) + '</span><span class="gc-pts' + (R.tierIsProject(t) ? ' proj' : '') + '" data-proj="' + (R.tierIsProject(t) ? 1 : 0) + '">' + (p && p.points ? p.points : R.tierIsProject(t) ? c.gcPointsProject : c.gcPoints) + ' pts</span></label>' +
+            (p ? '<span class="gc-done"><a class="small" href="' + esc(p.link || '#') + '" target="_blank" rel="noopener">' + (p.state === 'PUBLISHED' ? '<svg class="i"><use href="#i-check-circle"/></svg> Posted' : '<svg class="i"><use href="#i-pencil"/></svg> Draft') + ' <svg class="i"><use href="#i-external"/></svg></a>' + (p.due ? '<span class="small muted">due ' + esc(fmtDue(p.due)) + '</span>' : '') + '</span>'
+              : '<label class="gc-due"><span>Due</span><input type="date" name="d' + t + '" aria-label="Due date for quest ' + t + '"></label>') + '</div>';
+        }
+        h += '</div><div class="row gc-opts"><button type="button" class="btn small ghost" data-act="gc-select" data-n="5">Select the next 5</button>' +
+          '<label class="switch"><input type="checkbox" name="publish" data-act="gc-pref"' + (c.gcPublish ? ' checked' : '') + '> Publish now (otherwise saved as drafts for you to review)</label>' +
+          '<label title="Points for each lesson quest">Lesson points <input type="number" name="lessonPoints" min="0" max="1000" class="tiny-input" data-act="gc-pref" value="' + esc(c.gcPoints) + '"></label>' +
+          '<label title="Points for a quest that finishes a project (Part 2 of a project, Capstone, Showcase)">Project points <input type="number" name="projectPoints" min="0" max="1000" class="tiny-input" data-act="gc-pref" value="' + esc(c.gcPointsProject) + '"></label>' +
+          '<label title="Fills the due date of every ticked quest that has none yet">Same due date for all <input type="date" name="due" class="tiny-input" data-act="gc-due-all"></label></div>' +
+          '<p class="small muted gc-saved">Topic, unit number, label, points and publish are remembered for this class.</p>' +
+          '<div class="row"><button class="btn primary"><svg class="i"><use href="#i-upload"/></svg> Post selected quests</button><button type="button" class="btn small ghost danger" data-act="gc-unlink" data-class="' + c.id + '">Unlink from Classroom</button></div></form>';
+      }
+    }
+    h += '</div>';
+    if (c && c.courseId && Object.keys(c.posted || {}).length) h += '<div class="card" id="gc-grades"><h2>3. Send grades to Classroom</h2>' + gcGradesBox(c) + '</div>';
+    return h;
+  }
   function tClassroom() {
     S.gc = S.gc || {};
     var c = tc();
@@ -2596,37 +2649,7 @@
     }
     if (S.gc.msg) h += '<div class="banner done small">' + S.gc.msg + '</div>';
     h += '</div>';
-    // step 2: post quests
-    h += '<div class="card"><h2>2. Post quests to Classroom</h2>';
-    if (!c) h += '<p class="muted">Create or import a class first.</p>';
-    else {
-      h += classPicker();
-      if (!c.courseId) h += '<p class="muted">This class isn\'t linked to Google Classroom yet. Import or link it above.</p>';
-      else {
-        var posted = c.posted || {};
-        h += '<p class="small">Linked to <a href="' + esc(c.courseLink || 'https://classroom.google.com/') + '" target="_blank" rel="noopener">' + esc(c.courseName || 'Classroom class') + ' <svg class="i"><use href="#i-external"/></svg></a>. Each quest becomes an assignment under the topic you choose, with a link that opens that quest. Students still turn quests in inside Scratch Quest.</p>' +
-          '<form data-form="gc-post" data-class="' + c.id + '"><div class="row gc-name"><label>Topic (unit title) <input name="topic" maxlength="80" value="' + esc(c.gcTopic || 'Scratch Quest') + '" data-act="gc-name"></label>' +
-          '<label>Unit number <input name="unit" maxlength="6" placeholder="e.g. 2" value="' + esc(c.gcUnit || '') + '" class="tiny-input" data-act="gc-name"></label>' +
-          '<label>Label <input name="word" maxlength="20" placeholder="Lesson" value="' + esc(c.gcWord === undefined ? 'Quest' : c.gcWord) + '" class="tiny-input wide" data-act="gc-name"></label></div>' +
-          '<p class="small gc-preview">Assignments will be titled like: <b id="gc-preview">' + esc(gcLabel(c.gcWord === undefined ? 'Quest' : c.gcWord, c.gcUnit || '', 3) + ': ' + title('t3')) + '</b></p><div class="gc-tiers">';
-        for (var t = 1; t <= R.MAX_TIER; t++) {
-          var p = posted[t];
-          // each quest has its own due date box (shown once the quest is ticked)
-          h += '<div class="gc-tier' + (p ? ' posted' : '') + '"><label class="gc-pick"><input type="checkbox" name="t' + t + '"' + (p ? ' disabled' : '') + '><span class="gc-num">' + (c.gcUnit ? esc(c.gcUnit) + '.' : '') + t + '</span><span class="gc-t">' + tierTitleUI(t) + '</span><span class="gc-pts' + (R.tierIsProject(t) ? ' proj' : '') + '" data-proj="' + (R.tierIsProject(t) ? 1 : 0) + '">' + (p && p.points ? p.points : R.tierIsProject(t) ? c.gcPointsProject : c.gcPoints) + ' pts</span></label>' +
-            (p ? '<span class="gc-done"><a class="small" href="' + esc(p.link || '#') + '" target="_blank" rel="noopener">' + (p.state === 'PUBLISHED' ? '<svg class="i"><use href="#i-check-circle"/></svg> Posted' : '<svg class="i"><use href="#i-pencil"/></svg> Draft') + ' <svg class="i"><use href="#i-external"/></svg></a>' + (p.due ? '<span class="small muted">due ' + esc(fmtDue(p.due)) + '</span>' : '') + '</span>'
-              : '<label class="gc-due"><span>Due</span><input type="date" name="d' + t + '" aria-label="Due date for quest ' + t + '"></label>') + '</div>';
-        }
-        h += '</div><div class="row gc-opts"><button type="button" class="btn small ghost" data-act="gc-select" data-n="5">Select the next 5</button>' +
-          '<label class="switch"><input type="checkbox" name="publish" data-act="gc-pref"' + (c.gcPublish ? ' checked' : '') + '> Publish now (otherwise saved as drafts for you to review)</label>' +
-          '<label title="Points for each lesson quest">Lesson points <input type="number" name="lessonPoints" min="0" max="1000" class="tiny-input" data-act="gc-pref" value="' + esc(c.gcPoints) + '"></label>' +
-          '<label title="Points for a quest that finishes a project (Part 2 of a project, Capstone, Showcase)">Project points <input type="number" name="projectPoints" min="0" max="1000" class="tiny-input" data-act="gc-pref" value="' + esc(c.gcPointsProject) + '"></label>' +
-          '<label title="Fills the due date of every ticked quest that has none yet">Same due date for all <input type="date" name="due" class="tiny-input" data-act="gc-due-all"></label></div>' +
-          '<p class="small muted gc-saved">Topic, unit number, label, points and publish are remembered for this class.</p>' +
-          '<div class="row"><button class="btn primary"><svg class="i"><use href="#i-upload"/></svg> Post selected quests</button><button type="button" class="btn small ghost danger" data-act="gc-unlink" data-class="' + c.id + '">Unlink from Classroom</button></div></form>';
-      }
-    }
-    h += '</div>';
-    if (c && c.courseId && Object.keys(c.posted || {}).length) h += '<div class="card" id="gc-grades"><h2>3. Send grades to Classroom</h2>' + gcGradesBox(c) + '</div>';
+    h += gcAssignHTML(c, false);
     return h;
   }
   // Send grades: one button, results listed per quest
@@ -2678,8 +2701,11 @@
   }
   function tClasses() {
     var h = '<div class="t-head"><div><h1><svg class="i"><use href="#i-sliders"/></svg> Classes</h1></div></div><div class="card">' + createClassForm() + '</div>' + tData();
-    S.teacher.classes.forEach(function (c) {
-      var n = S.teacher.students.filter(function (s) { return s.classId === c.id && !s.isTeacher; }).length;
+    S.teacher.classes.forEach(function (c) { h += classSetHTML(c); });
+    return h;
+  }
+  function classSetHTML(c) {
+      var n = S.teacher.students.filter(function (s) { return s.classId === c.id && !s.isTeacher; }).length, h = '';
       h += '<div class="card class-set' + (c.archived ? ' archived' : '') + '"><form data-form="class-set" data-id="' + c.id + '">' +
         '<div class="row between"><input name="name" value="' + esc(c.name) + '" class="h-input" maxlength="40"><div class="code-card small"><span>Code</span><b>' + esc(c.code) + '</b><button type="button" class="btn small ghost" data-act="new-code" data-id="' + c.id + '">New code</button></div></div>' +
         '<p class="muted small">' + n + ' students</p>' +
@@ -2704,7 +2730,6 @@
         '<label class="switch"><input type="checkbox" name="archived"' + (c.archived ? ' checked' : '') + '> Archived (hidden, code stops working)</label>' +
         '<button class="btn primary">Save changes</button></form>' +
         '<details class="p-more danger-zone"><summary><svg class="i"><use href="#i-trash"/></svg> Delete this class and all its student data</summary><form data-form="delete-class" data-id="' + c.id + '" class="row"><p class="small">Use this at the end of the year. It removes the class and every student record in it from your Sheet. It cannot be undone. Type the class code <b>' + esc(c.code) + '</b> to confirm.</p><input name="confirm" placeholder="Class code" maxlength="8" class="tiny-input"><button class="btn danger small">Delete forever</button></form></details></div>';
-    });
     return h;
   }
   function tStudent(email) {
@@ -3366,6 +3391,17 @@
     }
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeModal(); });
+  document.addEventListener('toggle', function (e) {
+    var d = e.target;
+    if (!d.classList || !d.classList.contains('dash-sec')) return;
+    S.dashOpen = S.dashOpen || {}; S.dashOpen[d.getAttribute('data-sec')] = d.open;
+    try { localStorage.setItem('sq-dash-open', JSON.stringify(S.dashOpen)); } catch (x) { }
+  }, true);
+  try { S.dashOpen = JSON.parse(localStorage.getItem('sq-dash-open') || '{}'); } catch (x) { S.dashOpen = {}; }
+  document.addEventListener('click', function (e) {
+    var mm = document.querySelector('.more-menu[open]');
+    if (mm && (!mm.contains(e.target) || e.target.closest('.more-list a'))) mm.open = false;
+  });
 
   if (window.SQ_BROKEN) { /* a page file was cut off; the Index page already shows which one */ }
   else if (API.loadLessons && !Object.keys(L).length) {

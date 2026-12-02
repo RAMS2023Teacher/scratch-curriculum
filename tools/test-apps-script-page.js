@@ -68,7 +68,7 @@ const { makeEnv } = require('./fake-gas');
   assert.ok(!(await t.page.locator('text=could not start').count()));
   ok('teacher page loads (template + ' + env.ctx.PAGE_PARTS_.length + ' part files)');
   assert.ok(await t.page.locator('text=Import from Google Classroom').count()); ok('first-time teacher sees the Classroom import option');
-  await t.page.click('a[href="#/t/classroom"] >> nth=0'); await t.page.click('[data-act=gc-load]');
+  await t.page.click('.more-menu > summary'); await t.page.click('.more-list a[href="#/t/classroom"]'); await t.page.click('[data-act=gc-load]');
   await t.page.waitForSelector('.gc-course');
   await t.page.locator('form[data-form=gc-import]').first().locator('button').click();
   await t.page.waitForSelector('.banner.done');
