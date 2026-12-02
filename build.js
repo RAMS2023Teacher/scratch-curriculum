@@ -47,7 +47,12 @@ const gasBuild = (async () => {
   // Each part ends with a tiny script that records "this file loaded to the end" (HTML comments get stripped by Google, so no comment markers).
   const addPart = (name, body) => parts.push({ name, body: body + '\n<script>(window.SQ_PARTS=window.SQ_PARTS||{})[' + JSON.stringify(name) + ']=1;</script>\n' });
   addPart('Styles', '<style>' + minCss(rd('src/styles.css')) + '</style>');
-  addPart('Shots', '<script>\nvar SQ_SHOTS = ' + JSON.stringify(shots) + ';\n</script>');
+  // Screenshots load from the public GitHub repo through jsDelivr (the same CDN as scratchblocks), so they
+  // don't take up the project's 900 KB. The ?v= part changes when a picture changes, so browsers get the new one.
+  const SHOT_CDN = 'https://cdn.jsdelivr.net/gh/RAMS2023Teacher/scratch-curriculum@main/shots/';
+  const shotUrls = {};
+  Object.keys(shots).forEach(k => { shotUrls[k] = SHOT_CDN + k + '.webp?v=' + require('crypto').createHash('md5').update(shots[k]).digest('hex').slice(0, 8); });
+  addPart('Shots', '<script>\nvar SQ_SHOTS = ' + JSON.stringify(shotUrls) + ';\n</script>');
   const engine = [rd('src/rules.js'), rd('src/avatar.js'), rd('src/arcade.js'), rd('src/game.js'), rd('src/kart.js'), EXTRA, rd('src/i18n.js'), rd('src/fx.js'), rd('src/standards.js'), rd('src/understandings.js'), rd('src/primers.js'), rd('src/shotmap.js'), rd('src/api.js'), rd('src/icons.js'), rd('src/sounds.js'), rd('src/mapart.js'), rd('src/app.js')].join('\n;\n');
   addPart('Engine', '<script>\n' + safe(await mini(engine)) + '\n</script>');
   const order = parts.map(x => x.name);

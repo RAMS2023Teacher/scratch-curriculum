@@ -577,33 +577,70 @@ test('testing out: one try, 4 of 5 passes, steps are skipped, and a proof link i
   assert.throws(() => as('cy@school.org', 'testOut', { node: 't1', answers: right }), /turned off/);
   as(T, 'updateClass', { id: c.id, patch: { testOut: true } });
 });
-test('Quest Wizards: sign up after finishing, get suggested to a stuck classmate, earn XP once per quest', () => {
+test('Quest Wizards: students ask, only the teacher makes Wizards and awards their XP', () => {
   assert.throws(() => as('ben@school.org', 'setWizard', { on: true }), /Finish a quest first/);
   const xp0 = as('ada@school.org', 'bootstrap').student.profile.xp;
+  // asking does not make a Wizard; a stuck classmate is not sent to her yet
   as('ada@school.org', 'setWizard', { on: true });
+  let ada = as('ada@school.org', 'bootstrap').student.state.wizard;
+  assert.ok(ada.asked && !ada.on);
+  assert.deepStrictEqual(as('ben@school.org', 'askHelp', { node: 't1', step: 0 }).help.wz, []);
+  as('ben@school.org', 'cancelHelp');
+  assert.throws(() => as('cy@school.org', 'wizardSet', { email: 'ada@school.org', on: true }), /Teachers only/);
+  as(T, 'wizardSet', { email: 'ada@school.org', on: true });
   const h = as('ben@school.org', 'askHelp', { node: 't1', step: 0, note: 'stuck' }).help;
   assert.deepStrictEqual(h.wz.map(w => w.name), ['ada']);
   assert.ok(!JSON.stringify(h).includes('@'), 'no emails reach the student');
-  assert.deepStrictEqual(as('ben@school.org', 'myHelp').help.wz.length, 1);
   assert.ok(as(T, 'helpList', { classId: as('ben@school.org', 'bootstrap').cls.id }).list[0].wz.length === 1);
   assert.throws(() => as('ben@school.org', 'thankWizard', { who: 'm-nobody' }), /closed/);
+  // "helped me" closes the request and waits for the teacher: no XP yet
   const t = as('ben@school.org', 'thankWizard', { who: h.wz[0].id });
-  assert.strictEqual(t.paid, true); assert.strictEqual(t.help.open, false);
-  const ada = as('ada@school.org', 'bootstrap').student;
+  assert.strictEqual(t.sent, true); assert.strictEqual(t.help.open, false);
+  ada = as('ada@school.org', 'bootstrap').student;
+  assert.strictEqual(ada.profile.xp, xp0); assert.strictEqual(ada.state.wizard.pending.length, 1);
+  assert.throws(() => as('ben@school.org', 'wizardCredit', { email: 'ada@school.org', id: ada.state.wizard.pending[0].id }), /Teachers only/);
+  // the teacher awards it: XP, badge, and the help is no longer waiting
+  as(T, 'wizardCredit', { email: 'ada@school.org', id: ada.state.wizard.pending[0].id, award: true });
+  ada = as('ada@school.org', 'bootstrap').student;
   assert.strictEqual(ada.profile.xp, xp0 + ctx.SQ_RULES.XP.wizard);
   assert.ok(ada.profile.badges.includes('quest_wizard'));
-  // asking again about the same quest does not pay the Wizard twice
-  const h2 = as('ben@school.org', 'askHelp', { node: 't1', step: 1 }).help;
-  assert.strictEqual(as('ben@school.org', 'thankWizard', { who: h2.wz[0].id }).paid, false);
+  assert.strictEqual(ada.state.wizard.pending.length, 0);
+  // a second click on the same award does nothing more
+  as(T, 'wizardCredit', { email: 'ada@school.org', id: 'gone', award: true });
   assert.strictEqual(as('ada@school.org', 'bootstrap').student.profile.xp, xp0 + ctx.SQ_RULES.XP.wizard);
+  // the same classmate on the same quest does not create a second credit; dismissing gives no XP
+  const h2 = as('ben@school.org', 'askHelp', { node: 't1', step: 1 }).help;
+  assert.strictEqual(as('ben@school.org', 'thankWizard', { who: h2.wz[0].id }).sent, false);
+  // a help the teacher saw themselves can be awarded directly
+  as(T, 'wizardCredit', { email: 'ada@school.org', award: true });
+  assert.strictEqual(as('ada@school.org', 'bootstrap').student.state.wizard.helped, 2);
   // a Wizard who has not finished the quest is not suggested, and neither is the student who is asking
   assert.deepStrictEqual(as('ada@school.org', 'askHelp', { node: 't2', step: 0 }).help.wz, []);
   as('ada@school.org', 'cancelHelp');
-  // off for the class: nobody is suggested
+  // the teacher can take the role away
+  as(T, 'wizardSet', { email: 'ada@school.org', on: false });
+  assert.deepStrictEqual(as('cy@school.org', 'askHelp', { node: 't1', step: 0 }).help.wz, []);
+  as('cy@school.org', 'cancelHelp');
+  // off for the class: nobody can ask
   const cid = as('ben@school.org', 'bootstrap').cls.id;
   as(T, 'updateClass', { id: cid, patch: { wizards: false } });
-  assert.deepStrictEqual(as('cy@school.org', 'askHelp', { node: 't1', step: 0 }).help.wz, []);
   assert.throws(() => as('ada@school.org', 'setWizard', { on: true }), /turned off/);
+});
+test('review: many decisions save together in one request', () => {
+  const cid = as('ben@school.org', 'bootstrap').cls.id;
+  as(T, 'updateClass', { id: cid, patch: { requireApproval: true, stepSec: 0, quizWait: 0, inOrder: false } });
+  const L1 = ctx.SQ_LESSONS.t1;
+  ['ben@school.org', 'cy@school.org'].forEach(e => {
+    L1.steps.forEach((_, i) => as(e, 'toggleStep', { node: 't1', idx: i, value: true }));
+    L1.quiz.forEach((q, i) => as(e, 'answerQuiz', { node: 't1', q: i, choice: q.answer }));
+    as(e, 'submitLesson', { node: 't1', link: 'https://scratch.mit.edu/projects/2' });
+  });
+  assert.throws(() => as('ben@school.org', 'reviewMany', { items: [] }), /Teachers only/);
+  const r = as(T, 'reviewMany', { items: [{ email: 'ben@school.org', node: 't1', approve: true, feedback: 'Great work!' }, { email: 'cy@school.org', node: 't1', approve: false, feedback: 'Test it.' }, { email: 'nobody@school.org', node: 't1', approve: true }] });
+  assert.strictEqual(r.done, 2); assert.strictEqual(r.failed.length, 1);
+  assert.strictEqual(as('ben@school.org', 'bootstrap').student.state.nodes.t1.status, 'done');
+  const cy = as('cy@school.org', 'bootstrap').student.state.nodes.t1;
+  assert.strictEqual(cy.status, 'returned'); assert.strictEqual(cy.feedback, 'Test it.');
 });
 test('delete class needs the class code, then removes its students everywhere', () => {
   const code = as(T, 'teacherData').classes.find(c => c.id === classId).code;

@@ -136,7 +136,6 @@ function SQ_SERVICE(store) {
   }
   var LANGS = ['en', 'pt'];
   var HELP_TTL = 60 * 60e3; // a help request expires after an hour
-  var WIZ_DAY = 5;          // a Quest Wizard earns XP for at most this many helps a day
   // Up to three classmates who signed up as Quest Wizards and have finished this quest.
   // Wizards who have helped the least go first, so the same student is not asked every time.
   function wizardsFor(st, node) {
@@ -361,33 +360,64 @@ function SQ_SERVICE(store) {
     },
 
     // ---------------------------------------------------------- Quest Wizards (students who help classmates)
+    // Students ASK to be a Quest Wizard; only the teacher makes someone a Wizard (wizardSet).
     setWizard: function (user, args) {
       var st = requireStudent(user);
       if (classDefaults(findClass(st.classId) || {}).wizards === false) err('Quest Wizards are turned off for your class.');
       if (args.on && !R.profile(st.state).doneCount) err('Finish a quest first. Then you can help classmates with it.');
       var z = st.state.wizard = st.state.wizard || { helped: 0, log: [] };
-      z.on = !!args.on;
+      if (args.on) { if (!z.on) z.asked = now(); }
+      else { z.on = false; z.asked = 0; }
       if (store.cachePut) store.cachePut('cv:' + st.classId, null, 1);
       return { student: persist(st) };
     },
-    // "A classmate helped me": closes the help request and rewards the Wizard who helped.
+    // "A classmate helped me": closes the help request. The Wizard's credit waits for the teacher.
     thankWizard: function (user, args) {
       var st = requireStudent(user), me = memberId(st.email), h = store.helpAll()[me], who = String(args.who || '');
       if (!h || !(h.wz || []).some(function (x) { return x.id === who; })) err('That help request is closed.');
       store.helpPut(me, null);
       var wiz = store.getStudents().filter(function (s) { return s.classId === st.classId && memberId(s.email) === who; })[0];
-      var th = st.state.thanks = st.state.thanks || {}, paid = false;
+      var th = st.state.thanks = st.state.thanks || {}, sent = false;
       if (wiz && wiz.state.wizard && wiz.state.wizard.on && !th[h.node]) {
-        var z = wiz.state.wizard, dayAgo = now() - 20 * 3600e3;
-        z.log = (z.log || []).slice(-30);
-        // one reward for each quest a classmate was stuck on, and at most WIZ_DAY rewards a day
-        if (z.log.filter(function (x) { return x.at > dayAgo; }).length < WIZ_DAY) {
-          z.helped = (z.helped || 0) + 1; z.log.push({ at: now(), node: h.node });
-          th[h.node] = now(); paid = true;
-          persist(wiz);
-        }
+        var z = wiz.state.wizard;
+        z.pending = (z.pending || []).slice(-20);
+        z.pending.push({ id: 'p' + now().toString(36) + Math.floor(Math.random() * 1000), at: now(), node: h.node, by: st.name });
+        th[h.node] = now(); sent = true;
+        persist(wiz);
       }
-      return { help: { open: false }, thanked: wiz ? wiz.name : '', paid: paid, student: persist(st) };
+      return { help: { open: false }, thanked: wiz ? wiz.name : '', sent: sent, student: persist(st) };
+    },
+    // Teacher: make a student a Quest Wizard (or not), answering their request
+    wizardSet: function (user, args) {
+      requireTeacher(user);
+      var st = store.getStudent(args.email);
+      if (!st) err('Student not found.');
+      var z = st.state.wizard = st.state.wizard || { helped: 0, log: [] };
+      z.on = !!args.on; z.asked = 0;
+      if (store.cachePut) store.cachePut('cv:' + st.classId, null, 1);
+      persist(st);
+      return { ok: true };
+    },
+    // Teacher: award (or dismiss) a Wizard's help. With no id, awards a help the teacher saw themselves.
+    wizardCredit: function (user, args) {
+      requireTeacher(user);
+      var st = store.getStudent(args.email);
+      if (!st) err('Student not found.');
+      var z = st.state.wizard = st.state.wizard || { helped: 0, log: [] };
+      var p = null;
+      if (args.id) { z.pending = (z.pending || []).filter(function (x) { if (x.id === args.id) { p = x; return false; } return true; }); if (!p) return { ok: true, already: true }; }
+      if (args.award !== false) { z.helped = (z.helped || 0) + 1; z.log = (z.log || []).slice(-30); z.log.push({ at: now(), node: p ? p.node : '', by: p ? p.by : '' }); }
+      persist(st);
+      return { ok: true, helped: z.helped || 0 };
+    },
+    // Teacher: many review decisions in one request (the Review queue sends them together)
+    reviewMany: function (user, args) {
+      requireTeacher(user);
+      var items = (args.items || []).slice(0, 25), done = 0, failed = [];
+      items.forEach(function (x) {
+        try { api.review(user, x); done++; } catch (e) { failed.push({ email: x.email, node: x.node, error: String(e.message).slice(0, 120) }); }
+      });
+      return { done: done, failed: failed };
     },
 
     // ---------------------------------------------------------- testing out of a starter quest

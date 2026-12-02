@@ -1615,3 +1615,19 @@ html.font-easy h1, html.font-easy h2, html.font-easy h3, html.font-easy .p-h, ht
 .fb-chip.good { border-color: #b7e4c7; }
 .fb-chip.fix { border-color: #f2c94c; }
 .fb-chip.on { background: var(--ink); color: var(--card); border-color: var(--ink); }
+
+/* fast review: one student at a time */
+.rv-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 4px 0 10px; }
+.rv-bar b { font-size: 1.1rem; }
+kbd { display: inline-block; padding: 0 6px; border-radius: 5px; border: 1px solid var(--line); background: var(--card); font: 700 .78rem ui-monospace, monospace; }
+.rv-status { position: fixed; left: 18px; bottom: 18px; z-index: 900; }
+.rv-pill { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: #2a1650; color: #fff; font-weight: 800; font-size: .88rem; box-shadow: 0 4px 0 rgba(0,0,0,.2); }
+.rv-pill.ok { background: #188a4b; }
+.rv-pill.bad { background: #b4232c; }
+.rv-pill .btn { margin-left: 4px; }
+.rv-next { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; }
+#rv-stage .review[hidden] { display: none !important; }
+
+.wiz-list { list-style: none; padding: 0; margin: 4px 0 10px; display: flex; flex-direction: column; gap: 6px; }
+.wiz-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 6px 10px; border-radius: 8px; background: var(--bg); }
+.wiz-list .row { gap: 6px; }
