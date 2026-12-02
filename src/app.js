@@ -859,7 +859,7 @@
       var stepsLeft = coreIdx.filter(function (i) { return !ns.steps[i]; }).length;
       var quizLeft = Ls.quiz.filter(function (_, i) { return !(ns.quiz[i] && ns.quiz[i].correct); }).length;
       if (status === 'done') {
-        h += '<div class="p-celebrate">🏆</div><h2 class="p-h center say">Quest complete!</h2>' + (ns.feedback ? '<div class="p-goal"><b>Teacher says:</b><p>' + esc(ns.feedback) + '</p></div>' : '') +
+        h += '<div class="p-celebrate">🏆</div><h2 class="p-h center say">Quest complete!</h2>' + (ns.grade ? '<p class="center"><span class="chip gold big-chip">Score: ' + ns.grade.points + ' / ' + ns.grade.max + '</span></p>' : '') + (ns.feedback ? '<div class="p-goal"><b>Teacher says:</b><p>' + esc(ns.feedback) + '</p></div>' : '') +
           (S.cls.wizards !== false && !wizOn() && !(S.me.state.wizard || {}).asked ? '<div class="wiz-ask"><span class="wz-ico">🧙</span><div class="grow"><b>Want to be a Quest Wizard?</b><span>You finished this quest. Ask your teacher, and help classmates who get stuck on it.</span></div><button class="btn" data-act="wizard" data-on="1">Ask my teacher</button></div>' : '') +
           rateBox(id) + '<div class="p-nav center"><a class="btn primary big" href="#/map">Back to the map <svg class="i"><use href="#i-arrow-right"/></svg></a></div>';
       } else if (status === 'submitted') {
@@ -1922,6 +1922,14 @@
     h += '<div id="rv-next" class="rv-next">' + revUpNext(list) + '</div>';
     return h;
   }
+  // a quest's points for the class being reviewed (as posted to Classroom, else the class's lesson or project points)
+  function questMaxUI(id) {
+    var c = tc() || {}, p = (c.posted || {})[R.NODE[id].tier];
+    if (p && p.points > 0) return p.points;
+    var v = R.isProject(id) ? c.gcPointsProject : c.gcPoints;
+    return v > 0 ? +v : (R.isProject(id) ? R.POINTS.project : R.POINTS.lesson);
+  }
+  function fmtPts(x) { return (Math.round(x * 10) / 10) + (Math.round(x * 10) / 10 === 1 ? ' point' : ' points'); }
   function revCountText(n) { return n + ' to review'; }
   function revUpNext(list) {
     var rest = list.slice(1, 9);
@@ -1935,6 +1943,7 @@
     var bk = s.state.build, kitR = bk && bk.kind && R.NODE[it.id].branch === 'finale' && K.KITS[bk.kind];
     if (kitR) crit = kitR.must.concat(crit);
     var feats = kitR ? Object.keys(bk.cards || {}).filter(function (cid) { return K.CARD[cid]; }) : [];
+    var mx = questMaxUI(it.id);
     return '<div class="card review grade" data-key="' + esc(revKey(it)) + '" style="--c:' + B.color + '"' + (waiting ? ' hidden' : '') + '>' +
       '<div class="gr-proj">' + (proj
         ? '<div class="gr-frame"><iframe src="https://scratch.mit.edu/projects/' + proj + '/embed" title="' + esc(s.name) + '’s project" allowfullscreen></iframe></div>' +
@@ -1951,6 +1960,7 @@
       }).join('') + '</div>' : '') +
       (stdOf(it.id).s.length ? '<details class="gr-std"><summary class="small"><b>Standards</b> ' + stdOf(it.id).s.map(function (x) { return esc(x[0]); }).join(' · ') + '</summary><ul class="small">' +
         stdOf(it.id).s.map(function (x) { return '<li><b>6-8.' + esc(x[0]) + '</b> ' + esc(SQ_DLCS.standards[x[0]]) + '</li>'; }).join('') + '</ul></details>' : '') +
+      '<div class="gr-score"><label>Score <input type="number" name="score" min="0" max="' + mx + '" step="0.5" value="' + mx + '" data-max="' + mx + '"> / ' + mx + '</label><span class="small muted gr-score-note">' + (R.isProject(it.id) ? 'Project' : 'Lesson') + ' · ' + (crit.length ? 'each Met is worth ' + fmtPts(mx / crit.length) + '. Tap Met or Not yet, or type a score.' : 'type a score, or approve for full points.') + '</span></div>' +
       '<div class="fb-quick" aria-label="Quick comments">' + QUICK_FB.map(function (q, i) { return '<button type="button" class="fb-chip ' + q[0] + '" data-act="fb-quick" data-i="' + i + '">' + esc(q[1]) + '</button>'; }).join('') + '</div>' +
       '<textarea name="feedback" rows="2" placeholder="Feedback (optional for approve, helpful for send back)"></textarea>' +
       '<div class="row"><button class="btn primary" name="approve" value="1"><svg class="i"><use href="#i-check-circle"/></svg> Approve</button><button class="btn" name="approve" value="0"><svg class="i"><use href="#i-undo"/></svg> Send back</button>' +
@@ -1984,8 +1994,9 @@
     var email = form.getAttribute('data-email'), node = form.getAttribute('data-node'), fb = form.elements.feedback.value.trim();
     var key = email + '|' + node;
     S.revQ = S.revQ || []; S.revLocal = S.revLocal || {};
-    S.revQ.push({ email: email, node: node, approve: approve, feedback: fb });
-    S.revLocal[key] = { approve: approve, feedback: fb, at: Date.now() };
+    var sc = form.elements.score ? form.elements.score.value : '';
+    S.revQ.push({ email: email, node: node, approve: approve, feedback: fb, score: approve && sc !== '' ? +sc : undefined });
+    S.revLocal[key] = { approve: approve, feedback: fb, at: Date.now(), score: approve && sc !== '' ? +sc : undefined, max: form.elements.score ? +form.elements.score.getAttribute('data-max') : 0 };
     S.revSkip = (S.revSkip || []).filter(function (k) { return k !== key; });
     if (S.revFront === key) S.revFront = null;
     revApplyLocal();
@@ -2004,7 +2015,7 @@
       if (d.savedAt && now - d.savedAt > 120000) { delete S.revLocal[key]; return; }
       var p = key.split('|'), st = S.teacher.students.filter(function (x) { return x.email === p[0]; })[0];
       var ns = st && st.state.nodes[p[1]];
-      if (ns && ns.status === 'submitted') { ns.status = d.approve ? 'done' : 'returned'; ns.feedback = d.feedback; }
+      if (ns && ns.status === 'submitted') { ns.status = d.approve ? 'done' : 'returned'; ns.feedback = d.feedback; if (d.approve && d.max) ns.grade = { points: d.score === undefined ? d.max : d.score, max: d.max }; }
     });
   }
   function revSchedule() {
@@ -2601,13 +2612,14 @@
         for (var t = 1; t <= R.MAX_TIER; t++) {
           var p = posted[t];
           // each quest has its own due date box (shown once the quest is ticked)
-          h += '<div class="gc-tier' + (p ? ' posted' : '') + '"><label class="gc-pick"><input type="checkbox" name="t' + t + '"' + (p ? ' disabled' : '') + '><span class="gc-num">' + (c.gcUnit ? esc(c.gcUnit) + '.' : '') + t + '</span><span class="gc-t">' + tierTitleUI(t) + '</span></label>' +
+          h += '<div class="gc-tier' + (p ? ' posted' : '') + '"><label class="gc-pick"><input type="checkbox" name="t' + t + '"' + (p ? ' disabled' : '') + '><span class="gc-num">' + (c.gcUnit ? esc(c.gcUnit) + '.' : '') + t + '</span><span class="gc-t">' + tierTitleUI(t) + '</span><span class="gc-pts' + (R.tierIsProject(t) ? ' proj' : '') + '" data-proj="' + (R.tierIsProject(t) ? 1 : 0) + '">' + (p && p.points ? p.points : R.tierIsProject(t) ? c.gcPointsProject : c.gcPoints) + ' pts</span></label>' +
             (p ? '<span class="gc-done"><a class="small" href="' + esc(p.link || '#') + '" target="_blank" rel="noopener">' + (p.state === 'PUBLISHED' ? '<svg class="i"><use href="#i-check-circle"/></svg> Posted' : '<svg class="i"><use href="#i-pencil"/></svg> Draft') + ' <svg class="i"><use href="#i-external"/></svg></a>' + (p.due ? '<span class="small muted">due ' + esc(fmtDue(p.due)) + '</span>' : '') + '</span>'
               : '<label class="gc-due"><span>Due</span><input type="date" name="d' + t + '" aria-label="Due date for quest ' + t + '"></label>') + '</div>';
         }
         h += '</div><div class="row gc-opts"><button type="button" class="btn small ghost" data-act="gc-select" data-n="5">Select the next 5</button>' +
           '<label class="switch"><input type="checkbox" name="publish" data-act="gc-pref"' + (c.gcPublish ? ' checked' : '') + '> Publish now (otherwise saved as drafts for you to review)</label>' +
-          '<label>Points <input type="number" name="points" min="0" max="1000" placeholder="ungraded" class="tiny-input" data-act="gc-pref" value="' + esc(c.gcPoints === undefined ? '' : c.gcPoints) + '"></label>' +
+          '<label title="Points for each lesson quest">Lesson points <input type="number" name="lessonPoints" min="0" max="1000" class="tiny-input" data-act="gc-pref" value="' + esc(c.gcPoints) + '"></label>' +
+          '<label title="Points for a quest that finishes a project (Part 2 of a project, Capstone, Showcase)">Project points <input type="number" name="projectPoints" min="0" max="1000" class="tiny-input" data-act="gc-pref" value="' + esc(c.gcPointsProject) + '"></label>' +
           '<label title="Fills the due date of every ticked quest that has none yet">Same due date for all <input type="date" name="due" class="tiny-input" data-act="gc-due-all"></label></div>' +
           '<p class="small muted gc-saved">Topic, unit number, label, points and publish are remembered for this class.</p>' +
           '<div class="row"><button class="btn primary"><svg class="i"><use href="#i-upload"/></svg> Post selected quests</button><button type="button" class="btn small ghost danger" data-act="gc-unlink" data-class="' + c.id + '">Unlink from Classroom</button></div></form>';
@@ -2650,10 +2662,10 @@
     clearTimeout(S.gcPrefT);
     S.gcPrefT = setTimeout(function () {
       var el = f.elements, cid = f.getAttribute('data-class');
-      var prefs = { classId: cid, topic: el.topic.value, unit: el.unit.value, word: el.word.value, points: el.points.value, publish: el.publish.checked };
+      var prefs = { classId: cid, topic: el.topic.value, unit: el.unit.value, word: el.word.value, lessonPoints: el.lessonPoints.value, projectPoints: el.projectPoints.value, publish: el.publish.checked };
       call('classroomPrefs', prefs).then(function () {
         var c = (S.teacher.classes || []).filter(function (k) { return k.id === cid; })[0];
-        if (c) { c.gcTopic = prefs.topic || c.gcTopic; c.gcUnit = prefs.unit; c.gcWord = prefs.word; c.gcPoints = prefs.points === '' ? '' : +prefs.points; c.gcPublish = prefs.publish; }
+        if (c) { c.gcTopic = prefs.topic || c.gcTopic; c.gcUnit = prefs.unit; c.gcWord = prefs.word; c.gcPoints = +prefs.lessonPoints || 0; c.gcPointsProject = +prefs.projectPoints || 0; c.gcPublish = prefs.publish; }
         var n = f.querySelector('.gc-saved'); if (n) { n.textContent = '✓ Saved for this class. Topic, unit number, label, points and publish are remembered.'; }
       }).catch(function () { });
     }, 700);
@@ -3188,7 +3200,10 @@
   });
   document.addEventListener('input', function (e) {
     var gf = e.target.closest && e.target.closest('form[data-form="gc-post"]');
-    if (gf && e.target.getAttribute('data-act') === 'gc-pref') gcPrefSave(gf);
+    if (gf && e.target.getAttribute('data-act') === 'gc-pref') {
+      gcPrefSave(gf);
+      gf.querySelectorAll('.gc-tier:not(.posted) .gc-pts').forEach(function (el) { el.textContent = (el.getAttribute('data-proj') === '1' ? gf.elements.projectPoints.value : gf.elements.lessonPoints.value) + ' pts'; });
+    }
     if (!gf || e.target.getAttribute('data-act') !== 'gc-name') return;
     gcPrefSave(gf);
     var pv = document.getElementById('gc-preview'); if (pv) pv.textContent = gcLabel(gf.elements.word.value, gf.elements.unit.value, 3) + ': ' + title('t3');
@@ -3200,10 +3215,16 @@
     if (dfm) { var dv = {}; new FormData(dfm).forEach(function (val, k) { dv[k] = val; }); applyLook(displayFrom(dv)); }
     // rubric: "Not yet" lines go into the feedback, unless the teacher has typed their own
     var rvf = e.target.closest && e.target.closest('form[data-form="review"]');
+    if (rvf && e.target.name === 'score') e.target.setAttribute('data-manual', '1');
     if (rvf && e.target.getAttribute('data-crit') !== null) {
       var fb = rvf.elements.feedback, miss = Array.prototype.filter.call(rvf.querySelectorAll('input[data-crit][value="0"]'), function (x) { return x.checked; }).map(function (x) { return x.getAttribute('data-crit'); });
       if (!fb.value || fb.getAttribute('data-auto') === fb.value) { var txt = miss.length ? 'Not yet: ' + miss.join(' ') : ''; fb.value = txt; fb.setAttribute('data-auto', txt); }
       rvf.closest('.review').classList.toggle('has-miss', miss.length > 0);
+      var sb = rvf.elements.score, rows = rvf.querySelectorAll('.gr-row').length;
+      if (sb && rows && !sb.hasAttribute('data-manual')) {
+        var met = rvf.querySelectorAll('input[data-crit][value="1"]:checked').length, mxs = +sb.getAttribute('data-max');
+        sb.value = Math.round(mxs * met / rows * 2) / 2;
+      }
     }
     var gpf = e.target.closest && e.target.closest('form[data-form="gc-post"]');
     if (gpf && e.target.getAttribute('data-act') === 'gc-pref' && e.target.type === 'checkbox') gcPrefSave(gpf);
@@ -3302,7 +3323,7 @@
       var tiers = []; for (var tt = 1; tt <= R.MAX_TIER; tt++) if (v['t' + tt]) tiers.push(tt);
       if (!tiers.length) { toast('Tick at least one quest to post.'); done(); return; }
       var dues = {}; tiers.forEach(function (x) { if (v['d' + x]) dues[x] = v['d' + x]; });
-      p = call('classroomPost', { classId: f.getAttribute('data-class'), tiers: tiers, publish: !!v.publish, points: v.points, due: v.due, dues: dues, topic: v.topic, unit: v.unit, word: v.word }).then(function (r) {
+      p = call('classroomPost', { classId: f.getAttribute('data-class'), tiers: tiers, publish: !!v.publish, lessonPoints: v.lessonPoints, projectPoints: v.projectPoints, due: v.due, dues: dues, topic: v.topic, unit: v.unit, word: v.word }).then(function (r) {
         var n = r.results.filter(function (x) { return x.posted; }).length;
         toast('<svg class="i"><use href="#i-upload"/></svg> Posted ' + n + ' quest' + (n === 1 ? '' : 's') + ' to Classroom' + (v.publish ? '' : ' as drafts') + '.');
         return loadTeacher().then(render);

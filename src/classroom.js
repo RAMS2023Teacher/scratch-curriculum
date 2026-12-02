@@ -31,7 +31,9 @@ function SQ_CLASSROOM(store, gc) {
     }
     if (a.unit !== undefined) cls.gcUnit = c(a.unit, 6);
     if (a.word !== undefined) cls.gcWord = c(a.word, 20);
-    if (a.points !== undefined) cls.gcPoints = a.points === '' ? '' : Math.max(0, Math.min(1000, Math.round(Number(a.points) || 0)));
+    if (a.lessonPoints !== undefined) cls.gcPoints = a.lessonPoints === '' ? '' : Math.max(0, Math.min(1000, Math.round(Number(a.lessonPoints) || 0)));
+    if (a.projectPoints !== undefined) cls.gcPointsProject = a.projectPoints === '' ? '' : Math.max(0, Math.min(1000, Math.round(Number(a.projectPoints) || 0)));
+    if (a.points !== undefined && a.lessonPoints === undefined) cls.gcPoints = a.points === '' ? '' : Math.max(0, Math.min(1000, Math.round(Number(a.points) || 0)));
     if (a.publish !== undefined) cls.gcPublish = !!a.publish;
   }
   // Take students out of a class without deleting their progress
@@ -172,10 +174,13 @@ function SQ_CLASSROOM(store, gc) {
           var ns = nodes.map(function (n) { return st.state.nodes[n.id]; }).filter(Boolean);
           var done = ns.some(function (x) { return x.status === 'done'; });
           if (!done) { if (ns.some(function (x) { return x.status === 'submitted'; })) row.waiting++; else row.notDone++; continue; }
+          // the score given when approving (scaled if Classroom's points were changed); full points if none was given
+          var gr = ns.filter(function (x) { return x.status === 'done'; })[0].grade;
+          var grade = gr && gr.max > 0 ? (gr.max === cw.maxPoints ? gr.points : Math.round(gr.points / gr.max * cw.maxPoints * 2) / 2) : cw.maxPoints;
           var needReturn = !!args.returnGrades && sub.state !== 'RETURNED';
-          if (sub.assignedGrade === cw.maxPoints && !needReturn) { row.same++; continue; }
+          if (sub.assignedGrade === grade && !needReturn) { row.same++; continue; }
           try {
-            if (sub.assignedGrade !== cw.maxPoints) { gc.setGrade(cls.courseId, posted[t].id, sub.id, cw.maxPoints); row.graded++; } else row.same++;
+            if (sub.assignedGrade !== grade) { gc.setGrade(cls.courseId, posted[t].id, sub.id, grade); row.graded++; } else row.same++;
             if (needReturn) { gc.returnSubmission(cls.courseId, posted[t].id, sub.id); row.returned++; }
           } catch (e) {
             if (/^OUTSIDE/.test(e.message)) { row.note = 'Google won’t let Scratch Quest grade this assignment because it was not posted from Scratch Quest. Post the quest from here to grade it automatically.'; break; }
@@ -217,6 +222,13 @@ function SQ_CLASSROOM(store, gc) {
         var d = x.split('-').map(Number);
         return { text: x, dueDate: { year: d[0], month: d[1], day: d[2] }, dueTime: { hours: 23, minutes: 59 } };
       };
+      // points per quest: lesson or project points (args.points alone sets every quest, as before)
+      var num = function (x) { return x === undefined || x === '' ? null : Math.max(0, Math.min(1000, Math.round(Number(x) || 0))); };
+      var lp = num(args.lessonPoints), pp = num(args.projectPoints);
+      var tierPoints = function (t) {
+        if (lp === null && pp === null && args.points !== undefined) return points;
+        return R.tierIsProject(t) ? (pp === null ? (cls.gcPointsProject === undefined ? R.POINTS.project : Number(cls.gcPointsProject) || 0) : pp) : (lp === null ? (cls.gcPoints === undefined || cls.gcPoints === '' ? R.POINTS.lesson : Number(cls.gcPoints) || 0) : lp);
+      };
       saveDefaults(cls, args);
       cls.posted = cls.posted || {};
       // The teacher chooses the Classroom topic (unit title) and how lessons are numbered, e.g. "Lesson 2.3: ..."
@@ -245,11 +257,12 @@ function SQ_CLASSROOM(store, gc) {
           return url ? { link: { url: url, title: (fork ? R.BRANCHES[n.branch].name + ': ' : '') + SQ_LESSONS[n.id].title + ' — Scratch Quest' } } : null;
         }).filter(Boolean);
         var cw = { title: label(t) + ': ' + tierTitle(t), description: desc, workType: 'ASSIGNMENT', state: state, topicId: cls.topicId, materials: materials };
-        if (points) cw.maxPoints = points;
+        var pts = tierPoints(t);
+        if (pts) cw.maxPoints = pts;
         var due = dueFor(t);
         if (due) { cw.dueDate = due.dueDate; cw.dueTime = due.dueTime; }
         var made = gc.createCourseWork(cls.courseId, cw);
-        cls.posted[t] = { id: made.id, link: made.link || '', state: state, at: now(), points: points, due: due ? due.text : '' };
+        cls.posted[t] = { id: made.id, link: made.link || '', state: state, at: now(), points: pts, due: due ? due.text : '' };
         results.push({ tier: t, posted: true, link: made.link || '' });
       });
       store.saveClass(cls);

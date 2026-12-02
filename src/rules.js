@@ -44,6 +44,12 @@ var SQ_RULES = (function () {
     { id: 'f3', branch: 'finale', tier: 14, x: 500, y: 1890, requires: ['f2'] }
   ];
   var MAP = { width: 1000, height: 1990 };
+  // Grade points: a quest that finishes a project (Part 2 of a two-part project, the Capstone and Showcase) is a
+  // project; every other quest is a lesson. Teachers can change the two numbers per class when posting.
+  var POINTS = { lesson: 5, project: 15 };
+  var PROJECT_TIERS = { 7: 1, 11: 1, 13: 1, 14: 1 };
+  function tierIsProject(t) { return !!PROJECT_TIERS[t]; }
+  function isProject(id) { return !!(NODE[id] && PROJECT_TIERS[NODE[id].tier]); }
   var MAX_TIER = 14;
   var NODE = {};
   NODES.forEach(function (n) { NODE[n.id] = n; });
@@ -229,7 +235,7 @@ var SQ_RULES = (function () {
 
   return {
     BRANCHES: BRANCHES, NODES: NODES, NODE: NODE, MAP: MAP, MAX_TIER: MAX_TIER,
-    XP: XP, BADGES: BADGES, TEACHER_BADGES: TEACHER_BADGES, BADGE: BADGE,
+    XP: XP, POINTS: POINTS, isProject: isProject, tierIsProject: tierIsProject, BADGES: BADGES, TEACHER_BADGES: TEACHER_BADGES, BADGE: BADGE,
     xpForLevel: xpForLevel, levelFor: levelFor, rankFor: rankFor,
     newState: newState, nodeState: nodeState, isDone: isDone, prereqsMet: prereqsMet,
     nodeStatus: nodeStatus, profile: profile, currentNode: currentNode, coreSteps: coreSteps

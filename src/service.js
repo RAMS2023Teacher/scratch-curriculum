@@ -71,7 +71,7 @@ function SQ_SERVICE(store) {
   function teacherClass(c) {
     var o = publicClass(c);
     o.courseId = c.courseId || null; o.courseName = c.courseName || ''; o.courseLink = c.courseLink || '';
-    o.posted = c.posted || {}; o.gcTopic = c.gcTopic || 'Scratch Quest'; o.gcUnit = c.gcUnit || ''; o.gcWord = c.gcWord === undefined ? 'Quest' : c.gcWord; o.gcPoints = c.gcPoints === undefined ? '' : c.gcPoints; o.gcPublish = !!c.gcPublish; o.nameStyle = c.nameStyle || 'initial'; o.syncedAt = c.syncedAt || null;
+    o.posted = c.posted || {}; o.gcTopic = c.gcTopic || 'Scratch Quest'; o.gcUnit = c.gcUnit || ''; o.gcWord = c.gcWord === undefined ? 'Quest' : c.gcWord; o.gcPoints = c.gcPoints === undefined || c.gcPoints === '' ? R.POINTS.lesson : c.gcPoints; o.gcPointsProject = c.gcPointsProject === undefined ? R.POINTS.project : c.gcPointsProject; o.gcPublish = !!c.gcPublish; o.nameStyle = c.nameStyle || 'initial'; o.syncedAt = c.syncedAt || null;
     return o;
   }
   function selfView(st) {
@@ -136,6 +136,13 @@ function SQ_SERVICE(store) {
   }
   var LANGS = ['en', 'pt'];
   var HELP_TTL = 60 * 60e3; // a help request expires after an hour
+  // A quest's points: what it was posted to Classroom with, else the class's lesson or project points
+  function questMax(c, id) {
+    var t = R.NODE[id] ? R.NODE[id].tier : 0, p = (c.posted || {})[t];
+    if (p && p.points > 0) return p.points;
+    var v = R.isProject(id) ? c.gcPointsProject : c.gcPoints;
+    return v > 0 ? Number(v) : (R.isProject(id) ? R.POINTS.project : R.POINTS.lesson);
+  }
   // Up to three classmates who signed up as Quest Wizards and have finished this quest.
   // Wizards who have helped the least go first, so the same student is not asked every time.
   function wizardsFor(st, node) {
@@ -713,6 +720,10 @@ function SQ_SERVICE(store) {
       if (!ns) err('Nothing to review.');
       ns.status = args.approve ? 'done' : 'returned';
       ns.feedback = clean(args.feedback, 600);
+      // the score out of the quest's points (what Send grades puts in Classroom); none for sent-back work
+      var mx = questMax(findClass(st.classId) || {}, args.node);
+      if (args.approve) ns.grade = { points: args.score === undefined || args.score === null || args.score === '' ? mx : Math.max(0, Math.min(mx, Math.round(Number(args.score) * 2) / 2 || 0)), max: mx };
+      else delete ns.grade;
       ns.reviewedAt = now();
       if (args.approve) ns.doneAt = ns.doneAt || now();
       return { student: persist(st) };

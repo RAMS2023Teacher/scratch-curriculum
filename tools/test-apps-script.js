@@ -178,7 +178,27 @@ test('send grades: approved quests get full points on the student’s own Classr
   // all posted quests at once; an ungraded assignment explains itself
   r = as(T, 'classroomGrades', { classId });
   assert.deepStrictEqual(r.results.map(x => x.tier), Object.keys(as(T, 'teacherData').classes.find(c => c.id === classId).posted).map(Number).sort((a, b) => a - b));
-  assert.ok(/no points/.test(r.results.find(x => x.tier === 2).note));
+  assert.strictEqual(r.results.find(x => x.tier === 2).points, 10, 'a quest posted without points uses the class lesson points');
+  // the score given when approving is what Classroom gets
+  as(T, 'reopen', { email: 'maya.lopez@school.org', node: 't1' });
+  as('maya.lopez@school.org', 'submitLesson', { node: 't1', link: 'https://scratch.mit.edu/projects/1' });
+  as(T, 'reviewMany', { items: [{ email: 'maya.lopez@school.org', node: 't1', approve: true, score: 7 }] });
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(as('maya.lopez@school.org', 'bootstrap').student.state.nodes.t1.grade)), { points: 7, max: 10 });
+  as(T, 'classroomGrades', { classId, tiers: [1] });
+  assert.strictEqual(created.grades[q1.id + '|u-maya.lopez@school.org'].grade, 7);
+  // a score is never above the quest's points; sending back clears it
+  as(T, 'reopen', { email: 'maya.lopez@school.org', node: 't1' });
+  as('maya.lopez@school.org', 'submitLesson', { node: 't1', link: 'https://scratch.mit.edu/projects/1' });
+  as(T, 'review', { email: 'maya.lopez@school.org', node: 't1', approve: true, score: 99 });
+  assert.strictEqual(as('maya.lopez@school.org', 'bootstrap').student.state.nodes.t1.grade.points, 10);
+  // project quests are posted at 15 points, lessons at 5, unless the teacher changes them
+  as(T, 'classroomPost', { classId, tiers: [7, 8] });
+  const [q7, q8] = created.coursework.slice(-2);
+  assert.deepStrictEqual([q7.maxPoints, q8.maxPoints], [15, 5]);
+  as(T, 'classroomPost', { classId, tiers: [11, 12], lessonPoints: 4, projectPoints: 20 });
+  assert.deepStrictEqual(created.coursework.slice(-2).map(w => w.maxPoints), [20, 4]);
+  const cls = as(T, 'teacherData').classes.find(c => c.id === classId);
+  assert.deepStrictEqual([cls.gcPoints, cls.gcPointsProject], [4, 20], 'the points are remembered for the class');
   // Google refuses grades on assignments another app made: a clear message, not a crash
   delete created.grades[q1.id + '|u-maya.lopez@school.org'];
   flags.foreignWork = true;
