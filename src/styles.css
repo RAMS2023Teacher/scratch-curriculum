@@ -1704,3 +1704,32 @@ kbd { display: inline-block; padding: 0 6px; border-radius: 5px; border: 1px sol
 
 .gc-due-posted { display: flex; align-items: center; gap: 4px; margin: 2px 0 0; font-weight: 700; }
 .gc-due-posted input { width: auto; padding: 2px 6px; font-size: .82rem; }
+
+/* ---- due date calendar ---- */
+.gc-cal { border: 2px solid var(--line); border-radius: 12px; padding: 12px; margin: 10px 0; }
+.gc-cal:empty { display: none; }
+.cal-plan { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.cal-spread { gap: 10px; flex-wrap: wrap; align-items: center; }
+.cal-spread label { display: flex; align-items: center; gap: 6px; margin: 0; font-size: .88rem; }
+.cal-spread input { width: auto; padding: 3px 6px; }
+.cal-nav { margin: 4px 0; }
+.cal-hint { margin: 4px 0 8px; }
+.cal-hint.on { font-weight: 800; color: var(--brand); }
+.cal-wait { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-bottom: 8px; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.cal-head { text-align: center; font-size: .75rem; font-weight: 800; color: var(--muted); }
+.cal-day { min-height: 74px; border-radius: 8px; background: var(--bg); padding: 4px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.cal-day.blank { background: none; }
+.cal-day.weekend { opacity: .55; }
+.cal-day.today { box-shadow: inset 0 0 0 2px var(--brand); }
+.cal-day.target { cursor: pointer; }
+.cal-day.target:hover, .cal-day.over { box-shadow: inset 0 0 0 3px #22a559; background: #e3f7ea; }
+.cal-num { font-size: .75rem; font-weight: 800; color: var(--muted); }
+.cal-chip { display: block; width: 100%; text-align: left; border-radius: 6px; padding: 2px 6px; font: 700 .74rem "Nunito", sans-serif; cursor: grab; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: 2px solid #6a35e0; box-shadow: none; }
+.cal-wait .cal-chip { width: auto; max-width: 220px; }
+.cal-chip.made { background: #6a35e0; color: #fff; }
+.cal-chip.planned { background: var(--card); color: #4a1fb8; border-style: dashed; }
+.cal-chip.proj.made { background: #b45309; border-color: #b45309; }
+.cal-chip.proj.planned { color: #92400e; border-color: #b45309; }
+.cal-chip.moving { outline: 3px solid #22a559; outline-offset: 1px; }
+@media (max-width: 700px) { .cal-day { min-height: 54px; } .cal-chip { font-size: .66rem; padding: 1px 3px; } }

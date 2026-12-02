@@ -1714,6 +1714,35 @@ kbd { display: inline-block; padding: 0 6px; border-radius: 5px; border: 1px sol
 .gc-due-posted { display: flex; align-items: center; gap: 4px; margin: 2px 0 0; font-weight: 700; }
 .gc-due-posted input { width: auto; padding: 2px 6px; font-size: .82rem; }
 
+/* ---- due date calendar ---- */
+.gc-cal { border: 2px solid var(--line); border-radius: 12px; padding: 12px; margin: 10px 0; }
+.gc-cal:empty { display: none; }
+.cal-plan { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.cal-spread { gap: 10px; flex-wrap: wrap; align-items: center; }
+.cal-spread label { display: flex; align-items: center; gap: 6px; margin: 0; font-size: .88rem; }
+.cal-spread input { width: auto; padding: 3px 6px; }
+.cal-nav { margin: 4px 0; }
+.cal-hint { margin: 4px 0 8px; }
+.cal-hint.on { font-weight: 800; color: var(--brand); }
+.cal-wait { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-bottom: 8px; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.cal-head { text-align: center; font-size: .75rem; font-weight: 800; color: var(--muted); }
+.cal-day { min-height: 74px; border-radius: 8px; background: var(--bg); padding: 4px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.cal-day.blank { background: none; }
+.cal-day.weekend { opacity: .55; }
+.cal-day.today { box-shadow: inset 0 0 0 2px var(--brand); }
+.cal-day.target { cursor: pointer; }
+.cal-day.target:hover, .cal-day.over { box-shadow: inset 0 0 0 3px #22a559; background: #e3f7ea; }
+.cal-num { font-size: .75rem; font-weight: 800; color: var(--muted); }
+.cal-chip { display: block; width: 100%; text-align: left; border-radius: 6px; padding: 2px 6px; font: 700 .74rem "Nunito", sans-serif; cursor: grab; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: 2px solid #6a35e0; box-shadow: none; }
+.cal-wait .cal-chip { width: auto; max-width: 220px; }
+.cal-chip.made { background: #6a35e0; color: #fff; }
+.cal-chip.planned { background: var(--card); color: #4a1fb8; border-style: dashed; }
+.cal-chip.proj.made { background: #b45309; border-color: #b45309; }
+.cal-chip.proj.planned { color: #92400e; border-color: #b45309; }
+.cal-chip.moving { outline: 3px solid #22a559; outline-offset: 1px; }
+@media (max-width: 700px) { .cal-day { min-height: 54px; } .cal-chip { font-size: .66rem; padding: 1px 3px; } }
+
 </style>
 </head>
 <body>
@@ -14401,7 +14430,7 @@ var SQ_SOUND = (function () {
 })();
 
 
-var SQ_BUILD = "2026-12-02T17:41";
+var SQ_BUILD = "2026-12-02T20:15";
 var SQ_BLOCKS_PT = {"commands":{"MOTION_MOVESTEPS":"mova %1 passos","MOTION_TURNRIGHT":"gire @turnRight %1 graus","MOTION_TURNLEFT":"gire @turnLeft %1 graus","MOTION_POINTINDIRECTION":"aponte para a direção %1","MOTION_POINTTOWARDS":"aponte para %1","MOTION_GOTOXY":"vá para x: %1 y: %2","MOTION_GOTO":"vá para %1","MOTION_GLIDESECSTOXY":"deslize por %1 segs. até x: %2 y: %3","MOTION_GLIDETO":"deslize por %1 segs. até %2","MOTION_CHANGEXBY":"adicione %1 a x","MOTION_SETX":"mude x para %1","MOTION_CHANGEYBY":"adicione %1 a y","MOTION_SETY":"mude y para %1","MOTION_SETROTATIONSTYLE":"defina o estilo de rotação para %1","LOOKS_SAYFORSECS":"diga %1 por %2 segundos","LOOKS_SAY":"diga %1","LOOKS_THINKFORSECS":"pense %1 por %2 segundos","LOOKS_THINK":"pense %1","LOOKS_SHOW":"mostre","LOOKS_HIDE":"esconda","LOOKS_SWITCHCOSTUMETO":"mude para a fantasia %1","LOOKS_NEXTCOSTUME":"próxima fantasia","LOOKS_NEXTBACKDROP_BLOCK":"próximo cenário","LOOKS_SWITCHBACKDROPTO":"mude para o cenário %1","LOOKS_SWITCHBACKDROPTOANDWAIT":"mude para o cenário %1 e espere","LOOKS_CHANGEEFFECTBY":"mude %2 ao efeito %1","LOOKS_SETEFFECTTO":"defina o efeito %1 como %2","LOOKS_CLEARGRAPHICEFFECTS":"remova os efeitos gráficos","LOOKS_CHANGESIZEBY":"mude %1 no tamanho","LOOKS_SETSIZETO":"defina o tamanho como %1 %","LOOKS_GOTOFRONTBACK":"vá para a camada %1","LOOKS_GOFORWARDBACKWARDLAYERS":"vá para %1 %2 camadas","SOUND_PLAY":"toque o som %1","SOUND_CHANGEEFFECTBY":"mude  %2 no efeito %1","SOUND_SETEFFECTO":"mude o efeito %1 para %2","SOUND_CLEAREFFECTS":"remova os efeitos sonoros","SOUND_PLAYUNTILDONE":"toque o som %1 até o fim","SOUND_STOPALLSOUNDS":"pare todos os sons","music.playDrumForBeats":"toque instrumento %1 por %2 batidas","music.restForBeats":"pausa por %1 batidas","music.playNoteForBeats":"toque a nota %1 por %2 batidas","music.setInstrument":"mudar instrumento para %1","SOUND_CHANGEVOLUMEBY":"mude volume em %1","SOUND_SETVOLUMETO":"mude o volume para %1%","music.changeTempo":"alterar ritmo por %1","music.setTempo":"ajuste ritmo para %1","pen.clear":"apague tudo","pen.stamp":"carimbe","pen.penDown":"use a caneta","pen.penUp":"levante a caneta","pen.setColor":"mude a cor da caneta para %1","pen.changeHue":"adicione %1 a cor da caneta","pen.setColorParam":"mude %1 da caneta para %2","pen.changeColorParam":"adicione %2 %1 da caneta","pen.setHue":"mude a cor da caneta para %1","pen.changeShade":"adicione %1 a tonalidade da caneta","pen.setShade":"mude a tonalidade da caneta para %1","pen.changeSize":"adicione %1 ao tamanho da caneta","pen.setSize":"mude o tamanho da caneta para %1","EVENT_WHENFLAGCLICKED":"quando @greenFlag for clicado","EVENT_WHENKEYPRESSED":"quando a tecla %1 for pressionada","EVENT_WHENTHISSPRITECLICKED":"quando este ator for clicado","EVENT_WHENSTAGECLICKED":"quando o palco for clicado","EVENT_WHENBACKDROPSWITCHESTO":"quando o cenário mudar para %1","EVENT_WHENGREATERTHAN":"quando %1 > %2","EVENT_WHENBROADCASTRECEIVED":"quando eu receber %1","EVENT_BROADCAST":"transmita %1","EVENT_BROADCASTANDWAIT":"transmita %1 e espere","CONTROL_WAIT":"espere %1 seg","CONTROL_REPEAT":"repita %1 vezes","CONTROL_FOREVER":"sempre","CONTROL_IF":"se %1 então","CONTROL_WAITUNTIL":"espere até que %1","CONTROL_REPEATUNTIL":"repita até que %1","CONTROL_STOP":"pare %1","CONTROL_STARTASCLONE":"quando eu começar como um clone","CONTROL_CREATECLONEOF":"crie clone de %1","CONTROL_DELETETHISCLONE":"apague este clone","SENSING_ASKANDWAIT":"pergunte %1 e espere","videoSensing.videoToggle":"mude vídeo para %1","videoSensing.setVideoTransparency":"ajuste transparência do vídeo para %1","videoSensing.whenMotionGreaterThan":"quando detectar sensor de vídeo > %1","SENSING_RESETTIMER":"zere o cronômetro","DATA_SETVARIABLETO":"mude %1 para %2","DATA_CHANGEVARIABLEBY":"adicione %2 a %1","DATA_SHOWVARIABLE":"mostre a variável %1","DATA_HIDEVARIABLE":"esconda a variável %1","DATA_ADDTOLIST":"adicione %1 a %2","DATA_DELETEOFLIST":"apague %1 de %2","DATA_DELETEALLOFLIST":"apague todos os itens de %1","MOTION_IFONEDGEBOUNCE":"se tocar na borda, volte","DATA_INSERTATLIST":"insira %1 na posição %2 de %3","DATA_REPLACEITEMOFLIST":"substitua o item %1 de %2 por %3","DATA_SHOWLIST":"mostre a lista %1","DATA_HIDELIST":"esconda a lista %1","SENSING_OF_XPOSITION":"posição x","SENSING_OF_YPOSITION":"posição y","SENSING_OF_DIRECTION":"direção","SENSING_OF_COSTUMENUMBER":"n° da fantasia","LOOKS_COSTUMENUMBERNAME":"fantasia %1","SENSING_OF_SIZE":"tamanho","SENSING_OF_BACKDROPNAME":"nome do cenário","LOOKS_BACKDROPNUMBERNAME":"cenário %1","SENSING_OF_BACKDROPNUMBER":"n° do cenário","SOUND_VOLUME":"volume","music.getTempo":"ritmo","SENSING_TOUCHINGOBJECT":"tocando em %1?","SENSING_TOUCHINGCOLOR":"tocando na cor %1?","SENSING_COLORISTOUCHINGCOLOR":"a cor %1 está tocando na cor %2?","SENSING_DISTANCETO":"distância até %1","SENSING_ANSWER":"resposta","SENSING_KEYPRESSED":"tecla %1 pressionada?","SENSING_MOUSEDOWN":"mouse pressionado?","SENSING_MOUSEX":"posição x do mouse","SENSING_MOUSEY":"posição y do mouse","SENSING_SETDRAGMODE":"defina modo de arrasto para %1","SENSING_LOUDNESS":"ruído","videoSensing.videoOn":"vídeo %1 para %2","SENSING_TIMER":"cronômetro","SENSING_OF":"%1 de %2","SENSING_CURRENT":"%1 atual","SENSING_DAYSSINCE2000":"número de dias desde 2000","SENSING_USERNAME":"nome de usuário","OPERATORS_ADD":"%1 + %2","OPERATORS_SUBTRACT":"%1 - %2","OPERATORS_MULTIPLY":"%1 * %2","OPERATORS_DIVIDE":"%1 / %2","OPERATORS_RANDOM":"número aleatório entre %1 e %2","OPERATORS_LT":"%1 < %2","OPERATORS_EQUALS":"%1 = %2","OPERATORS_GT":"%1 > %2","OPERATORS_AND":"%1 e %2","OPERATORS_OR":"%1 ou %2","OPERATORS_NOT":"não %1","OPERATORS_JOIN":"junte %1 com %2","OPERATORS_LETTEROF":"letra %1 de %2","OPERATORS_LENGTH":"tamanho de %1","OPERATORS_MOD":"resto de %1 por %2","OPERATORS_ROUND":"arredondamento de %1","OPERATORS_MATHOP":"%1 de %2","OPERATORS_CONTAINS":"%1 contém %2?","DATA_ITEMOFLIST":"item %1 de %2","DATA_ITEMNUMOFLIST":"item # de %1 em %2","DATA_LENGTHOFLIST":"tamanho de %1","DATA_LISTCONTAINSITEM":"%1 contém %2?","CONTROL_ELSE":"senão","SENSING_USERID":"id do usuário","SENSING_LOUD":"alto?","text2speech.speakAndWaitBlock":"falar %1","text2speech.setVoiceBlock":"defina a voz para %1","text2speech.setLanguageBlock":"defina o idioma como %1","translate.translateBlock":"traduza %1 para %2","translate.viewerLanguage":"idioma","makeymakey.whenKeyPressed":"quando a tecla %1 for pressionada","makeymakey.whenKeysPressedInOrder":"quando %1 forem pressionados em ordem","microbit.whenButtonPressed":"quando o botão %1 for pressionado","microbit.isButtonPressed":"botão %1 pressionado?","microbit.whenGesture":"quando %1","microbit.displaySymbol":"exiba %1","microbit.displayText":"exiba o texto %1","microbit.clearDisplay":"limpe a tela","microbit.whenTilted":"quando inclinado para %1","microbit.isTilted":"inclinado para %1?","microbit.tiltAngle":"ângulo de inclinação para %1","microbit.whenPinConnected":"quando o pino %1 for conectado","ev3.motorTurnClockwise":"gire o motor %1 nesse sentido por %2 segundos","ev3.motorTurnCounterClockwise":"gire o motor %1 naquele sentido por %2 segundos","ev3.motorSetPower":"defina potência do motor %1 em %2 %","ev3.getMotorPosition":"posição do motor %1","ev3.whenButtonPressed":"quando botão %1 for pressionado","ev3.whenDistanceLessThan":"quando distância < %1","ev3.whenBrightnessLessThan":"quando brilho < %1","ev3.buttonPressed":"botão %1 pressionado?","ev3.getDistance":"distância","ev3.getBrightness":"brilho","ev3.beepNote":"som de bip %1 por %2 segundos","wedo2.motorOn":"ligue o motor %1","wedo2.motorOff":"desligue o motor %1","wedo2.startMotorPower":"defina a potência de %1 como %2","wedo2.setMotorDirection":"defina a direção de %1 como %2","wedo2.whenDistance":"quando distância %1 %2","wedo2.getDistance":"distância","wedo2.motorOnFor":"ligue o motor %1 por %2 segundos","wedo2.setLightHue":"defina a cor como %1","wedo2.playNoteFor":"toque a nota %1 por %2 segundos","wedo2.whenTilted":"quando inclinado para %1","wedo2.isTilted":"inclinado para %1?","wedo2.getTiltAngle":"ângulo de inclinação %1","gdxfor.whenGesture":"quando %1","gdxfor.whenForcePushedOrPulled":"quando o sensor de força estiver sendo %1","gdxfor.getForce":"força","gdxfor.whenTilted":"quando inclinado para %1","gdxfor.isTilted":"inclinado para %1?","gdxfor.getTilt":"ângulo de inclinação para %1","gdxfor.isFreeFalling":"caindo?","gdxfor.getSpin":"velocidade de rotação %1","gdxfor.getAcceleration":"aceleração %1","boost.motorOnFor":"ligue o motor %1 por %2 segundos","boost.motorOnForRotation":"ligue o motor %1 por %2 rotações","boost.motorOn":"ligue o motor %1","boost.motorOff":"desligue o motor %1","boost.setMotorPower":"mude a velocidade do motor %1 para %2 %","boost.setMotorDirection":"mude a direção do motor %1 para %2","boost.getMotorPosition":"posição do motor %1","boost.whenColor":"quando um bloco %1 for visto","boost.seeingColor":"vendo bloco %1?","boost.whenTilted":"quando inclinado para %1","boost.getTiltAngle":"ângulo de inclinação %1","boost.setLightHue":"defina a cor como %1"},"dropdowns":{},"ignorelt":[],"soundEffects":["tom","balanço esquerda/direita"],"microbitWhen":["mover","agitar","pular"],"osis":["outros scripts no ator"],"definePrefix":["defina"],"defineSuffix":[],"palette":{"Motion":"Movimento","Looks":"Aparência","Sound":"Som","Events":"Eventos","Control":"Controle","Sensing":"Sensores","Operators":"Operadores","Variables":"Variáveis","My Blocks":"Meus Blocos"},"math":["módulo","arredondamento para baixo de","arredondamento para cima de","raiz quadrada","sen","cos","tg","arcsen","arccos","arctg","ln","logaritmo","e elevado à","10 elevado à"],"aliases":{},"name":"Português Brasileiro","percentTranslated":100};
 
 /* Scratch Quest — page translation for students (Brazilian Portuguese).
@@ -15497,6 +15526,7 @@ var SQ_MAPART = (function () {
   }
   function afterRender(r) {
     renderBlocks();
+    gcCalDraw();
     if (r[0] === 'arcade') { loadArcade(); S.arcTimer = setInterval(arcTick, 1000); }
     document.querySelectorAll('.lockzone').forEach(function (z) { lockUpdate(z, true); });
     if (r[0] === 'quest' && S.me) {
@@ -17827,7 +17857,7 @@ var SQ_MAPART = (function () {
             (p ? '<span class="gc-done"><a class="small" href="' + esc(p.link || '#') + '" target="_blank" rel="noopener">' + (p.state === 'PUBLISHED' ? '<svg class="i"><use href="#i-check-circle"/></svg> Posted' : '<svg class="i"><use href="#i-pencil"/></svg> Draft') + ' <svg class="i"><use href="#i-external"/></svg></a>' + '<label class="gc-due-posted small"><span>Due</span><input type="date" data-act="gc-due-set" data-class="' + c.id + '" data-tier="' + t + '" value="' + esc(p.due || '') + '" aria-label="Due date for quest ' + t + ' in Classroom"></label></span>'
               : '<label class="gc-due"><span>Due</span><input type="date" name="d' + t + '" aria-label="Due date for quest ' + t + '"></label>') + '</div>';
         }
-        h += '</div>' + (Object.keys(posted).length ? '<p class="small muted gc-check-row">Deleted an assignment in Classroom? Tick it and post again, or <button type="button" class="btn small" data-act="gc-check" data-class="' + c.id + '"><svg class="i"><use href="#i-refresh"/></svg> Check Classroom</button> to unlock deleted ones and pick up changes made there.</p>' : '') +
+        h += '</div><div class="gc-cal"></div>' + (Object.keys(posted).length ? '<p class="small muted gc-check-row">Deleted an assignment in Classroom? Tick it and post again, or <button type="button" class="btn small" data-act="gc-check" data-class="' + c.id + '"><svg class="i"><use href="#i-refresh"/></svg> Check Classroom</button> to unlock deleted ones and pick up changes made there.</p>' : '') +
           '<div class="row gc-opts"><button type="button" class="btn small ghost" data-act="gc-select" data-n="5">Select the next 5</button>' +
           '<label class="switch"><input type="checkbox" name="publish" data-act="gc-pref"' + (c.gcPublish ? ' checked' : '') + '> Publish now (otherwise saved as drafts for you to review)</label>' +
           '<label title="Points for each lesson quest">Lesson points <input type="number" name="lessonPoints" min="0" max="1000" class="tiny-input" data-act="gc-pref" value="' + esc(c.gcPoints) + '"></label>' +
@@ -17900,6 +17930,85 @@ var SQ_MAPART = (function () {
       render(); var g = document.getElementById('gc-grades'); if (g) g.scrollIntoView({ block: 'nearest' });
     }).catch(function () { render(); });
   }
+  // ---- Due date calendar (like Pixel Trail's): press a quest, then press a day; or spread quests over school days.
+  // It works on the posting form's own boxes: a planned quest gets its date box filled and is ticked;
+  // a quest already in Classroom has its due date changed there.
+  function isoDay(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function dayOfText(x) { var p = String(x || '').split('-').map(Number); return p[0] && p[1] && p[2] ? new Date(p[0], p[1] - 1, p[2]) : null; }
+  function isWeekend(d) { return d.getDay() === 0 || d.getDay() === 6; }
+  function gcCalRows(f) {
+    return Array.prototype.map.call(f.querySelectorAll('.gc-tier'), function (row) {
+      var cb = row.querySelector('input[type=checkbox]'), t = +cb.name.slice(1), made = row.querySelector('[data-act="gc-due-set"]'), plan = row.querySelector('input[name="d' + t + '"]');
+      return { t: t, cb: cb, made: made, plan: plan, due: (made || plan || {}).value || '', title: (row.querySelector('.gc-t') || {}).textContent || '' };
+    });
+  }
+  function gcCalSet(f, t, date) {
+    var r = gcCalRows(f).filter(function (x) { return x.t === t; })[0];
+    if (!r) return;
+    if (r.made) { if (r.made.value !== date) { r.made.value = date; r.made.dispatchEvent(new Event('change', { bubbles: true })); } }
+    else if (r.plan) { r.plan.value = date; r.cb.checked = true; }
+  }
+  function gcCalDraw() {
+    var f = document.querySelector('form[data-form="gc-post"]'), box = f && f.querySelector('.gc-cal');
+    if (!box) return;
+    var C = S.gcCal = S.gcCal || {}, rows = gcCalRows(f), today = isoDay(new Date());
+    if (!C.month) {
+      // open on the month of the first planned or posted date, else this month
+      var firstDue = rows.map(function (r) { return r.due; }).filter(Boolean).sort()[0];
+      C.month = (firstDue && firstDue >= today ? firstDue : today).slice(0, 7);
+    }
+    var ym = C.month.split('-').map(Number), year = ym[0], mon = ym[1] - 1;
+    var lead = (new Date(year, mon, 1).getDay() + 6) % 7, days = new Date(year, mon + 1, 0).getDate();
+    var byDay = {};
+    rows.forEach(function (r) { if (r.due) (byDay[r.due] = byDay[r.due] || []).push(r); });
+    var chip = function (r) {
+      return '<button type="button" class="cal-chip ' + (r.made ? 'made' : 'planned') + (C.moving === r.t ? ' moving' : '') + (R.tierIsProject(r.t) ? ' proj' : '') + '" draggable="true" data-act="cal-chip" data-tier="' + r.t + '" aria-pressed="' + (C.moving === r.t) + '" title="Press, then press a day (or drag it to a day)"><b>' + r.t + '</b> ' + esc(r.title.replace(/^Choose a path:\s*/, '').slice(0, 26)) + '</button>';
+    };
+    var waiting = rows.filter(function (r) { return !r.due; });
+    var mv = C.moving ? rows.filter(function (r) { return r.t === C.moving; })[0] : null;
+    var h = '<div class="cal-plan"><b><svg class="i"><use href="#i-clock"/></svg> Plan the due dates</b><span class="row cal-spread"><label>First due date <input type="date" id="cal-start" value="' + esc(C.start || today) + '"></label>' +
+      '<label>School days between <input type="number" id="cal-gap" min="1" max="10" value="' + (C.gap || 1) + '" class="tiny-input"></label><button type="button" class="btn small" data-act="cal-spread">Spread the ticked quests</button></span></div>' +
+      '<div class="row between cal-nav"><button type="button" class="btn small" data-act="cal-month" data-d="-1" aria-label="Earlier month">◀</button><b class="notr">' + new Date(year, mon, 1).toLocaleDateString([], { month: 'long', year: 'numeric' }) + '</b><button type="button" class="btn small" data-act="cal-month" data-d="1" aria-label="Later month">▶</button></div>' +
+      '<p class="small cal-hint' + (mv ? ' on' : ' muted') + '">' + (mv ? 'Now press the day Quest ' + mv.t + ' is due.' : 'Press a quest, then press a day (or drag it). Solid ones are already in Classroom; outlined ones are planned and get posted when you click Post.') + '</p>' +
+      (waiting.length ? '<div class="cal-wait"><span class="small muted">No date yet:</span> ' + waiting.map(chip).join('') + '</div>' : '') +
+      '<div class="cal-grid">' + ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(function (d) { return '<div class="cal-head">' + d + '</div>'; }).join('');
+    for (var i = 0; i < lead; i++) h += '<div class="cal-day blank"></div>';
+    for (var n = 1; n <= days; n++) {
+      var date = new Date(year, mon, n), key = isoDay(date);
+      h += '<div class="cal-day' + (isWeekend(date) ? ' weekend' : '') + (key === today ? ' today' : '') + (mv ? ' target' : '') + '" data-act="cal-day" data-date="' + key + '"' + (mv ? ' role="button" tabindex="0"' : '') +
+        ' aria-label="' + esc(date.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })) + '"><span class="cal-num">' + n + '</span>' + (byDay[key] || []).map(chip).join('') + '</div>';
+    }
+    box.innerHTML = h + '</div>';
+  }
+  function gcCalSpread() {
+    var f = document.querySelector('form[data-form="gc-post"]'); if (!f) return;
+    var C = S.gcCal = S.gcCal || {}, first = dayOfText(document.getElementById('cal-start').value);
+    if (!first) { toast('Choose the first due date.'); return; }
+    C.start = isoDay(first); C.gap = Math.max(1, Math.min(10, Math.round(+document.getElementById('cal-gap').value) || 1));
+    var rows = gcCalRows(f).filter(function (r) { return !r.made; });
+    // with nothing ticked, every quest not yet in Classroom is spread
+    if (!rows.some(function (r) { return r.cb.checked; })) rows.forEach(function (r) { r.cb.checked = true; });
+    var list = rows.filter(function (r) { return r.cb.checked; }).sort(function (a, b) { return a.t - b.t; }), d = new Date(first);
+    list.forEach(function (r) {
+      while (isWeekend(d)) d.setDate(d.getDate() + 1);
+      r.plan.value = isoDay(d);
+      for (var k = 0; k < C.gap; k++) { d.setDate(d.getDate() + 1); while (isWeekend(d)) d.setDate(d.getDate() + 1); }
+    });
+    C.month = C.start.slice(0, 7); C.moving = null;
+    gcCalDraw();
+    toast('<svg class="i"><use href="#i-clock"/></svg> <div>' + list.length + ' quest' + (list.length === 1 ? '' : 's') + ' spread from ' + esc(fmtDue(C.start)) + ', skipping weekends. Check the calendar, then post.</div>');
+  }
+  function gcCalPlace(date) {
+    var f = document.querySelector('form[data-form="gc-post"]'), C = S.gcCal || {};
+    if (!f || !C.moving) return;
+    var t = C.moving; C.moving = null;
+    gcCalSet(f, t, date); gcCalDraw();
+  }
+  document.addEventListener('dragstart', function (e) { var c = e.target.closest && e.target.closest('.cal-chip'); if (c) { (S.gcCal = S.gcCal || {}).moving = +c.getAttribute('data-tier'); try { e.dataTransfer.setData('text/plain', c.getAttribute('data-tier')); e.dataTransfer.effectAllowed = 'move'; } catch (x) { } } });
+  document.addEventListener('dragover', function (e) { var d = e.target.closest && e.target.closest('.cal-day:not(.blank)'); if (d && S.gcCal && S.gcCal.moving) { e.preventDefault(); d.classList.add('over'); } });
+  document.addEventListener('dragleave', function (e) { var d = e.target.closest && e.target.closest('.cal-day'); if (d) d.classList.remove('over'); });
+  document.addEventListener('drop', function (e) { var d = e.target.closest && e.target.closest('.cal-day:not(.blank)'); if (d && S.gcCal && S.gcCal.moving) { e.preventDefault(); gcCalPlace(d.getAttribute('data-date')); } });
+  document.addEventListener('dragend', function () { if (S.gcCal && S.gcCal.moving && !document.querySelector('.cal-chip.moving')) { S.gcCal.moving = null; gcCalDraw(); } });
   function fmtDue(x) { var d = String(x).split('-').map(Number); return new Date(d[0], d[1] - 1, d[2]).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }); }
   // save this class's posting choices shortly after the teacher changes one
   function gcPrefSave(f) {
@@ -18208,6 +18317,10 @@ var SQ_MAPART = (function () {
       qf.removeAttribute('data-auto'); SQ_SOUND.play('tap');
       return;
     }
+    if (act === 'cal-chip') { var cc = S.gcCal = S.gcCal || {}, ct = +t.getAttribute('data-tier'); cc.moving = cc.moving === ct ? null : ct; gcCalDraw(); return; }
+    if (act === 'cal-day') { gcCalPlace(t.getAttribute('data-date')); return; }
+    if (act === 'cal-month') { var cm = S.gcCal = S.gcCal || {}, pm = cm.month.split('-').map(Number), nd = new Date(pm[0], pm[1] - 1 + (+t.getAttribute('data-d')), 1); cm.month = isoDay(nd).slice(0, 7); gcCalDraw(); return; }
+    if (act === 'cal-spread') { gcCalSpread(); return; }
     if (act === 'gc-check') {
       t.disabled = true; t.innerHTML = '<span class="spinner sm"></span> Checking…';
       call('classroomCheck', { classId: t.getAttribute('data-class') }).then(function (r) {
@@ -18489,6 +18602,7 @@ var SQ_MAPART = (function () {
         toast('<svg class="i"><use href="#i-check-circle"/></svg> ' + (dEl.value ? 'Due ' + esc(fmtDue(dEl.value)) : 'Due date removed') + ' in Classroom');
       }).catch(function () { dEl.value = was; if (dCls && dCls.posted[dT]) dCls.posted[dT].due = was; });
     }
+    if (e.target.closest && e.target.closest('form[data-form="gc-post"]') && (e.target.type === 'date' || e.target.type === 'checkbox') && !e.target.closest('.gc-cal')) setTimeout(gcCalDraw, 0);
     var gpf = e.target.closest && e.target.closest('form[data-form="gc-post"]');
     if (gpf && e.target.getAttribute('data-act') === 'gc-pref' && e.target.type === 'checkbox') gcPrefSave(gpf);
     // "Same due date for all" fills every ticked quest that has no date yet

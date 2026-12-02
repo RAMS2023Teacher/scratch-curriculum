@@ -297,6 +297,7 @@
   }
   function afterRender(r) {
     renderBlocks();
+    gcCalDraw();
     if (r[0] === 'arcade') { loadArcade(); S.arcTimer = setInterval(arcTick, 1000); }
     document.querySelectorAll('.lockzone').forEach(function (z) { lockUpdate(z, true); });
     if (r[0] === 'quest' && S.me) {
@@ -2627,7 +2628,7 @@
             (p ? '<span class="gc-done"><a class="small" href="' + esc(p.link || '#') + '" target="_blank" rel="noopener">' + (p.state === 'PUBLISHED' ? '<svg class="i"><use href="#i-check-circle"/></svg> Posted' : '<svg class="i"><use href="#i-pencil"/></svg> Draft') + ' <svg class="i"><use href="#i-external"/></svg></a>' + '<label class="gc-due-posted small"><span>Due</span><input type="date" data-act="gc-due-set" data-class="' + c.id + '" data-tier="' + t + '" value="' + esc(p.due || '') + '" aria-label="Due date for quest ' + t + ' in Classroom"></label></span>'
               : '<label class="gc-due"><span>Due</span><input type="date" name="d' + t + '" aria-label="Due date for quest ' + t + '"></label>') + '</div>';
         }
-        h += '</div>' + (Object.keys(posted).length ? '<p class="small muted gc-check-row">Deleted an assignment in Classroom? Tick it and post again, or <button type="button" class="btn small" data-act="gc-check" data-class="' + c.id + '"><svg class="i"><use href="#i-refresh"/></svg> Check Classroom</button> to unlock deleted ones and pick up changes made there.</p>' : '') +
+        h += '</div><div class="gc-cal"></div>' + (Object.keys(posted).length ? '<p class="small muted gc-check-row">Deleted an assignment in Classroom? Tick it and post again, or <button type="button" class="btn small" data-act="gc-check" data-class="' + c.id + '"><svg class="i"><use href="#i-refresh"/></svg> Check Classroom</button> to unlock deleted ones and pick up changes made there.</p>' : '') +
           '<div class="row gc-opts"><button type="button" class="btn small ghost" data-act="gc-select" data-n="5">Select the next 5</button>' +
           '<label class="switch"><input type="checkbox" name="publish" data-act="gc-pref"' + (c.gcPublish ? ' checked' : '') + '> Publish now (otherwise saved as drafts for you to review)</label>' +
           '<label title="Points for each lesson quest">Lesson points <input type="number" name="lessonPoints" min="0" max="1000" class="tiny-input" data-act="gc-pref" value="' + esc(c.gcPoints) + '"></label>' +
@@ -2700,6 +2701,85 @@
       render(); var g = document.getElementById('gc-grades'); if (g) g.scrollIntoView({ block: 'nearest' });
     }).catch(function () { render(); });
   }
+  // ---- Due date calendar (like Pixel Trail's): press a quest, then press a day; or spread quests over school days.
+  // It works on the posting form's own boxes: a planned quest gets its date box filled and is ticked;
+  // a quest already in Classroom has its due date changed there.
+  function isoDay(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function dayOfText(x) { var p = String(x || '').split('-').map(Number); return p[0] && p[1] && p[2] ? new Date(p[0], p[1] - 1, p[2]) : null; }
+  function isWeekend(d) { return d.getDay() === 0 || d.getDay() === 6; }
+  function gcCalRows(f) {
+    return Array.prototype.map.call(f.querySelectorAll('.gc-tier'), function (row) {
+      var cb = row.querySelector('input[type=checkbox]'), t = +cb.name.slice(1), made = row.querySelector('[data-act="gc-due-set"]'), plan = row.querySelector('input[name="d' + t + '"]');
+      return { t: t, cb: cb, made: made, plan: plan, due: (made || plan || {}).value || '', title: (row.querySelector('.gc-t') || {}).textContent || '' };
+    });
+  }
+  function gcCalSet(f, t, date) {
+    var r = gcCalRows(f).filter(function (x) { return x.t === t; })[0];
+    if (!r) return;
+    if (r.made) { if (r.made.value !== date) { r.made.value = date; r.made.dispatchEvent(new Event('change', { bubbles: true })); } }
+    else if (r.plan) { r.plan.value = date; r.cb.checked = true; }
+  }
+  function gcCalDraw() {
+    var f = document.querySelector('form[data-form="gc-post"]'), box = f && f.querySelector('.gc-cal');
+    if (!box) return;
+    var C = S.gcCal = S.gcCal || {}, rows = gcCalRows(f), today = isoDay(new Date());
+    if (!C.month) {
+      // open on the month of the first planned or posted date, else this month
+      var firstDue = rows.map(function (r) { return r.due; }).filter(Boolean).sort()[0];
+      C.month = (firstDue && firstDue >= today ? firstDue : today).slice(0, 7);
+    }
+    var ym = C.month.split('-').map(Number), year = ym[0], mon = ym[1] - 1;
+    var lead = (new Date(year, mon, 1).getDay() + 6) % 7, days = new Date(year, mon + 1, 0).getDate();
+    var byDay = {};
+    rows.forEach(function (r) { if (r.due) (byDay[r.due] = byDay[r.due] || []).push(r); });
+    var chip = function (r) {
+      return '<button type="button" class="cal-chip ' + (r.made ? 'made' : 'planned') + (C.moving === r.t ? ' moving' : '') + (R.tierIsProject(r.t) ? ' proj' : '') + '" draggable="true" data-act="cal-chip" data-tier="' + r.t + '" aria-pressed="' + (C.moving === r.t) + '" title="Press, then press a day (or drag it to a day)"><b>' + r.t + '</b> ' + esc(r.title.replace(/^Choose a path:\s*/, '').slice(0, 26)) + '</button>';
+    };
+    var waiting = rows.filter(function (r) { return !r.due; });
+    var mv = C.moving ? rows.filter(function (r) { return r.t === C.moving; })[0] : null;
+    var h = '<div class="cal-plan"><b><svg class="i"><use href="#i-clock"/></svg> Plan the due dates</b><span class="row cal-spread"><label>First due date <input type="date" id="cal-start" value="' + esc(C.start || today) + '"></label>' +
+      '<label>School days between <input type="number" id="cal-gap" min="1" max="10" value="' + (C.gap || 1) + '" class="tiny-input"></label><button type="button" class="btn small" data-act="cal-spread">Spread the ticked quests</button></span></div>' +
+      '<div class="row between cal-nav"><button type="button" class="btn small" data-act="cal-month" data-d="-1" aria-label="Earlier month">◀</button><b class="notr">' + new Date(year, mon, 1).toLocaleDateString([], { month: 'long', year: 'numeric' }) + '</b><button type="button" class="btn small" data-act="cal-month" data-d="1" aria-label="Later month">▶</button></div>' +
+      '<p class="small cal-hint' + (mv ? ' on' : ' muted') + '">' + (mv ? 'Now press the day Quest ' + mv.t + ' is due.' : 'Press a quest, then press a day (or drag it). Solid ones are already in Classroom; outlined ones are planned and get posted when you click Post.') + '</p>' +
+      (waiting.length ? '<div class="cal-wait"><span class="small muted">No date yet:</span> ' + waiting.map(chip).join('') + '</div>' : '') +
+      '<div class="cal-grid">' + ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(function (d) { return '<div class="cal-head">' + d + '</div>'; }).join('');
+    for (var i = 0; i < lead; i++) h += '<div class="cal-day blank"></div>';
+    for (var n = 1; n <= days; n++) {
+      var date = new Date(year, mon, n), key = isoDay(date);
+      h += '<div class="cal-day' + (isWeekend(date) ? ' weekend' : '') + (key === today ? ' today' : '') + (mv ? ' target' : '') + '" data-act="cal-day" data-date="' + key + '"' + (mv ? ' role="button" tabindex="0"' : '') +
+        ' aria-label="' + esc(date.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })) + '"><span class="cal-num">' + n + '</span>' + (byDay[key] || []).map(chip).join('') + '</div>';
+    }
+    box.innerHTML = h + '</div>';
+  }
+  function gcCalSpread() {
+    var f = document.querySelector('form[data-form="gc-post"]'); if (!f) return;
+    var C = S.gcCal = S.gcCal || {}, first = dayOfText(document.getElementById('cal-start').value);
+    if (!first) { toast('Choose the first due date.'); return; }
+    C.start = isoDay(first); C.gap = Math.max(1, Math.min(10, Math.round(+document.getElementById('cal-gap').value) || 1));
+    var rows = gcCalRows(f).filter(function (r) { return !r.made; });
+    // with nothing ticked, every quest not yet in Classroom is spread
+    if (!rows.some(function (r) { return r.cb.checked; })) rows.forEach(function (r) { r.cb.checked = true; });
+    var list = rows.filter(function (r) { return r.cb.checked; }).sort(function (a, b) { return a.t - b.t; }), d = new Date(first);
+    list.forEach(function (r) {
+      while (isWeekend(d)) d.setDate(d.getDate() + 1);
+      r.plan.value = isoDay(d);
+      for (var k = 0; k < C.gap; k++) { d.setDate(d.getDate() + 1); while (isWeekend(d)) d.setDate(d.getDate() + 1); }
+    });
+    C.month = C.start.slice(0, 7); C.moving = null;
+    gcCalDraw();
+    toast('<svg class="i"><use href="#i-clock"/></svg> <div>' + list.length + ' quest' + (list.length === 1 ? '' : 's') + ' spread from ' + esc(fmtDue(C.start)) + ', skipping weekends. Check the calendar, then post.</div>');
+  }
+  function gcCalPlace(date) {
+    var f = document.querySelector('form[data-form="gc-post"]'), C = S.gcCal || {};
+    if (!f || !C.moving) return;
+    var t = C.moving; C.moving = null;
+    gcCalSet(f, t, date); gcCalDraw();
+  }
+  document.addEventListener('dragstart', function (e) { var c = e.target.closest && e.target.closest('.cal-chip'); if (c) { (S.gcCal = S.gcCal || {}).moving = +c.getAttribute('data-tier'); try { e.dataTransfer.setData('text/plain', c.getAttribute('data-tier')); e.dataTransfer.effectAllowed = 'move'; } catch (x) { } } });
+  document.addEventListener('dragover', function (e) { var d = e.target.closest && e.target.closest('.cal-day:not(.blank)'); if (d && S.gcCal && S.gcCal.moving) { e.preventDefault(); d.classList.add('over'); } });
+  document.addEventListener('dragleave', function (e) { var d = e.target.closest && e.target.closest('.cal-day'); if (d) d.classList.remove('over'); });
+  document.addEventListener('drop', function (e) { var d = e.target.closest && e.target.closest('.cal-day:not(.blank)'); if (d && S.gcCal && S.gcCal.moving) { e.preventDefault(); gcCalPlace(d.getAttribute('data-date')); } });
+  document.addEventListener('dragend', function () { if (S.gcCal && S.gcCal.moving && !document.querySelector('.cal-chip.moving')) { S.gcCal.moving = null; gcCalDraw(); } });
   function fmtDue(x) { var d = String(x).split('-').map(Number); return new Date(d[0], d[1] - 1, d[2]).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }); }
   // save this class's posting choices shortly after the teacher changes one
   function gcPrefSave(f) {
@@ -3008,6 +3088,10 @@
       qf.removeAttribute('data-auto'); SQ_SOUND.play('tap');
       return;
     }
+    if (act === 'cal-chip') { var cc = S.gcCal = S.gcCal || {}, ct = +t.getAttribute('data-tier'); cc.moving = cc.moving === ct ? null : ct; gcCalDraw(); return; }
+    if (act === 'cal-day') { gcCalPlace(t.getAttribute('data-date')); return; }
+    if (act === 'cal-month') { var cm = S.gcCal = S.gcCal || {}, pm = cm.month.split('-').map(Number), nd = new Date(pm[0], pm[1] - 1 + (+t.getAttribute('data-d')), 1); cm.month = isoDay(nd).slice(0, 7); gcCalDraw(); return; }
+    if (act === 'cal-spread') { gcCalSpread(); return; }
     if (act === 'gc-check') {
       t.disabled = true; t.innerHTML = '<span class="spinner sm"></span> Checking…';
       call('classroomCheck', { classId: t.getAttribute('data-class') }).then(function (r) {
@@ -3289,6 +3373,7 @@
         toast('<svg class="i"><use href="#i-check-circle"/></svg> ' + (dEl.value ? 'Due ' + esc(fmtDue(dEl.value)) : 'Due date removed') + ' in Classroom');
       }).catch(function () { dEl.value = was; if (dCls && dCls.posted[dT]) dCls.posted[dT].due = was; });
     }
+    if (e.target.closest && e.target.closest('form[data-form="gc-post"]') && (e.target.type === 'date' || e.target.type === 'checkbox') && !e.target.closest('.gc-cal')) setTimeout(gcCalDraw, 0);
     var gpf = e.target.closest && e.target.closest('form[data-form="gc-post"]');
     if (gpf && e.target.getAttribute('data-act') === 'gc-pref' && e.target.type === 'checkbox') gcPrefSave(gpf);
     // "Same due date for all" fills every ticked quest that has no date yet
