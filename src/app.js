@@ -2625,8 +2625,8 @@
           var p = posted[t];
           // each quest has its own due date box (shown once the quest is ticked)
           h += '<div class="gc-tier' + (p ? ' posted' : '') + '"><label class="gc-pick"' + (p ? ' title="Already posted. Tick it to post it again if you deleted it in Classroom (it won’t make a copy if it is still there)."' : '') + '><input type="checkbox" name="t' + t + '"' + (p ? ' data-posted="1"' : '') + '><span class="gc-num">' + (c.gcUnit ? esc(c.gcUnit) + '.' : '') + t + '</span><span class="gc-t">' + tierTitleUI(t) + '</span><span class="gc-pts' + (R.tierIsProject(t) ? ' proj' : '') + '" data-proj="' + (R.tierIsProject(t) ? 1 : 0) + '">' + (p && p.points ? p.points : R.tierIsProject(t) ? c.gcPointsProject : c.gcPoints) + ' pts</span></label>' +
-            (p ? '<span class="gc-done"><a class="small" href="' + esc(p.link || '#') + '" target="_blank" rel="noopener">' + (p.state === 'PUBLISHED' ? '<svg class="i"><use href="#i-check-circle"/></svg> Posted' : '<svg class="i"><use href="#i-pencil"/></svg> Draft') + ' <svg class="i"><use href="#i-external"/></svg></a>' + '<label class="gc-due-posted small"><span>Due</span><input type="date" data-act="gc-due-set" data-class="' + c.id + '" data-tier="' + t + '" value="' + esc(p.due || '') + '" aria-label="Due date for quest ' + t + ' in Classroom"></label></span>'
-              : '<label class="gc-due"><span>Due</span><input type="date" name="d' + t + '" aria-label="Due date for quest ' + t + '"></label>') + '</div>';
+            (p ? '<span class="gc-done"><span class="row gc-made"><a class="small" href="' + esc(p.link || '#') + '" target="_blank" rel="noopener">' + (p.state === 'PUBLISHED' ? '<svg class="i"><use href="#i-check-circle"/></svg> Posted' : '<svg class="i"><use href="#i-pencil"/></svg> Draft') + ' <svg class="i"><use href="#i-external"/></svg></a><button type="button" class="linklike small" data-act="gc-replace" data-class="' + c.id + '" data-tier="' + t + '" title="Delete this assignment in Classroom and post a fresh one with the settings above">Replace</button></span>' + '<label class="gc-due-posted small"><span>Due</span><input type="date" min="' + isoDay(new Date()) + '" data-act="gc-due-set" data-class="' + c.id + '" data-tier="' + t + '" value="' + esc(p.due || '') + '" aria-label="Due date for quest ' + t + ' in Classroom"></label></span>'
+              : '<label class="gc-due"><span>Due</span><input type="date" min="' + isoDay(new Date()) + '" name="d' + t + '" aria-label="Due date for quest ' + t + '"></label>') + '</div>';
         }
         h += '</div><div class="gc-cal"></div>' + (Object.keys(posted).length ? '<p class="small muted gc-check-row">Deleted an assignment in Classroom? Tick it and post again, or <button type="button" class="btn small" data-act="gc-check" data-class="' + c.id + '"><svg class="i"><use href="#i-refresh"/></svg> Check Classroom</button> to unlock deleted ones and pick up changes made there.</p>' : '') +
           '<div class="row gc-opts"><button type="button" class="btn small ghost" data-act="gc-select" data-n="5">Select the next 5</button>' +
@@ -2635,7 +2635,8 @@
           '<label title="Points for a quest that finishes a project (Part 2 of a project, Capstone, Showcase)">Project points <input type="number" name="projectPoints" min="0" max="1000" class="tiny-input" data-act="gc-pref" value="' + esc(c.gcPointsProject) + '"></label>' +
           '<label title="Fills the due date of every ticked quest that has none yet">Same due date for all <input type="date" name="due" class="tiny-input" data-act="gc-due-all"></label></div>' +
           '<p class="small muted gc-saved">Topic, unit number, label, points and publish are remembered for this class.</p>' +
-          '<div class="row"><button class="btn primary"><svg class="i"><use href="#i-upload"/></svg> Post selected quests</button><button type="button" class="btn small ghost danger" data-act="gc-unlink" data-class="' + c.id + '">Unlink from Classroom</button></div></form>';
+          '<div class="row"><button class="btn primary"><svg class="i"><use href="#i-upload"/></svg> Post selected quests</button>' +
+          (Object.keys(posted).length ? '<button type="button" class="btn" data-act="gc-update" data-class="' + c.id + '"><svg class="i"><use href="#i-pencil"/></svg> Update posted quests…</button>' : '') + '<button type="button" class="btn small ghost danger" data-act="gc-unlink" data-class="' + c.id + '">Unlink from Classroom</button></div></form>';
       }
     }
     h += '</div>';
@@ -2780,6 +2781,25 @@
   document.addEventListener('dragleave', function (e) { var d = e.target.closest && e.target.closest('.cal-day'); if (d) d.classList.remove('over'); });
   document.addEventListener('drop', function (e) { var d = e.target.closest && e.target.closest('.cal-day:not(.blank)'); if (d && S.gcCal && S.gcCal.moving) { e.preventDefault(); gcCalPlace(d.getAttribute('data-date')); } });
   document.addEventListener('dragend', function () { if (S.gcCal && S.gcCal.moving && !document.querySelector('.cal-chip.moving')) { S.gcCal.moving = null; gcCalDraw(); } });
+  // Change quests that are already posted: name and unit number, topic, points, due dates
+  function gcUpdateModal(cid) {
+    var c = (S.teacher.classes || []).filter(function (k) { return k.id === cid; })[0], f = document.querySelector('form[data-form="gc-post"]');
+    if (!c || !f) return;
+    var e = f.elements, posted = c.posted || {}, ts = Object.keys(posted).map(Number).sort(function (a, b) { return a - b; });
+    var ticked = ts.filter(function (t) { var cb = f.querySelector('input[name="t' + t + '"]'); return cb && cb.checked; });
+    var sample = gcLabel(e.word.value, e.unit.value, ts[0] || 1) + ': ' + title(R.NODES.filter(function (n) { return n.tier === (ts[0] || 1); })[0].id);
+    modal('<h2><svg class="i"><use href="#i-pencil"/></svg> Update posted quests in Classroom</h2>' +
+      '<p class="small muted">Uses the settings on the form: topic, unit number, label, points, and each quest’s Due box. Grades and student work are not touched.</p>' +
+      '<label class="switch"><input type="checkbox" name="rename" checked> Rename with the label and unit number (like <b>' + esc(sample) + '</b>)</label>' +
+      '<label class="switch"><input type="checkbox" name="moveTopic" checked> Put them under the topic <b>' + esc(e.topic.value || 'Scratch Quest') + '</b></label>' +
+      '<label class="switch"><input type="checkbox" name="setPoints"> Set points (lessons ' + esc(e.lessonPoints.value) + ', projects ' + esc(e.projectPoints.value) + ')</label>' +
+      '<label class="switch"><input type="checkbox" name="setDues"> Set due dates from each quest’s Due box</label>' +
+      '<div class="small"><b>Which quests</b> <button type="button" class="linklike small" data-act="gc-upd-all">all</button> · <button type="button" class="linklike small" data-act="gc-upd-none">none</button></div>' +
+      '<div class="gc-upd-list">' + ts.map(function (t) {
+        return '<label class="check small-check"><input type="checkbox" name="u' + t + '"' + (!ticked.length || ticked.indexOf(t) >= 0 ? ' checked' : '') + '><span class="box"></span><span><b>' + gcLabel(e.word.value, e.unit.value, t) + '</b> ' + esc(title(R.NODES.filter(function (n) { return n.tier === t; })[0].id)) + (posted[t].state === 'PUBLISHED' ? '' : ' <span class="muted">(draft)</span>') + '</span></label>';
+      }).join('') + '</div>' +
+      '<div class="row"><button class="btn primary" data-act="gc-update-go" data-class="' + cid + '">Update in Classroom</button><button class="btn ghost" data-act="close-modal">Cancel</button></div>', 'wide');
+  }
   function fmtDue(x) { var d = String(x).split('-').map(Number); return new Date(d[0], d[1] - 1, d[2]).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }); }
   // save this class's posting choices shortly after the teacher changes one
   function gcPrefSave(f) {
@@ -3092,6 +3112,37 @@
     if (act === 'cal-day') { gcCalPlace(t.getAttribute('data-date')); return; }
     if (act === 'cal-month') { var cm = S.gcCal = S.gcCal || {}, pm = cm.month.split('-').map(Number), nd = new Date(pm[0], pm[1] - 1 + (+t.getAttribute('data-d')), 1); cm.month = isoDay(nd).slice(0, 7); gcCalDraw(); return; }
     if (act === 'cal-spread') { gcCalSpread(); return; }
+    if (act === 'gc-update') { gcUpdateModal(t.getAttribute('data-class')); return; }
+    if (act === 'gc-replace') {
+      var rf = document.querySelector('form[data-form="gc-post"]'), rcid = t.getAttribute('data-class'), rt2 = +t.getAttribute('data-tier');
+      ask('Replace Quest ' + rt2 + ' in Classroom? The old assignment is deleted (with anything students turned in on it in Classroom, and grades sent to it) and a fresh one is posted with the name, unit, points and due date set above. Use this when Google won’t let you change the old one.', 'Replace it', true).then(function (ok) {
+        if (!ok) return;
+        var ev = rf ? rf.elements : {}, rowDue = document.querySelector('[data-act="gc-due-set"][data-tier="' + rt2 + '"]'), dd = {};
+        if (rowDue && rowDue.value) dd[rt2] = rowDue.value;
+        call('classroomReplace', { classId: rcid, tier: rt2, publish: ev.publish && ev.publish.checked, topic: ev.topic && ev.topic.value, unit: ev.unit && ev.unit.value, word: ev.word && ev.word.value, lessonPoints: ev.lessonPoints && ev.lessonPoints.value, projectPoints: ev.projectPoints && ev.projectPoints.value, dues: dd }).then(function (r) {
+          var f = r.results.filter(function (x) { return x.failed; })[0];
+          toast(f ? '<svg class="i"><use href="#i-alert"/></svg> ' + esc(f.error) : '<svg class="i"><use href="#i-refresh"/></svg> Quest ' + rt2 + ' replaced in Classroom.', f ? 'warn' : '');
+          return loadTeacher();
+        }).then(function () { var y = window.scrollY; render(); window.scrollTo(0, y); }).catch(function () { loadTeacher().then(render); });
+      });
+      return;
+    }
+    if (act === 'gc-update-go') {
+      var um = t.closest('.modal'), ucid = t.getAttribute('data-class'), uf = document.querySelector('form[data-form="gc-post"]');
+      var tiers = Array.prototype.filter.call(um.querySelectorAll('input[name^="u"]'), function (x) { return x.checked; }).map(function (x) { return +x.name.slice(1); });
+      if (!tiers.length) { toast('Tick at least one posted quest.'); return; }
+      var ue = uf.elements, ua = { classId: ucid, tiers: tiers, topic: ue.topic.value, unit: ue.unit.value, word: ue.word.value, rename: um.querySelector('[name="rename"]').checked, moveTopic: um.querySelector('[name="moveTopic"]').checked };
+      if (um.querySelector('[name="setPoints"]').checked) { ua.points = {}; tiers.forEach(function (x) { ua.points[x] = R.tierIsProject(x) ? ue.projectPoints.value : ue.lessonPoints.value; }); }
+      if (um.querySelector('[name="setDues"]').checked) { ua.dues = {}; tiers.forEach(function (x) { var b2 = document.querySelector('[data-act="gc-due-set"][data-tier="' + x + '"]'); if (b2) ua.dues[x] = b2.value; }); }
+      t.disabled = true; t.innerHTML = '<span class="spinner sm"></span> Updating in Classroom…';
+      call('classroomUpdate', ua).then(function (r) {
+        closeModal();
+        if (r.failed.length) modal('<h2>' + (r.updated.length ? 'Updated ' + r.updated.length + ', but not all' : 'Nothing was changed') + '</h2><ul class="gc-fails">' + r.failed.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul><div class="row"><button class="btn primary" data-act="close-modal">OK</button></div>');
+        else toast('<svg class="i"><use href="#i-check-circle"/></svg> Updated ' + r.updated.length + ' quest' + (r.updated.length === 1 ? '' : 's') + ' in Classroom.');
+        return loadTeacher();
+      }).then(function () { if (!document.querySelector('.modal-wrap')) { var y = window.scrollY; render(); window.scrollTo(0, y); } }).catch(function () { t.disabled = false; t.textContent = 'Update in Classroom'; });
+      return;
+    }
     if (act === 'gc-check') {
       t.disabled = true; t.innerHTML = '<span class="spinner sm"></span> Checking…';
       call('classroomCheck', { classId: t.getAttribute('data-class') }).then(function (r) {
@@ -3100,6 +3151,7 @@
       }).then(function () { var y = window.scrollY; render(); window.scrollTo(0, y); }).catch(function () { render(); });
       return;
     }
+    if (act === 'gc-upd-all' || act === 'gc-upd-none') { t.closest('.modal').querySelectorAll('input[name^="u"]').forEach(function (x) { x.checked = act === 'gc-upd-all'; }); return; }
     if (act === 'gc-grades') { gcSendGrades(t.getAttribute('data-class'), t); return; }
     if (act === 'gc-undo') {
       t.disabled = true;
@@ -3474,6 +3526,8 @@
       var dues = {}; tiers.forEach(function (x) { if (v['d' + x]) dues[x] = v['d' + x]; });
       p = call('classroomPost', { classId: f.getAttribute('data-class'), tiers: tiers, publish: !!v.publish, lessonPoints: v.lessonPoints, projectPoints: v.projectPoints, due: v.due, dues: dues, topic: v.topic, unit: v.unit, word: v.word }).then(function (r) {
         var n = r.results.filter(function (x) { return x.posted; }).length, still = r.results.filter(function (x) { return x.skipped; }).map(function (x) { return x.tier; });
+        var bad = r.results.filter(function (x) { return x.failed; });
+        if (bad.length) modal('<h2><svg class="i"><use href="#i-alert"/></svg> Some quests were not posted</h2><ul class="gc-fails">' + bad.map(function (x) { return '<li>' + esc(x.error) + '</li>'; }).join('') + '</ul><p class="small muted">' + n + ' other quest' + (n === 1 ? ' was' : 's were') + ' posted.</p><div class="row"><button class="btn primary" data-act="close-modal">OK</button></div>');
         if (still.length) toast('Still in Classroom, so not posted again: Quest ' + still.join(', '));
         if (n || !still.length) toast('<svg class="i"><use href="#i-upload"/></svg> Posted ' + n + ' quest' + (n === 1 ? '' : 's') + ' to Classroom' + (v.publish ? '' : ' as drafts') + '.');
         return loadTeacher().then(render);

@@ -2,6 +2,7 @@
 // Runs the built Apps Script files (dist/apps-script/Shared.gs + Code.gs) inside a fake Google
 // environment (Sheets, Classroom, Session, Properties, Lock) and checks the main teacher/student flows.
 // Usage: node build.js && node tools/test-apps-script.js
+process.env.TZ = 'America/New_York'; // the script runs in the school's time zone
 const assert = require('assert');
 const { makeEnv } = require('./fake-gas');
 const env = makeEnv();
@@ -99,13 +100,13 @@ test('a student not on any roster still has to join with a code', () => {
   assert.ok(!b.student);
 });
 test('posting quests creates assignments with deep links, a topic, and no duplicates', () => {
-  const r = as(T, 'classroomPost', { classId, tiers: [1, 6], points: 10, due: '2026-12-01' });
+  const r = as(T, 'classroomPost', { classId, tiers: [1, 6], points: 10, due: '2030-12-01' });
   assert.strictEqual(r.results.filter(x => x.posted).length, 2);
   const [q1, q6] = created.coursework;
   assert.strictEqual(q1.title, 'Quest 1: Hello, Sprite!');
   assert.strictEqual(q1.state, 'DRAFT');
   assert.strictEqual(q1.maxPoints, 10);
-  assert.strictEqual(JSON.stringify(q1.dueDate), JSON.stringify({ year: 2026, month: 12, day: 1 }));
+  assert.strictEqual(JSON.stringify(q1.dueDate), JSON.stringify({ year: 2030, month: 12, day: 2 }));
   assert.ok(/exec\?quest=t1$/.test(q1.materials[0].link.url));
   assert.strictEqual(q6.materials.length, 3, 'fork quest links all three paths');
   assert.strictEqual(created.topics.length, 1);
@@ -125,12 +126,12 @@ test('posting quests creates assignments with deep links, a topic, and no duplic
   assert.strictEqual(created.coursework[3].title, '2.3: Loop-de-Loop', 'a blank label gives just the number');
   assert.strictEqual(created.topics.length, 2, 'the saved topic is reused');
   // each quest can have its own due date; the shared date fills the rest
-  as(T, 'classroomPost', { classId, tiers: [4, 5], due: '2026-12-10', dues: { 4: '2026-12-08' } });
+  as(T, 'classroomPost', { classId, tiers: [4, 5], due: '2030-12-10', dues: { 4: '2030-12-08' } });
   const [q4, q5] = created.coursework.slice(-2);
   assert.ok(/4: /.test(q4.title) && /5: /.test(q5.title));
-  assert.strictEqual(JSON.stringify(q4.dueDate), JSON.stringify({ year: 2026, month: 12, day: 8 }));
-  assert.strictEqual(JSON.stringify(q5.dueDate), JSON.stringify({ year: 2026, month: 12, day: 10 }));
-  assert.strictEqual(as(T, 'teacherData').classes.find(c => c.id === classId).posted[4].due, '2026-12-08');
+  assert.strictEqual(JSON.stringify(q4.dueDate), JSON.stringify({ year: 2030, month: 12, day: 9 }));
+  assert.strictEqual(JSON.stringify(q5.dueDate), JSON.stringify({ year: 2030, month: 12, day: 11 }));
+  assert.strictEqual(as(T, 'teacherData').classes.find(c => c.id === classId).posted[4].due, '2030-12-08');
   // posting choices are remembered for the class, also when only typed (not posted)
   as(T, 'classroomPrefs', { classId, topic: 'Unit 2: Scratch', unit: '2', word: 'Lesson', points: '10', publish: true });
   const prefs = as(T, 'teacherData').classes.find(c => c.id === classId);
@@ -176,21 +177,59 @@ test('a quest deleted in Classroom can be posted again; one still there is never
 });
 test('a posted quest’s due date can be changed or removed', () => {
   const p = as(T, 'teacherData').classes.find(c => c.id === classId).posted[3];
-  as(T, 'classroomSetDue', { classId, tier: 3, due: '2026-12-15' });
+  as(T, 'classroomSetDue', { classId, tier: 3, due: '2030-12-15' });
   const w = created.coursework.find(x => x.id === p.id);
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(w.dueDate)), { year: 2026, month: 12, day: 15 });
-  assert.strictEqual(as(T, 'teacherData').classes.find(c => c.id === classId).posted[3].due, '2026-12-15');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(w.dueDate)), { year: 2030, month: 12, day: 16 });
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(w.dueTime)), { hours: 4, minutes: 59 }, '11:59 PM Eastern, sent to Classroom in UTC');
+  assert.strictEqual(as(T, 'teacherData').classes.find(c => c.id === classId).posted[3].due, '2030-12-15');
   as(T, 'classroomSetDue', { classId, tier: 3, due: '' });
   assert.ok(!w.dueDate, 'an empty date removes it');
   assert.throws(() => as(T, 'classroomSetDue', { classId, tier: 3, due: 'soon' }), /doesn’t look right/);
-  assert.throws(() => as(T, 'classroomSetDue', { classId, tier: 9, due: '2026-12-15' }), /Post this quest first/);
-  assert.throws(() => as('maya.lopez@school.org', 'classroomSetDue', { classId, tier: 3, due: '2026-12-15' }), /Teachers only/);
+  assert.throws(() => as(T, 'classroomSetDue', { classId, tier: 9, due: '2030-12-15' }), /Post this quest first/);
+  assert.throws(() => as('maya.lopez@school.org', 'classroomSetDue', { classId, tier: 3, due: '2030-12-15' }), /Teachers only/);
   flags.foreignWork = true;
-  assert.throws(() => as(T, 'classroomSetDue', { classId, tier: 3, due: '2026-12-15' }), /wasn’t posted from Scratch Quest/);
+  assert.throws(() => as(T, 'classroomSetDue', { classId, tier: 3, due: '2030-12-15' }), /wasn’t posted from Scratch Quest/);
   flags.foreignWork = false;
 });
+test('posted quests can be renamed, moved to a unit, re-pointed, re-dated, or replaced', () => {
+  // a past due date is caught before Google sees it
+  assert.throws(() => as(T, 'classroomSetDue', { classId, tier: 3, due: '2020-01-01' }), /from today on/);
+  let r = as(T, 'classroomPost', { classId, tiers: [9], due: '2020-01-01' });
+  assert.ok(r.results[0].failed && /from today on/.test(r.results[0].error), 'a past date skips that quest with a message');
+  // rename with a new label and unit number, file under a new topic, new points and dates
+  const posted = as(T, 'teacherData').classes.find(c => c.id === classId).posted;
+  const id1 = posted[1].id, id3 = posted[3].id;
+  r = as(T, 'classroomUpdate', { classId, tiers: [1, 3], topic: 'Unit 2: Scratch Quest', unit: '2', word: 'Lesson', rename: true, moveTopic: true, points: { 1: 6, 3: 7 }, dues: { 1: '2030-11-20', 3: '' } });
+  assert.deepStrictEqual(r.updated, [1, 3]); assert.deepStrictEqual(r.failed, []);
+  const w1 = created.coursework.find(w => w.id === id1), w3 = created.coursework.find(w => w.id === id3);
+  assert.strictEqual(w1.title, 'Lesson 2.1: Hello, Sprite!'); assert.strictEqual(w3.title, 'Lesson 2.3: Loop-de-Loop');
+  assert.strictEqual(w1.topicId, created.topics.find(t => t.name === 'Unit 2: Scratch Quest').topicId);
+  assert.deepStrictEqual([w1.maxPoints, w3.maxPoints], [6, 7]);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(w1.dueDate)), { year: 2030, month: 11, day: 21 });
+  assert.ok(!w3.dueDate, 'an empty Due box clears the date');
+  const after = as(T, 'teacherData').classes.find(c => c.id === classId).posted;
+  assert.deepStrictEqual([after[1].points, after[1].due, after[3].due], [6, '2030-11-20', '']);
+  // Google's "Precondition check failed" comes back as advice, per quest, and does not stop the others
+  flags.refuse = true;
+  r = as(T, 'classroomUpdate', { classId, tiers: [1], rename: true });
+  assert.ok(/Precondition check failed/.test(r.failed[0]) && /Replace/.test(r.failed[0]));
+  assert.throws(() => as(T, 'classroomSetDue', { classId, tier: 1, due: '2030-12-20' }), /Replace to post a fresh copy/);
+  flags.refuse = false;
+  // Replace: the old assignment is deleted and a fresh one is posted with today's settings
+  const n0 = created.coursework.length;
+  r = as(T, 'classroomReplace', { classId, tier: 1, dues: { 1: '2030-12-01' } });
+  assert.ok(r.results[0].posted);
+  assert.ok(!created.coursework.some(w => w.id === id1), 'the old one is gone');
+  assert.strictEqual(created.coursework.length, n0);
+  const fresh = as(T, 'teacherData').classes.find(c => c.id === classId).posted[1];
+  assert.notStrictEqual(fresh.id, id1); assert.strictEqual(fresh.due, '2030-12-01');
+  assert.throws(() => as('maya.lopez@school.org', 'classroomReplace', { classId, tier: 1 }), /Teachers only/);
+  // put the class back the way the next tests expect
+  as(T, 'classroomPrefs', { classId, topic: 'Unit 2: Scratch', unit: '2', word: '' });
+  as(T, 'classroomUpdate', { classId, tiers: [1, 3], points: { 1: 10, 3: 10 } });
+});
 test('send grades: approved quests get full points on the student’s own Classroom submission; nothing else is touched', () => {
-  const q1 = created.coursework[0];
+  const q1 = created.coursework.find(w => w.id === as(T, 'teacherData').classes.find(c => c.id === classId).posted[1].id);
   assert.throws(() => as('maya.lopez@school.org', 'classroomGrades', { classId }), /Teachers only/);
   // a draft assignment is not graded
   let r = as(T, 'classroomGrades', { classId, tiers: [1] });

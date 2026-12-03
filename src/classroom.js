@@ -22,6 +22,25 @@ function SQ_CLASSROOM(store, gc) {
   function clean(s, max) { return String(s == null ? '' : s).replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max || 200); }
   function findClass(id) { return store.getClasses().filter(function (c) { return c.id === id; })[0] || null; }
 
+  // A due date for Classroom: 11:59 PM in the script's time zone (Classroom wants UTC parts),
+  // never in the past. Returns null for no date; throws a clear message for a bad or past date.
+  function isoToday() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function dueParts(x) {
+    x = String(x || '');
+    if (!x) return null;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(x)) err('That date doesn’t look right.');
+    if (x < isoToday()) err('Classroom only takes due dates from today on. Pick today or a later day.');
+    var d = x.split('-').map(Number), at = new Date(d[0], d[1] - 1, d[2], 23, 59);
+    return { text: x, dueDate: { year: at.getUTCFullYear(), month: at.getUTCMonth() + 1, day: at.getUTCDate() }, dueTime: { hours: at.getUTCHours(), minutes: at.getUTCMinutes() } };
+  }
+  // Google's refusals, in words a teacher can act on
+  function gcFail(e, what) {
+    var m = String(e && e.message || e);
+    if (/^OUTSIDE/.test(m)) return what + ': Google won’t let Scratch Quest change this one because it wasn’t posted from Scratch Quest. Change it in Classroom.';
+    if (/^GONE/.test(m)) return what + ': it was deleted in Classroom. Tick it and post it again.';
+    if (/^REFUSED/.test(m)) return what + ': Google refused the change (“Precondition check failed”). This happens when a due date is in the past or Classroom has locked that field. Pick a later date, or use Replace to post a fresh copy.';
+    return what + ': ' + m.replace(/^Google Classroom error: /, '').slice(0, 160);
+  }
   // A class's posting defaults, so the form is filled in the same way next time
   function saveDefaults(cls, a) {
     var c = function (x, max) { return String(x == null ? '' : x).replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max); };
@@ -69,7 +88,7 @@ function SQ_CLASSROOM(store, gc) {
     return base ? base + (base.indexOf('?') >= 0 ? '&' : '?') + 'quest=' + id : '';
   }
 
-  return {
+  var api = {
     tierTitle: tierTitle,
 
     classroomCourses: function (user) {
@@ -137,21 +156,80 @@ function SQ_CLASSROOM(store, gc) {
       if (!cls || !cls.courseId) err('Link this class to Google Classroom first.');
       var p = (cls.posted || {})[args.tier];
       if (!p) err('Post this quest first.');
-      var x = String(args.due || ''), due = null;
-      if (x) {
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(x)) err('That date doesn’t look right.');
-        var d = x.split('-').map(Number);
-        due = { dueDate: { year: d[0], month: d[1], day: d[2] }, dueTime: { hours: 23, minutes: 59 } };
-      }
-      try { gc.setDue(cls.courseId, p.id, due); }
+      var x = String(args.due || ''), due = dueParts(x);
+      try { gc.patchCourseWork(cls.courseId, p.id, due ? { dueDate: due.dueDate, dueTime: due.dueTime } : {}, ['dueDate', 'dueTime']); }
       catch (e) {
-        if (/^OUTSIDE/.test(e.message)) err('Google won’t let Scratch Quest change this assignment because it wasn’t posted from Scratch Quest. Change the date in Classroom.');
-        if (/not ?found|404|requested entity/i.test(e.message)) err('This assignment was deleted in Classroom. Tick the quest and post it again.');
-        throw e;
+        if (/^GONE/.test(e.message)) { delete cls.posted[args.tier]; store.saveClass(cls); }
+        err(gcFail(e, 'Quest ' + args.tier).replace(/^Quest \d+: /, ''));
       }
       p.due = x;
       store.saveClass(cls);
       return { tier: Number(args.tier), due: x };
+    },
+
+    // Change assignments already posted: rename them with the current label and unit number, file them under
+    // the current topic (unit title), and set points and due dates. Each quest is done on its own, so one
+    // refusal never stops the rest; every problem comes back as a sentence.
+    classroomUpdate: function (user, args) {
+      requireTeacher(user);
+      var cls = findClass(args.classId);
+      if (!cls || !cls.courseId) err('Link this class to Google Classroom first.');
+      saveDefaults(cls, { topic: args.topic, unit: args.unit, word: args.word }); // (per-quest points here are not the class defaults)
+      var word = cls.gcWord === undefined ? 'Quest' : cls.gcWord, unit = cls.gcUnit || '';
+      var label = function (t) { return (word ? word + ' ' : '') + (unit ? unit + '.' : '') + t; };
+      var topicId = '';
+      if (args.moveTopic) {
+        var topic = cls.gcTopic || 'Scratch Quest';
+        if (!cls.topicId || (cls.topicName === undefined ? cls.gcTopic : cls.topicName) !== topic) { cls.topicId = gc.ensureTopic(cls.courseId, topic); }
+        cls.topicName = topic; topicId = cls.topicId;
+      }
+      var out = { updated: [], failed: [] };
+      (args.tiers || []).map(Number).sort(function (a, b) { return a - b; }).forEach(function (t) {
+        var p = (cls.posted || {})[t];
+        if (!p) { out.failed.push('Quest ' + t + ': not posted yet.'); return; }
+        var body = {}, mask = [], keep = {};
+        if (args.rename) { body.title = label(t) + ': ' + tierTitle(t); mask.push('title'); }
+        if (topicId) { body.topicId = topicId; mask.push('topicId'); }
+        var pts = args.points && args.points[t] !== undefined && args.points[t] !== '' ? Math.round(Number(args.points[t])) : null;
+        if (pts !== null) {
+          if (!(pts >= 1 && pts <= 1000)) { out.failed.push('Quest ' + t + ': points must be 1 to 1000.'); return; }
+          body.maxPoints = pts; mask.push('maxPoints'); keep.points = pts;
+        }
+        if (args.dues && args.dues[t] !== undefined) {
+          var due;
+          try { due = dueParts(args.dues[t]); } catch (e) { out.failed.push('Quest ' + t + ': ' + e.message); return; }
+          if (due) { body.dueDate = due.dueDate; body.dueTime = due.dueTime; }
+          mask.push('dueDate', 'dueTime'); keep.due = due ? due.text : '';
+        }
+        if (!mask.length) { out.failed.push('Quest ' + t + ': nothing to change.'); return; }
+        try {
+          gc.patchCourseWork(cls.courseId, p.id, body, mask);
+          for (var k in keep) p[k] = keep[k];
+          if (body.title) p.title = body.title;
+          out.updated.push(t);
+        } catch (e) {
+          if (/^GONE/.test(e.message)) delete cls.posted[t];
+          out.failed.push(gcFail(e, 'Quest ' + t));
+        }
+      });
+      store.saveClass(cls);
+      return { updated: out.updated, failed: out.failed, posted: cls.posted };
+    },
+    // Override: delete the posted assignment in Classroom and post a fresh one with today's settings.
+    // (Anything students turned in on the old one in Classroom, and grades sent to it, go with it.)
+    classroomReplace: function (user, args) {
+      requireTeacher(user);
+      var cls = findClass(args.classId);
+      if (!cls || !cls.courseId) err('Link this class to Google Classroom first.');
+      var t = Number(args.tier), p = (cls.posted || {})[t];
+      if (!p) err('Quest ' + t + ' is not posted yet.');
+      try { gc.deleteCourseWork(cls.courseId, p.id); }
+      catch (e) { err(gcFail(e, 'Quest ' + t).replace('Change it in Classroom.', 'Delete it in Classroom, then post it again here.')); }
+      delete cls.posted[t];
+      store.saveClass(cls);
+      var a = {}; for (var k in args) a[k] = args[k];
+      a.tiers = [t]; a.repost = true;
+      return api.classroomPost(user, a);
     },
 
     // Look at each posted assignment in Classroom: forget the ones deleted there (so they can be posted again),
@@ -258,12 +336,7 @@ function SQ_CLASSROOM(store, gc) {
       var state = args.publish ? 'PUBLISHED' : 'DRAFT';
       var points = Math.max(0, Math.min(1000, Math.round(Number(args.points) || 0)));
       // each quest can have its own due date (args.dues[tier]); args.due is the date for any left blank
-      var dueFor = function (t) {
-        var x = (args.dues && args.dues[t]) || args.due;
-        if (!x || !/^\d{4}-\d{2}-\d{2}$/.test(x)) return null;
-        var d = x.split('-').map(Number);
-        return { text: x, dueDate: { year: d[0], month: d[1], day: d[2] }, dueTime: { hours: 23, minutes: 59 } };
-      };
+      var dueFor = function (t) { return dueParts((args.dues && args.dues[t]) || args.due); };
       // points per quest: lesson or project points (args.points alone sets every quest, as before)
       var num = function (x) { return x === undefined || x === '' ? null : Math.max(0, Math.min(1000, Math.round(Number(x) || 0))); };
       var lp = num(args.lessonPoints), pp = num(args.projectPoints);
@@ -305,9 +378,12 @@ function SQ_CLASSROOM(store, gc) {
         var cw = { title: label(t) + ': ' + tierTitle(t), description: desc, workType: 'ASSIGNMENT', state: state, topicId: cls.topicId, materials: materials };
         var pts = tierPoints(t);
         if (pts) cw.maxPoints = pts;
-        var due = dueFor(t);
+        var due;
+        try { due = dueFor(t); } catch (e) { results.push({ tier: t, failed: true, error: 'Quest ' + t + ': ' + e.message }); return; }
         if (due) { cw.dueDate = due.dueDate; cw.dueTime = due.dueTime; }
-        var made = gc.createCourseWork(cls.courseId, cw);
+        var made;
+        try { made = gc.createCourseWork(cls.courseId, cw); }
+        catch (e) { results.push({ tier: t, failed: true, error: gcFail(e, 'Quest ' + t) }); return; }
         cls.posted[t] = { id: made.id, link: made.link || '', state: state, at: now(), points: pts, due: due ? due.text : '' };
         results.push({ tier: t, posted: true, link: made.link || '' });
       });
@@ -325,4 +401,5 @@ function SQ_CLASSROOM(store, gc) {
       return { ok: true };
     }
   };
+  return api;
 }

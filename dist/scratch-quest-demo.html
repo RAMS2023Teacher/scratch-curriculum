@@ -1743,6 +1743,11 @@ kbd { display: inline-block; padding: 0 6px; border-radius: 5px; border: 1px sol
 .cal-chip.moving { outline: 3px solid #22a559; outline-offset: 1px; }
 @media (max-width: 700px) { .cal-day { min-height: 54px; } .cal-chip { font-size: .66rem; padding: 1px 3px; } }
 
+.gc-made { gap: 8px; justify-content: flex-end; }
+.gc-fails { margin: 8px 0; padding-left: 20px; }
+.gc-fails li { margin: 6px 0; }
+.gc-upd-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 4px 12px; max-height: 260px; overflow: auto; margin: 6px 0 12px; }
+
 </style>
 </head>
 <body>
@@ -13308,6 +13313,25 @@ function SQ_CLASSROOM(store, gc) {
   function clean(s, max) { return String(s == null ? '' : s).replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max || 200); }
   function findClass(id) { return store.getClasses().filter(function (c) { return c.id === id; })[0] || null; }
 
+  // A due date for Classroom: 11:59 PM in the script's time zone (Classroom wants UTC parts),
+  // never in the past. Returns null for no date; throws a clear message for a bad or past date.
+  function isoToday() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function dueParts(x) {
+    x = String(x || '');
+    if (!x) return null;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(x)) err('That date doesn’t look right.');
+    if (x < isoToday()) err('Classroom only takes due dates from today on. Pick today or a later day.');
+    var d = x.split('-').map(Number), at = new Date(d[0], d[1] - 1, d[2], 23, 59);
+    return { text: x, dueDate: { year: at.getUTCFullYear(), month: at.getUTCMonth() + 1, day: at.getUTCDate() }, dueTime: { hours: at.getUTCHours(), minutes: at.getUTCMinutes() } };
+  }
+  // Google's refusals, in words a teacher can act on
+  function gcFail(e, what) {
+    var m = String(e && e.message || e);
+    if (/^OUTSIDE/.test(m)) return what + ': Google won’t let Scratch Quest change this one because it wasn’t posted from Scratch Quest. Change it in Classroom.';
+    if (/^GONE/.test(m)) return what + ': it was deleted in Classroom. Tick it and post it again.';
+    if (/^REFUSED/.test(m)) return what + ': Google refused the change (“Precondition check failed”). This happens when a due date is in the past or Classroom has locked that field. Pick a later date, or use Replace to post a fresh copy.';
+    return what + ': ' + m.replace(/^Google Classroom error: /, '').slice(0, 160);
+  }
   // A class's posting defaults, so the form is filled in the same way next time
   function saveDefaults(cls, a) {
     var c = function (x, max) { return String(x == null ? '' : x).replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max); };
@@ -13355,7 +13379,7 @@ function SQ_CLASSROOM(store, gc) {
     return base ? base + (base.indexOf('?') >= 0 ? '&' : '?') + 'quest=' + id : '';
   }
 
-  return {
+  var api = {
     tierTitle: tierTitle,
 
     classroomCourses: function (user) {
@@ -13423,21 +13447,80 @@ function SQ_CLASSROOM(store, gc) {
       if (!cls || !cls.courseId) err('Link this class to Google Classroom first.');
       var p = (cls.posted || {})[args.tier];
       if (!p) err('Post this quest first.');
-      var x = String(args.due || ''), due = null;
-      if (x) {
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(x)) err('That date doesn’t look right.');
-        var d = x.split('-').map(Number);
-        due = { dueDate: { year: d[0], month: d[1], day: d[2] }, dueTime: { hours: 23, minutes: 59 } };
-      }
-      try { gc.setDue(cls.courseId, p.id, due); }
+      var x = String(args.due || ''), due = dueParts(x);
+      try { gc.patchCourseWork(cls.courseId, p.id, due ? { dueDate: due.dueDate, dueTime: due.dueTime } : {}, ['dueDate', 'dueTime']); }
       catch (e) {
-        if (/^OUTSIDE/.test(e.message)) err('Google won’t let Scratch Quest change this assignment because it wasn’t posted from Scratch Quest. Change the date in Classroom.');
-        if (/not ?found|404|requested entity/i.test(e.message)) err('This assignment was deleted in Classroom. Tick the quest and post it again.');
-        throw e;
+        if (/^GONE/.test(e.message)) { delete cls.posted[args.tier]; store.saveClass(cls); }
+        err(gcFail(e, 'Quest ' + args.tier).replace(/^Quest \d+: /, ''));
       }
       p.due = x;
       store.saveClass(cls);
       return { tier: Number(args.tier), due: x };
+    },
+
+    // Change assignments already posted: rename them with the current label and unit number, file them under
+    // the current topic (unit title), and set points and due dates. Each quest is done on its own, so one
+    // refusal never stops the rest; every problem comes back as a sentence.
+    classroomUpdate: function (user, args) {
+      requireTeacher(user);
+      var cls = findClass(args.classId);
+      if (!cls || !cls.courseId) err('Link this class to Google Classroom first.');
+      saveDefaults(cls, { topic: args.topic, unit: args.unit, word: args.word }); // (per-quest points here are not the class defaults)
+      var word = cls.gcWord === undefined ? 'Quest' : cls.gcWord, unit = cls.gcUnit || '';
+      var label = function (t) { return (word ? word + ' ' : '') + (unit ? unit + '.' : '') + t; };
+      var topicId = '';
+      if (args.moveTopic) {
+        var topic = cls.gcTopic || 'Scratch Quest';
+        if (!cls.topicId || (cls.topicName === undefined ? cls.gcTopic : cls.topicName) !== topic) { cls.topicId = gc.ensureTopic(cls.courseId, topic); }
+        cls.topicName = topic; topicId = cls.topicId;
+      }
+      var out = { updated: [], failed: [] };
+      (args.tiers || []).map(Number).sort(function (a, b) { return a - b; }).forEach(function (t) {
+        var p = (cls.posted || {})[t];
+        if (!p) { out.failed.push('Quest ' + t + ': not posted yet.'); return; }
+        var body = {}, mask = [], keep = {};
+        if (args.rename) { body.title = label(t) + ': ' + tierTitle(t); mask.push('title'); }
+        if (topicId) { body.topicId = topicId; mask.push('topicId'); }
+        var pts = args.points && args.points[t] !== undefined && args.points[t] !== '' ? Math.round(Number(args.points[t])) : null;
+        if (pts !== null) {
+          if (!(pts >= 1 && pts <= 1000)) { out.failed.push('Quest ' + t + ': points must be 1 to 1000.'); return; }
+          body.maxPoints = pts; mask.push('maxPoints'); keep.points = pts;
+        }
+        if (args.dues && args.dues[t] !== undefined) {
+          var due;
+          try { due = dueParts(args.dues[t]); } catch (e) { out.failed.push('Quest ' + t + ': ' + e.message); return; }
+          if (due) { body.dueDate = due.dueDate; body.dueTime = due.dueTime; }
+          mask.push('dueDate', 'dueTime'); keep.due = due ? due.text : '';
+        }
+        if (!mask.length) { out.failed.push('Quest ' + t + ': nothing to change.'); return; }
+        try {
+          gc.patchCourseWork(cls.courseId, p.id, body, mask);
+          for (var k in keep) p[k] = keep[k];
+          if (body.title) p.title = body.title;
+          out.updated.push(t);
+        } catch (e) {
+          if (/^GONE/.test(e.message)) delete cls.posted[t];
+          out.failed.push(gcFail(e, 'Quest ' + t));
+        }
+      });
+      store.saveClass(cls);
+      return { updated: out.updated, failed: out.failed, posted: cls.posted };
+    },
+    // Override: delete the posted assignment in Classroom and post a fresh one with today's settings.
+    // (Anything students turned in on the old one in Classroom, and grades sent to it, go with it.)
+    classroomReplace: function (user, args) {
+      requireTeacher(user);
+      var cls = findClass(args.classId);
+      if (!cls || !cls.courseId) err('Link this class to Google Classroom first.');
+      var t = Number(args.tier), p = (cls.posted || {})[t];
+      if (!p) err('Quest ' + t + ' is not posted yet.');
+      try { gc.deleteCourseWork(cls.courseId, p.id); }
+      catch (e) { err(gcFail(e, 'Quest ' + t).replace('Change it in Classroom.', 'Delete it in Classroom, then post it again here.')); }
+      delete cls.posted[t];
+      store.saveClass(cls);
+      var a = {}; for (var k in args) a[k] = args[k];
+      a.tiers = [t]; a.repost = true;
+      return api.classroomPost(user, a);
     },
 
     // Look at each posted assignment in Classroom: forget the ones deleted there (so they can be posted again),
@@ -13544,12 +13627,7 @@ function SQ_CLASSROOM(store, gc) {
       var state = args.publish ? 'PUBLISHED' : 'DRAFT';
       var points = Math.max(0, Math.min(1000, Math.round(Number(args.points) || 0)));
       // each quest can have its own due date (args.dues[tier]); args.due is the date for any left blank
-      var dueFor = function (t) {
-        var x = (args.dues && args.dues[t]) || args.due;
-        if (!x || !/^\d{4}-\d{2}-\d{2}$/.test(x)) return null;
-        var d = x.split('-').map(Number);
-        return { text: x, dueDate: { year: d[0], month: d[1], day: d[2] }, dueTime: { hours: 23, minutes: 59 } };
-      };
+      var dueFor = function (t) { return dueParts((args.dues && args.dues[t]) || args.due); };
       // points per quest: lesson or project points (args.points alone sets every quest, as before)
       var num = function (x) { return x === undefined || x === '' ? null : Math.max(0, Math.min(1000, Math.round(Number(x) || 0))); };
       var lp = num(args.lessonPoints), pp = num(args.projectPoints);
@@ -13591,9 +13669,12 @@ function SQ_CLASSROOM(store, gc) {
         var cw = { title: label(t) + ': ' + tierTitle(t), description: desc, workType: 'ASSIGNMENT', state: state, topicId: cls.topicId, materials: materials };
         var pts = tierPoints(t);
         if (pts) cw.maxPoints = pts;
-        var due = dueFor(t);
+        var due;
+        try { due = dueFor(t); } catch (e) { results.push({ tier: t, failed: true, error: 'Quest ' + t + ': ' + e.message }); return; }
         if (due) { cw.dueDate = due.dueDate; cw.dueTime = due.dueTime; }
-        var made = gc.createCourseWork(cls.courseId, cw);
+        var made;
+        try { made = gc.createCourseWork(cls.courseId, cw); }
+        catch (e) { results.push({ tier: t, failed: true, error: gcFail(e, 'Quest ' + t) }); return; }
         cls.posted[t] = { id: made.id, link: made.link || '', state: state, at: now(), points: pts, due: due ? due.text : '' };
         results.push({ tier: t, posted: true, link: made.link || '' });
       });
@@ -13611,6 +13692,7 @@ function SQ_CLASSROOM(store, gc) {
       return { ok: true };
     }
   };
+  return api;
 }
 
 
@@ -14252,6 +14334,13 @@ var SQ_API = (function () {
       var w = DEMO_CW[id] = DEMO_CW[id] || { maxPoints: 10, state: 'PUBLISHED', subs: {} };
       return fakeClassroom.listStudents(courseId).map(function (p) { var s = w.subs[p.userId] || {}; return { id: 's-' + p.userId, userId: p.userId, state: s.state || 'CREATED', assignedGrade: s.grade }; });
     },
+    patchCourseWork: function (courseId, id, body, mask) {
+      var w = DEMO_CW[id]; if (!w) throw new Error('GONE: this assignment was deleted in Classroom');
+      if (mask.indexOf('maxPoints') >= 0) w.maxPoints = body.maxPoints;
+      if (mask.indexOf('title') >= 0) w.title = body.title;
+      if (mask.indexOf('dueDate') >= 0) { var dd = body.dueDate; w.due = dd ? new Date(Date.UTC(dd.year, dd.month - 1, dd.day, body.dueTime.hours, body.dueTime.minutes)).toLocaleDateString('en-CA') : ''; }
+    },
+    deleteCourseWork: function (courseId, id) { DEMO_CW[id] = null; },
     setDue: function (courseId, id, due) { var w = DEMO_CW[id]; if (w) w.due = due ? due.dueDate.year + '-' + ('0' + due.dueDate.month).slice(-2) + '-' + ('0' + due.dueDate.day).slice(-2) : ''; },
     setGrade: function (courseId, id, subId, grade) { var w = DEMO_CW[id]; (w.subs[subId.slice(2)] = w.subs[subId.slice(2)] || {}).grade = grade; },
     returnSubmission: function (courseId, id, subId) { var w = DEMO_CW[id]; (w.subs[subId.slice(2)] = w.subs[subId.slice(2)] || {}).state = 'RETURNED'; },
@@ -14430,7 +14519,7 @@ var SQ_SOUND = (function () {
 })();
 
 
-var SQ_BUILD = "2026-12-02T20:15";
+var SQ_BUILD = "2026-12-03T15:24";
 var SQ_BLOCKS_PT = {"commands":{"MOTION_MOVESTEPS":"mova %1 passos","MOTION_TURNRIGHT":"gire @turnRight %1 graus","MOTION_TURNLEFT":"gire @turnLeft %1 graus","MOTION_POINTINDIRECTION":"aponte para a direção %1","MOTION_POINTTOWARDS":"aponte para %1","MOTION_GOTOXY":"vá para x: %1 y: %2","MOTION_GOTO":"vá para %1","MOTION_GLIDESECSTOXY":"deslize por %1 segs. até x: %2 y: %3","MOTION_GLIDETO":"deslize por %1 segs. até %2","MOTION_CHANGEXBY":"adicione %1 a x","MOTION_SETX":"mude x para %1","MOTION_CHANGEYBY":"adicione %1 a y","MOTION_SETY":"mude y para %1","MOTION_SETROTATIONSTYLE":"defina o estilo de rotação para %1","LOOKS_SAYFORSECS":"diga %1 por %2 segundos","LOOKS_SAY":"diga %1","LOOKS_THINKFORSECS":"pense %1 por %2 segundos","LOOKS_THINK":"pense %1","LOOKS_SHOW":"mostre","LOOKS_HIDE":"esconda","LOOKS_SWITCHCOSTUMETO":"mude para a fantasia %1","LOOKS_NEXTCOSTUME":"próxima fantasia","LOOKS_NEXTBACKDROP_BLOCK":"próximo cenário","LOOKS_SWITCHBACKDROPTO":"mude para o cenário %1","LOOKS_SWITCHBACKDROPTOANDWAIT":"mude para o cenário %1 e espere","LOOKS_CHANGEEFFECTBY":"mude %2 ao efeito %1","LOOKS_SETEFFECTTO":"defina o efeito %1 como %2","LOOKS_CLEARGRAPHICEFFECTS":"remova os efeitos gráficos","LOOKS_CHANGESIZEBY":"mude %1 no tamanho","LOOKS_SETSIZETO":"defina o tamanho como %1 %","LOOKS_GOTOFRONTBACK":"vá para a camada %1","LOOKS_GOFORWARDBACKWARDLAYERS":"vá para %1 %2 camadas","SOUND_PLAY":"toque o som %1","SOUND_CHANGEEFFECTBY":"mude  %2 no efeito %1","SOUND_SETEFFECTO":"mude o efeito %1 para %2","SOUND_CLEAREFFECTS":"remova os efeitos sonoros","SOUND_PLAYUNTILDONE":"toque o som %1 até o fim","SOUND_STOPALLSOUNDS":"pare todos os sons","music.playDrumForBeats":"toque instrumento %1 por %2 batidas","music.restForBeats":"pausa por %1 batidas","music.playNoteForBeats":"toque a nota %1 por %2 batidas","music.setInstrument":"mudar instrumento para %1","SOUND_CHANGEVOLUMEBY":"mude volume em %1","SOUND_SETVOLUMETO":"mude o volume para %1%","music.changeTempo":"alterar ritmo por %1","music.setTempo":"ajuste ritmo para %1","pen.clear":"apague tudo","pen.stamp":"carimbe","pen.penDown":"use a caneta","pen.penUp":"levante a caneta","pen.setColor":"mude a cor da caneta para %1","pen.changeHue":"adicione %1 a cor da caneta","pen.setColorParam":"mude %1 da caneta para %2","pen.changeColorParam":"adicione %2 %1 da caneta","pen.setHue":"mude a cor da caneta para %1","pen.changeShade":"adicione %1 a tonalidade da caneta","pen.setShade":"mude a tonalidade da caneta para %1","pen.changeSize":"adicione %1 ao tamanho da caneta","pen.setSize":"mude o tamanho da caneta para %1","EVENT_WHENFLAGCLICKED":"quando @greenFlag for clicado","EVENT_WHENKEYPRESSED":"quando a tecla %1 for pressionada","EVENT_WHENTHISSPRITECLICKED":"quando este ator for clicado","EVENT_WHENSTAGECLICKED":"quando o palco for clicado","EVENT_WHENBACKDROPSWITCHESTO":"quando o cenário mudar para %1","EVENT_WHENGREATERTHAN":"quando %1 > %2","EVENT_WHENBROADCASTRECEIVED":"quando eu receber %1","EVENT_BROADCAST":"transmita %1","EVENT_BROADCASTANDWAIT":"transmita %1 e espere","CONTROL_WAIT":"espere %1 seg","CONTROL_REPEAT":"repita %1 vezes","CONTROL_FOREVER":"sempre","CONTROL_IF":"se %1 então","CONTROL_WAITUNTIL":"espere até que %1","CONTROL_REPEATUNTIL":"repita até que %1","CONTROL_STOP":"pare %1","CONTROL_STARTASCLONE":"quando eu começar como um clone","CONTROL_CREATECLONEOF":"crie clone de %1","CONTROL_DELETETHISCLONE":"apague este clone","SENSING_ASKANDWAIT":"pergunte %1 e espere","videoSensing.videoToggle":"mude vídeo para %1","videoSensing.setVideoTransparency":"ajuste transparência do vídeo para %1","videoSensing.whenMotionGreaterThan":"quando detectar sensor de vídeo > %1","SENSING_RESETTIMER":"zere o cronômetro","DATA_SETVARIABLETO":"mude %1 para %2","DATA_CHANGEVARIABLEBY":"adicione %2 a %1","DATA_SHOWVARIABLE":"mostre a variável %1","DATA_HIDEVARIABLE":"esconda a variável %1","DATA_ADDTOLIST":"adicione %1 a %2","DATA_DELETEOFLIST":"apague %1 de %2","DATA_DELETEALLOFLIST":"apague todos os itens de %1","MOTION_IFONEDGEBOUNCE":"se tocar na borda, volte","DATA_INSERTATLIST":"insira %1 na posição %2 de %3","DATA_REPLACEITEMOFLIST":"substitua o item %1 de %2 por %3","DATA_SHOWLIST":"mostre a lista %1","DATA_HIDELIST":"esconda a lista %1","SENSING_OF_XPOSITION":"posição x","SENSING_OF_YPOSITION":"posição y","SENSING_OF_DIRECTION":"direção","SENSING_OF_COSTUMENUMBER":"n° da fantasia","LOOKS_COSTUMENUMBERNAME":"fantasia %1","SENSING_OF_SIZE":"tamanho","SENSING_OF_BACKDROPNAME":"nome do cenário","LOOKS_BACKDROPNUMBERNAME":"cenário %1","SENSING_OF_BACKDROPNUMBER":"n° do cenário","SOUND_VOLUME":"volume","music.getTempo":"ritmo","SENSING_TOUCHINGOBJECT":"tocando em %1?","SENSING_TOUCHINGCOLOR":"tocando na cor %1?","SENSING_COLORISTOUCHINGCOLOR":"a cor %1 está tocando na cor %2?","SENSING_DISTANCETO":"distância até %1","SENSING_ANSWER":"resposta","SENSING_KEYPRESSED":"tecla %1 pressionada?","SENSING_MOUSEDOWN":"mouse pressionado?","SENSING_MOUSEX":"posição x do mouse","SENSING_MOUSEY":"posição y do mouse","SENSING_SETDRAGMODE":"defina modo de arrasto para %1","SENSING_LOUDNESS":"ruído","videoSensing.videoOn":"vídeo %1 para %2","SENSING_TIMER":"cronômetro","SENSING_OF":"%1 de %2","SENSING_CURRENT":"%1 atual","SENSING_DAYSSINCE2000":"número de dias desde 2000","SENSING_USERNAME":"nome de usuário","OPERATORS_ADD":"%1 + %2","OPERATORS_SUBTRACT":"%1 - %2","OPERATORS_MULTIPLY":"%1 * %2","OPERATORS_DIVIDE":"%1 / %2","OPERATORS_RANDOM":"número aleatório entre %1 e %2","OPERATORS_LT":"%1 < %2","OPERATORS_EQUALS":"%1 = %2","OPERATORS_GT":"%1 > %2","OPERATORS_AND":"%1 e %2","OPERATORS_OR":"%1 ou %2","OPERATORS_NOT":"não %1","OPERATORS_JOIN":"junte %1 com %2","OPERATORS_LETTEROF":"letra %1 de %2","OPERATORS_LENGTH":"tamanho de %1","OPERATORS_MOD":"resto de %1 por %2","OPERATORS_ROUND":"arredondamento de %1","OPERATORS_MATHOP":"%1 de %2","OPERATORS_CONTAINS":"%1 contém %2?","DATA_ITEMOFLIST":"item %1 de %2","DATA_ITEMNUMOFLIST":"item # de %1 em %2","DATA_LENGTHOFLIST":"tamanho de %1","DATA_LISTCONTAINSITEM":"%1 contém %2?","CONTROL_ELSE":"senão","SENSING_USERID":"id do usuário","SENSING_LOUD":"alto?","text2speech.speakAndWaitBlock":"falar %1","text2speech.setVoiceBlock":"defina a voz para %1","text2speech.setLanguageBlock":"defina o idioma como %1","translate.translateBlock":"traduza %1 para %2","translate.viewerLanguage":"idioma","makeymakey.whenKeyPressed":"quando a tecla %1 for pressionada","makeymakey.whenKeysPressedInOrder":"quando %1 forem pressionados em ordem","microbit.whenButtonPressed":"quando o botão %1 for pressionado","microbit.isButtonPressed":"botão %1 pressionado?","microbit.whenGesture":"quando %1","microbit.displaySymbol":"exiba %1","microbit.displayText":"exiba o texto %1","microbit.clearDisplay":"limpe a tela","microbit.whenTilted":"quando inclinado para %1","microbit.isTilted":"inclinado para %1?","microbit.tiltAngle":"ângulo de inclinação para %1","microbit.whenPinConnected":"quando o pino %1 for conectado","ev3.motorTurnClockwise":"gire o motor %1 nesse sentido por %2 segundos","ev3.motorTurnCounterClockwise":"gire o motor %1 naquele sentido por %2 segundos","ev3.motorSetPower":"defina potência do motor %1 em %2 %","ev3.getMotorPosition":"posição do motor %1","ev3.whenButtonPressed":"quando botão %1 for pressionado","ev3.whenDistanceLessThan":"quando distância < %1","ev3.whenBrightnessLessThan":"quando brilho < %1","ev3.buttonPressed":"botão %1 pressionado?","ev3.getDistance":"distância","ev3.getBrightness":"brilho","ev3.beepNote":"som de bip %1 por %2 segundos","wedo2.motorOn":"ligue o motor %1","wedo2.motorOff":"desligue o motor %1","wedo2.startMotorPower":"defina a potência de %1 como %2","wedo2.setMotorDirection":"defina a direção de %1 como %2","wedo2.whenDistance":"quando distância %1 %2","wedo2.getDistance":"distância","wedo2.motorOnFor":"ligue o motor %1 por %2 segundos","wedo2.setLightHue":"defina a cor como %1","wedo2.playNoteFor":"toque a nota %1 por %2 segundos","wedo2.whenTilted":"quando inclinado para %1","wedo2.isTilted":"inclinado para %1?","wedo2.getTiltAngle":"ângulo de inclinação %1","gdxfor.whenGesture":"quando %1","gdxfor.whenForcePushedOrPulled":"quando o sensor de força estiver sendo %1","gdxfor.getForce":"força","gdxfor.whenTilted":"quando inclinado para %1","gdxfor.isTilted":"inclinado para %1?","gdxfor.getTilt":"ângulo de inclinação para %1","gdxfor.isFreeFalling":"caindo?","gdxfor.getSpin":"velocidade de rotação %1","gdxfor.getAcceleration":"aceleração %1","boost.motorOnFor":"ligue o motor %1 por %2 segundos","boost.motorOnForRotation":"ligue o motor %1 por %2 rotações","boost.motorOn":"ligue o motor %1","boost.motorOff":"desligue o motor %1","boost.setMotorPower":"mude a velocidade do motor %1 para %2 %","boost.setMotorDirection":"mude a direção do motor %1 para %2","boost.getMotorPosition":"posição do motor %1","boost.whenColor":"quando um bloco %1 for visto","boost.seeingColor":"vendo bloco %1?","boost.whenTilted":"quando inclinado para %1","boost.getTiltAngle":"ângulo de inclinação %1","boost.setLightHue":"defina a cor como %1"},"dropdowns":{},"ignorelt":[],"soundEffects":["tom","balanço esquerda/direita"],"microbitWhen":["mover","agitar","pular"],"osis":["outros scripts no ator"],"definePrefix":["defina"],"defineSuffix":[],"palette":{"Motion":"Movimento","Looks":"Aparência","Sound":"Som","Events":"Eventos","Control":"Controle","Sensing":"Sensores","Operators":"Operadores","Variables":"Variáveis","My Blocks":"Meus Blocos"},"math":["módulo","arredondamento para baixo de","arredondamento para cima de","raiz quadrada","sen","cos","tg","arcsen","arccos","arctg","ln","logaritmo","e elevado à","10 elevado à"],"aliases":{},"name":"Português Brasileiro","percentTranslated":100};
 
 /* Scratch Quest — page translation for students (Brazilian Portuguese).
@@ -17854,8 +17943,8 @@ var SQ_MAPART = (function () {
           var p = posted[t];
           // each quest has its own due date box (shown once the quest is ticked)
           h += '<div class="gc-tier' + (p ? ' posted' : '') + '"><label class="gc-pick"' + (p ? ' title="Already posted. Tick it to post it again if you deleted it in Classroom (it won’t make a copy if it is still there)."' : '') + '><input type="checkbox" name="t' + t + '"' + (p ? ' data-posted="1"' : '') + '><span class="gc-num">' + (c.gcUnit ? esc(c.gcUnit) + '.' : '') + t + '</span><span class="gc-t">' + tierTitleUI(t) + '</span><span class="gc-pts' + (R.tierIsProject(t) ? ' proj' : '') + '" data-proj="' + (R.tierIsProject(t) ? 1 : 0) + '">' + (p && p.points ? p.points : R.tierIsProject(t) ? c.gcPointsProject : c.gcPoints) + ' pts</span></label>' +
-            (p ? '<span class="gc-done"><a class="small" href="' + esc(p.link || '#') + '" target="_blank" rel="noopener">' + (p.state === 'PUBLISHED' ? '<svg class="i"><use href="#i-check-circle"/></svg> Posted' : '<svg class="i"><use href="#i-pencil"/></svg> Draft') + ' <svg class="i"><use href="#i-external"/></svg></a>' + '<label class="gc-due-posted small"><span>Due</span><input type="date" data-act="gc-due-set" data-class="' + c.id + '" data-tier="' + t + '" value="' + esc(p.due || '') + '" aria-label="Due date for quest ' + t + ' in Classroom"></label></span>'
-              : '<label class="gc-due"><span>Due</span><input type="date" name="d' + t + '" aria-label="Due date for quest ' + t + '"></label>') + '</div>';
+            (p ? '<span class="gc-done"><span class="row gc-made"><a class="small" href="' + esc(p.link || '#') + '" target="_blank" rel="noopener">' + (p.state === 'PUBLISHED' ? '<svg class="i"><use href="#i-check-circle"/></svg> Posted' : '<svg class="i"><use href="#i-pencil"/></svg> Draft') + ' <svg class="i"><use href="#i-external"/></svg></a><button type="button" class="linklike small" data-act="gc-replace" data-class="' + c.id + '" data-tier="' + t + '" title="Delete this assignment in Classroom and post a fresh one with the settings above">Replace</button></span>' + '<label class="gc-due-posted small"><span>Due</span><input type="date" min="' + isoDay(new Date()) + '" data-act="gc-due-set" data-class="' + c.id + '" data-tier="' + t + '" value="' + esc(p.due || '') + '" aria-label="Due date for quest ' + t + ' in Classroom"></label></span>'
+              : '<label class="gc-due"><span>Due</span><input type="date" min="' + isoDay(new Date()) + '" name="d' + t + '" aria-label="Due date for quest ' + t + '"></label>') + '</div>';
         }
         h += '</div><div class="gc-cal"></div>' + (Object.keys(posted).length ? '<p class="small muted gc-check-row">Deleted an assignment in Classroom? Tick it and post again, or <button type="button" class="btn small" data-act="gc-check" data-class="' + c.id + '"><svg class="i"><use href="#i-refresh"/></svg> Check Classroom</button> to unlock deleted ones and pick up changes made there.</p>' : '') +
           '<div class="row gc-opts"><button type="button" class="btn small ghost" data-act="gc-select" data-n="5">Select the next 5</button>' +
@@ -17864,7 +17953,8 @@ var SQ_MAPART = (function () {
           '<label title="Points for a quest that finishes a project (Part 2 of a project, Capstone, Showcase)">Project points <input type="number" name="projectPoints" min="0" max="1000" class="tiny-input" data-act="gc-pref" value="' + esc(c.gcPointsProject) + '"></label>' +
           '<label title="Fills the due date of every ticked quest that has none yet">Same due date for all <input type="date" name="due" class="tiny-input" data-act="gc-due-all"></label></div>' +
           '<p class="small muted gc-saved">Topic, unit number, label, points and publish are remembered for this class.</p>' +
-          '<div class="row"><button class="btn primary"><svg class="i"><use href="#i-upload"/></svg> Post selected quests</button><button type="button" class="btn small ghost danger" data-act="gc-unlink" data-class="' + c.id + '">Unlink from Classroom</button></div></form>';
+          '<div class="row"><button class="btn primary"><svg class="i"><use href="#i-upload"/></svg> Post selected quests</button>' +
+          (Object.keys(posted).length ? '<button type="button" class="btn" data-act="gc-update" data-class="' + c.id + '"><svg class="i"><use href="#i-pencil"/></svg> Update posted quests…</button>' : '') + '<button type="button" class="btn small ghost danger" data-act="gc-unlink" data-class="' + c.id + '">Unlink from Classroom</button></div></form>';
       }
     }
     h += '</div>';
@@ -18009,6 +18099,25 @@ var SQ_MAPART = (function () {
   document.addEventListener('dragleave', function (e) { var d = e.target.closest && e.target.closest('.cal-day'); if (d) d.classList.remove('over'); });
   document.addEventListener('drop', function (e) { var d = e.target.closest && e.target.closest('.cal-day:not(.blank)'); if (d && S.gcCal && S.gcCal.moving) { e.preventDefault(); gcCalPlace(d.getAttribute('data-date')); } });
   document.addEventListener('dragend', function () { if (S.gcCal && S.gcCal.moving && !document.querySelector('.cal-chip.moving')) { S.gcCal.moving = null; gcCalDraw(); } });
+  // Change quests that are already posted: name and unit number, topic, points, due dates
+  function gcUpdateModal(cid) {
+    var c = (S.teacher.classes || []).filter(function (k) { return k.id === cid; })[0], f = document.querySelector('form[data-form="gc-post"]');
+    if (!c || !f) return;
+    var e = f.elements, posted = c.posted || {}, ts = Object.keys(posted).map(Number).sort(function (a, b) { return a - b; });
+    var ticked = ts.filter(function (t) { var cb = f.querySelector('input[name="t' + t + '"]'); return cb && cb.checked; });
+    var sample = gcLabel(e.word.value, e.unit.value, ts[0] || 1) + ': ' + title(R.NODES.filter(function (n) { return n.tier === (ts[0] || 1); })[0].id);
+    modal('<h2><svg class="i"><use href="#i-pencil"/></svg> Update posted quests in Classroom</h2>' +
+      '<p class="small muted">Uses the settings on the form: topic, unit number, label, points, and each quest’s Due box. Grades and student work are not touched.</p>' +
+      '<label class="switch"><input type="checkbox" name="rename" checked> Rename with the label and unit number (like <b>' + esc(sample) + '</b>)</label>' +
+      '<label class="switch"><input type="checkbox" name="moveTopic" checked> Put them under the topic <b>' + esc(e.topic.value || 'Scratch Quest') + '</b></label>' +
+      '<label class="switch"><input type="checkbox" name="setPoints"> Set points (lessons ' + esc(e.lessonPoints.value) + ', projects ' + esc(e.projectPoints.value) + ')</label>' +
+      '<label class="switch"><input type="checkbox" name="setDues"> Set due dates from each quest’s Due box</label>' +
+      '<div class="small"><b>Which quests</b> <button type="button" class="linklike small" data-act="gc-upd-all">all</button> · <button type="button" class="linklike small" data-act="gc-upd-none">none</button></div>' +
+      '<div class="gc-upd-list">' + ts.map(function (t) {
+        return '<label class="check small-check"><input type="checkbox" name="u' + t + '"' + (!ticked.length || ticked.indexOf(t) >= 0 ? ' checked' : '') + '><span class="box"></span><span><b>' + gcLabel(e.word.value, e.unit.value, t) + '</b> ' + esc(title(R.NODES.filter(function (n) { return n.tier === t; })[0].id)) + (posted[t].state === 'PUBLISHED' ? '' : ' <span class="muted">(draft)</span>') + '</span></label>';
+      }).join('') + '</div>' +
+      '<div class="row"><button class="btn primary" data-act="gc-update-go" data-class="' + cid + '">Update in Classroom</button><button class="btn ghost" data-act="close-modal">Cancel</button></div>', 'wide');
+  }
   function fmtDue(x) { var d = String(x).split('-').map(Number); return new Date(d[0], d[1] - 1, d[2]).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }); }
   // save this class's posting choices shortly after the teacher changes one
   function gcPrefSave(f) {
@@ -18321,6 +18430,37 @@ var SQ_MAPART = (function () {
     if (act === 'cal-day') { gcCalPlace(t.getAttribute('data-date')); return; }
     if (act === 'cal-month') { var cm = S.gcCal = S.gcCal || {}, pm = cm.month.split('-').map(Number), nd = new Date(pm[0], pm[1] - 1 + (+t.getAttribute('data-d')), 1); cm.month = isoDay(nd).slice(0, 7); gcCalDraw(); return; }
     if (act === 'cal-spread') { gcCalSpread(); return; }
+    if (act === 'gc-update') { gcUpdateModal(t.getAttribute('data-class')); return; }
+    if (act === 'gc-replace') {
+      var rf = document.querySelector('form[data-form="gc-post"]'), rcid = t.getAttribute('data-class'), rt2 = +t.getAttribute('data-tier');
+      ask('Replace Quest ' + rt2 + ' in Classroom? The old assignment is deleted (with anything students turned in on it in Classroom, and grades sent to it) and a fresh one is posted with the name, unit, points and due date set above. Use this when Google won’t let you change the old one.', 'Replace it', true).then(function (ok) {
+        if (!ok) return;
+        var ev = rf ? rf.elements : {}, rowDue = document.querySelector('[data-act="gc-due-set"][data-tier="' + rt2 + '"]'), dd = {};
+        if (rowDue && rowDue.value) dd[rt2] = rowDue.value;
+        call('classroomReplace', { classId: rcid, tier: rt2, publish: ev.publish && ev.publish.checked, topic: ev.topic && ev.topic.value, unit: ev.unit && ev.unit.value, word: ev.word && ev.word.value, lessonPoints: ev.lessonPoints && ev.lessonPoints.value, projectPoints: ev.projectPoints && ev.projectPoints.value, dues: dd }).then(function (r) {
+          var f = r.results.filter(function (x) { return x.failed; })[0];
+          toast(f ? '<svg class="i"><use href="#i-alert"/></svg> ' + esc(f.error) : '<svg class="i"><use href="#i-refresh"/></svg> Quest ' + rt2 + ' replaced in Classroom.', f ? 'warn' : '');
+          return loadTeacher();
+        }).then(function () { var y = window.scrollY; render(); window.scrollTo(0, y); }).catch(function () { loadTeacher().then(render); });
+      });
+      return;
+    }
+    if (act === 'gc-update-go') {
+      var um = t.closest('.modal'), ucid = t.getAttribute('data-class'), uf = document.querySelector('form[data-form="gc-post"]');
+      var tiers = Array.prototype.filter.call(um.querySelectorAll('input[name^="u"]'), function (x) { return x.checked; }).map(function (x) { return +x.name.slice(1); });
+      if (!tiers.length) { toast('Tick at least one posted quest.'); return; }
+      var ue = uf.elements, ua = { classId: ucid, tiers: tiers, topic: ue.topic.value, unit: ue.unit.value, word: ue.word.value, rename: um.querySelector('[name="rename"]').checked, moveTopic: um.querySelector('[name="moveTopic"]').checked };
+      if (um.querySelector('[name="setPoints"]').checked) { ua.points = {}; tiers.forEach(function (x) { ua.points[x] = R.tierIsProject(x) ? ue.projectPoints.value : ue.lessonPoints.value; }); }
+      if (um.querySelector('[name="setDues"]').checked) { ua.dues = {}; tiers.forEach(function (x) { var b2 = document.querySelector('[data-act="gc-due-set"][data-tier="' + x + '"]'); if (b2) ua.dues[x] = b2.value; }); }
+      t.disabled = true; t.innerHTML = '<span class="spinner sm"></span> Updating in Classroom…';
+      call('classroomUpdate', ua).then(function (r) {
+        closeModal();
+        if (r.failed.length) modal('<h2>' + (r.updated.length ? 'Updated ' + r.updated.length + ', but not all' : 'Nothing was changed') + '</h2><ul class="gc-fails">' + r.failed.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul><div class="row"><button class="btn primary" data-act="close-modal">OK</button></div>');
+        else toast('<svg class="i"><use href="#i-check-circle"/></svg> Updated ' + r.updated.length + ' quest' + (r.updated.length === 1 ? '' : 's') + ' in Classroom.');
+        return loadTeacher();
+      }).then(function () { if (!document.querySelector('.modal-wrap')) { var y = window.scrollY; render(); window.scrollTo(0, y); } }).catch(function () { t.disabled = false; t.textContent = 'Update in Classroom'; });
+      return;
+    }
     if (act === 'gc-check') {
       t.disabled = true; t.innerHTML = '<span class="spinner sm"></span> Checking…';
       call('classroomCheck', { classId: t.getAttribute('data-class') }).then(function (r) {
@@ -18329,6 +18469,7 @@ var SQ_MAPART = (function () {
       }).then(function () { var y = window.scrollY; render(); window.scrollTo(0, y); }).catch(function () { render(); });
       return;
     }
+    if (act === 'gc-upd-all' || act === 'gc-upd-none') { t.closest('.modal').querySelectorAll('input[name^="u"]').forEach(function (x) { x.checked = act === 'gc-upd-all'; }); return; }
     if (act === 'gc-grades') { gcSendGrades(t.getAttribute('data-class'), t); return; }
     if (act === 'gc-undo') {
       t.disabled = true;
@@ -18703,6 +18844,8 @@ var SQ_MAPART = (function () {
       var dues = {}; tiers.forEach(function (x) { if (v['d' + x]) dues[x] = v['d' + x]; });
       p = call('classroomPost', { classId: f.getAttribute('data-class'), tiers: tiers, publish: !!v.publish, lessonPoints: v.lessonPoints, projectPoints: v.projectPoints, due: v.due, dues: dues, topic: v.topic, unit: v.unit, word: v.word }).then(function (r) {
         var n = r.results.filter(function (x) { return x.posted; }).length, still = r.results.filter(function (x) { return x.skipped; }).map(function (x) { return x.tier; });
+        var bad = r.results.filter(function (x) { return x.failed; });
+        if (bad.length) modal('<h2><svg class="i"><use href="#i-alert"/></svg> Some quests were not posted</h2><ul class="gc-fails">' + bad.map(function (x) { return '<li>' + esc(x.error) + '</li>'; }).join('') + '</ul><p class="small muted">' + n + ' other quest' + (n === 1 ? ' was' : 's were') + ' posted.</p><div class="row"><button class="btn primary" data-act="close-modal">OK</button></div>');
         if (still.length) toast('Still in Classroom, so not posted again: Quest ' + still.join(', '));
         if (n || !still.length) toast('<svg class="i"><use href="#i-upload"/></svg> Posted ' + n + ' quest' + (n === 1 ? '' : 's') + ' to Classroom' + (v.publish ? '' : ' as drafts') + '.');
         return loadTeacher().then(render);

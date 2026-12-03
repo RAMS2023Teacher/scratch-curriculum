@@ -68,7 +68,7 @@ function setup() {
   }
 }
 
-var CLASSROOM_ACTIONS_ = { classroomCourses: 1, classroomImport: 1, classroomPost: 1, classroomUnlink: 1, classroomRestore: 1, classroomGrades: 1, classroomPrefs: 1, classroomCheck: 1, classroomSetDue: 1 };
+var CLASSROOM_ACTIONS_ = { classroomCourses: 1, classroomImport: 1, classroomPost: 1, classroomUnlink: 1, classroomRestore: 1, classroomGrades: 1, classroomPrefs: 1, classroomCheck: 1, classroomSetDue: 1, classroomUpdate: 1, classroomReplace: 1 };
 var NO_LOCK_ = { translate: 1, reportBug: 1, askHelp: 0, classroomGrades: 1 };
 var READ_ONLY_ = { bootstrap: 1, classView: 1, teacherData: 1, classroomCourses: 1, lessons: 1, classScreen: 1, arcade: 1, arcadeBoardFor: 1, myHelp: 1, helpList: 1, bugList: 1, pendingReviews: 1 };
 
@@ -187,11 +187,19 @@ function classroomAdapter_() {
           .map(function (s) { return { id: s.id, userId: String(s.userId), state: s.state || '', assignedGrade: s.assignedGrade, draftGrade: s.draftGrade }; });
       });
     },
-    // change (or clear, with due = null) an assignment's due date
+    // change fields of an assignment this app posted (title, topicId, maxPoints, dueDate+dueTime)
+    patchCourseWork: function (courseId, cwId, body, mask) {
+      try { Classroom.Courses.CourseWork.patch(body, courseId, cwId, { updateMask: mask.join(',') }); }
+      catch (e) { throw gradeError_(e); }
+    },
+    // kept for older callers: change (or clear, with due = null) a due date
     setDue: function (courseId, cwId, due) {
-      try {
-        Classroom.Courses.CourseWork.patch(due ? { dueDate: due.dueDate, dueTime: due.dueTime } : {}, courseId, cwId, { updateMask: 'dueDate,dueTime' });
-      } catch (e) { throw gradeError_(e); }
+      try { Classroom.Courses.CourseWork.patch(due ? { dueDate: due.dueDate, dueTime: due.dueTime } : {}, courseId, cwId, { updateMask: 'dueDate,dueTime' }); }
+      catch (e) { throw gradeError_(e); }
+    },
+    deleteCourseWork: function (courseId, cwId) {
+      try { Classroom.Courses.CourseWork.remove(courseId, cwId); }
+      catch (e) { if (/not ?found|404|requested entity/i.test(String(e && e.message || e))) return; throw gradeError_(e); }
     },
     setGrade: function (courseId, cwId, subId, grade) {
       try {
@@ -208,6 +216,8 @@ function classroomAdapter_() {
 function gradeError_(e) {
   var m = String(e && e.message || e);
   if (/ProjectPermissionDenied|Developer Console project|developer project/i.test(m)) return new Error('OUTSIDE: this assignment was not posted by Scratch Quest');
+  if (/not ?found|404|requested entity/i.test(m)) return new Error('GONE: this assignment was deleted in Classroom');
+  if (/precondition/i.test(m)) return new Error('REFUSED: ' + m);
   return new Error('Google Classroom error: ' + m);
 }
 
