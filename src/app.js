@@ -1831,11 +1831,13 @@
   }
 
   // ============================================================ TEACHER
-  function pendingList() {
+  function liveClassIds() { var o = {}; ((S.teacher || {}).classes || []).forEach(function (c) { if (!c.archived) o[c.id] = c; }); return o; }
+  function pendingList(all) {
     var out = [];
     if (!S.teacher) return out;
+    var live = all ? liveClassIds() : null;
     S.teacher.students.forEach(function (s) {
-      if (S.tClass && s.classId !== S.tClass) return;
+      if (all ? !live[s.classId] || s.isTeacher : (S.tClass && s.classId !== S.tClass)) return;
       Object.keys(s.state.nodes).forEach(function (id) { if (s.state.nodes[id].status === 'submitted') out.push({ s: s, id: id, ns: s.state.nodes[id] }); });
     });
     return out.sort(function (a, b) { return (a.ns.submittedAt || 0) - (b.ns.submittedAt || 0); });
@@ -1983,7 +1985,7 @@
   // behind the current one.
   function revKey(it) { return it.s.email + '|' + it.id; }
   function revItems() {
-    var list = pendingList(), skip = S.revSkip || [];
+    var list = pendingList(revAll()), skip = S.revSkip || [];
     var first = list.filter(function (it) { return skip.indexOf(revKey(it)) < 0; });
     // an undone decision comes back first
     if (S.revFront) first.sort(function (a, b) { return (revKey(b) === S.revFront) - (revKey(a) === S.revFront); });
@@ -1993,12 +1995,16 @@
   function tReview() {
     var list = revItems();
     var rc = tc(), canGrade = rc && rc.courseId && Object.keys(rc.posted || {}).length;
-    var h = '<div class="t-head"><div><h1><svg class="i"><use href="#i-inbox"/></svg> Review queue</h1>' + classPicker() + '</div>' +
-      (canGrade ? '<a class="btn" href="#/t/classroom"><svg class="i"><use href="#i-send"/></svg> Send grades to Classroom</a>' : '') + '</div>';
+    var nAll = pendingList(true).length, nOne = pendingList(false).length, linked = gcLinked().length;
+    var h = '<div class="t-head"><div><h1><svg class="i"><use href="#i-inbox"/></svg> Review queue</h1>' + (revAll() ? '' : classPicker()) +
+      '<div class="chip-tabs rv-scope"><button class="chip-tab' + (revAll() ? '' : ' on') + '" data-act="rv-scope" data-all="0">This class <span class="pill">' + nOne + '</span></button>' +
+      '<button class="chip-tab' + (revAll() ? ' on' : '') + '" data-act="rv-scope" data-all="1">All classes <span class="pill">' + nAll + '</span></button></div></div>' +
+      '<div class="t-actions">' + (canGrade ? '<a class="btn" href="#/t/classroom"><svg class="i"><use href="#i-send"/></svg> Send this class’s grades</a>' : '') +
+      (linked ? '<button class="btn primary" data-act="gc-grades-all"><svg class="i"><use href="#i-send"/></svg> Send grades for all classes</button>' : '') + '</div></div>';
     h += '<div id="rv-status" class="rv-status" role="status"></div>';
     var backs = [];
     (S.teacher ? S.teacher.students : []).forEach(function (st) {
-      if (S.tClass && st.classId !== S.tClass) return;
+      if (revAll() ? !liveClassIds()[st.classId] : (S.tClass && st.classId !== S.tClass)) return;
       Object.keys(st.state.nodes).forEach(function (id) { var x = st.state.nodes[id]; if (x.status === 'returned' && R.NODE[id]) backs.push({ s: st, id: id, ns: x }); });
     });
     var backHTML = backs.length ? '<details class="card rv-backs"' + (backs.some(function (x) { return !x.ns.ackAt; }) ? ' open' : '') + '><summary><b>↩️ Sent back, not fixed yet: ' + backs.length + '</b> <span class="muted small">' + backs.filter(function (x) { return !x.ns.ackAt; }).length + ' have not seen it yet</span></summary><ul class="wiz-list">' +
@@ -2013,17 +2019,48 @@
     return h + backHTML;
   }
   // a quest's points for the class being reviewed (as posted to Classroom, else the class's lesson or project points)
-  function questMaxUI(id) {
-    var c = tc() || {}, p = (c.posted || {})[R.NODE[id].tier];
+  function questMaxUI(id, classId) {
+    var c = (classId && liveClassIds()[classId]) || tc() || {}, p = (c.posted || {})[R.NODE[id].tier];
     if (p && p.points > 0) return p.points;
     var v = R.isProject(id) ? c.gcPointsProject : c.gcPoints;
     return v > 0 ? +v : (R.isProject(id) ? R.POINTS.project : R.POINTS.lesson);
   }
   function fmtPts(x) { return (Math.round(x * 10) / 10) + (Math.round(x * 10) / 10 === 1 ? ' point' : ' points'); }
-  function revCountText(n) { return n + ' to review'; }
+  function revCountText(n) { return n + ' to review' + (revAll() ? ' in all classes' : ''); }
+  // review every class in one run (remembered between visits)
+  function revAll() {
+    if (S.revAllOn === undefined) { try { S.revAllOn = localStorage.getItem('sq-rev-all') === '1'; } catch (e) { S.revAllOn = false; } }
+    return S.revAllOn && Object.keys(liveClassIds()).length > 1;
+  }
+  function classNameOf(id) { var c = ((S.teacher || {}).classes || []).filter(function (k) { return k.id === id; })[0]; return c ? c.name : ''; }
+  // classes linked to Classroom with at least one posted quest
+  function gcLinked() { return ((S.teacher || {}).classes || []).filter(function (c) { return !c.archived && c.courseId && Object.keys(c.posted || {}).length; }); }
+  // Send approved grades for every linked class, one class at a time (each is its own request, so a big
+  // school never runs into Google's time limit). Progress and results show in a window.
+  function gcSendAll() {
+    var list = gcLinked(), ret = !!S.gcReturn, rows = [], i = 0;
+    if (!list.length) { toast('No class is linked to Classroom with posted quests yet.'); return; }
+    var draw = function (done) {
+      modal('<h2><svg class="i"><use href="#i-send"/></svg> ' + (done ? 'Grades sent for all classes' : 'Sending grades… ' + Math.min(i + 1, list.length) + ' of ' + list.length) + '</h2>' +
+        '<table class="gc-grade-table"><tr><th>Class</th><th>Sent</th><th>Already there</th><th>Waiting for review</th><th>Not finished</th></tr>' + list.map(function (c, k) {
+          var r = rows[k];
+          if (!r) return '<tr><td><b>' + esc(c.name) + '</b></td><td colspan="4" class="muted">' + (k === i && !done ? '<span class="spinner sm"></span> sending…' : 'waiting') + '</td></tr>';
+          if (r.error) return '<tr><td><b>' + esc(c.name) + '</b><div class="small gc-note">' + esc(r.error) + '</div></td><td colspan="4">not sent</td></tr>';
+          var sum = function (f) { return r.results.reduce(function (a, x) { return a + (x[f] || 0); }, 0); }, notes = r.results.filter(function (x) { return x.note || x.failed; });
+          return '<tr><td><b>' + esc(c.name) + '</b>' + notes.map(function (x) { return '<div class="small gc-note">Quest ' + x.tier + ': ' + esc(x.note || (x.failed + ' could not be saved')) + '</div>'; }).join('') + (r.partial ? '<div class="small gc-note">Not finished: send again.</div>' : '') + '</td>' +
+            '<td>' + sum('graded') + '</td><td>' + sum('same') + '</td><td>' + sum('waiting') + '</td><td>' + sum('notDone') + '</td></tr>';
+        }).join('') + '</table>' + (done ? '<p class="small muted">' + (ret ? 'Grades were returned, so students can see them.' : 'Grades are in Classroom as drafts-with-grades. Return them there (or tick “Also return them”) for students to see.') + '</p><div class="row"><button class="btn primary" data-act="close-modal">OK</button></div>' : '<p class="small muted">Keep this window open. One class at a time.</p>'), 'wide must');
+    };
+    var next = function () {
+      if (i >= list.length) { S.gcAllBusy = false; var m = document.querySelector('.modal.must'); if (m) m.classList.remove('must'); draw(true); document.querySelector('.modal').classList.remove('must'); SQ_SOUND.play('correct'); return; }
+      draw(false);
+      API.call('classroomGrades', { classId: list[i].id, returnGrades: ret }).then(function (r) { rows[i] = r; }, function (e) { rows[i] = { error: String(e && e.message || e).slice(0, 200) }; }).then(function () { i++; next(); });
+    };
+    S.gcAllBusy = true; next();
+  }
   function revUpNext(list) {
     var rest = list.slice(1, 9);
-    return rest.length ? '<span class="muted small">Up next:</span> ' + rest.map(function (it) { return '<span class="chip">' + esc(it.s.name) + ' · Q' + R.NODE[it.id].tier + '</span>'; }).join(' ') + (list.length > 9 ? ' <span class="muted small">+' + (list.length - 9) + ' more</span>' : '') : '';
+    return rest.length ? '<span class="muted small">Up next:</span> ' + rest.map(function (it) { return '<span class="chip">' + esc(it.s.name) + ' · Q' + R.NODE[it.id].tier + (revAll() ? ' · ' + esc(classNameOf(it.s.classId)) : '') + '</span>'; }).join(' ') + (list.length > 9 ? ' <span class="muted small">+' + (list.length - 9) + ' more</span>' : '') : '';
   }
   // one student's card: the project playing on the left, the rubric and decision on the right
   function gradeCard(it, waiting) {
@@ -2033,13 +2070,13 @@
     var bk = s.state.build, kitR = bk && bk.kind && R.NODE[it.id].branch === 'finale' && K.KITS[bk.kind];
     if (kitR) crit = kitR.must.concat(crit);
     var feats = kitR ? Object.keys(bk.cards || {}).filter(function (cid) { return K.CARD[cid]; }) : [];
-    var mx = questMaxUI(it.id);
+    var mx = questMaxUI(it.id, s.classId);
     return '<div class="card review grade" data-key="' + esc(revKey(it)) + '" style="--c:' + B.color + '"' + (waiting ? ' hidden' : '') + '>' +
       '<div class="gr-proj">' + (proj
         ? '<div class="gr-frame"><iframe src="https://scratch.mit.edu/projects/' + proj + '/embed" title="' + esc(s.name) + '’s project" allowfullscreen></iframe></div>' +
           '<p class="small row"><a href="https://scratch.mit.edu/projects/' + proj + '/editor" target="_blank" rel="noopener"><svg class="i"><use href="#i-code"/></svg> See inside (the code)</a><a href="' + esc(ns.link) + '" target="_blank" rel="noopener"><svg class="i"><use href="#i-external"/></svg> Open in a new tab</a></p>'
         : '<div class="gr-none"><svg class="i"><use href="#i-link"/></svg><p>' + (ns.link ? 'This link isn’t a Scratch project, so it can’t play here.<br><a href="' + esc(ns.link) + '" target="_blank" rel="noopener">Open the link</a>' : 'No link. The student will show you their project.') + '</p></div>') + '</div>' +
-      '<div class="gr-side"><div class="rv-who">' + A.svg(s.state.avatar, 48) + '<div><b>' + esc(s.name) + '</b><div class="muted small">Turned in ' + ago(ns.submittedAt) + '</div></div></div>' +
+      '<div class="gr-side"><div class="rv-who">' + A.svg(s.state.avatar, 48) + '<div><b>' + esc(s.name) + '</b>' + (revAll() ? ' <span class="chip">' + esc(classNameOf(s.classId)) + '</span>' : '') + '<div class="muted small">Turned in ' + ago(ns.submittedAt) + '</div></div></div>' +
       '<div class="eyebrow">' + SQ_ICONS.branch(R.NODE[it.id].branch) + ' Quest ' + R.NODE[it.id].tier + '</div><h3>' + esc(title(it.id)) + '</h3>' +
       (kitR ? '<p class="small gr-kit">' + kitR.icon + ' <b>' + esc(kitR.name) + '</b> · features: ' + (feats.length ? feats.map(function (cid) { return '<span class="chip' + (bk.cards[cid] ? ' gold' : '') + '">' + (bk.cards[cid] ? '✓ ' : '') + esc(K.CARD[cid].title) + '</span>'; }).join(' ') : '<span class="muted">none picked</span>') + '</p>' : '') +
       '<p class="gr-chips">' + (tested ? '<span class="chip gold">🎓 tested out: proof project</span>' : '') + (ns.challenge ? '<span class="chip gold"><svg class="i"><use href="#i-zap"/></svg> did the challenge</span>' : '') + '</p>' +
@@ -2752,6 +2789,7 @@
     var r = S.gcGrades && S.gcGrades.classId === c.id ? S.gcGrades : null;
     var h = '<p class="small">Every student whose quest you <b>approved</b> gets the assignment’s full points, on their own submission of the assignment Scratch Quest posted. Students who haven’t finished, or are still waiting for your review, are left blank, so grades you typed in Classroom yourself are never changed. Run it again any time: only new grades are sent.</p>' +
       '<div class="row gc-opts"><button class="btn primary" data-act="gc-grades" data-class="' + c.id + '"><svg class="i"><use href="#i-send"/></svg> Send grades to Classroom</button>' +
+      (gcLinked().length > 1 ? '<button class="btn" data-act="gc-grades-all"><svg class="i"><use href="#i-send"/></svg> Send grades for all classes</button>' : '') +
       '<label class="switch"><input type="checkbox" id="gc-return"' + (S.gcReturn ? ' checked' : '') + '> Also return them, so students see their grades</label></div>';
     if (r) {
       h += '<p class="small muted">Sent ' + new Date(r.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + (r.partial ? ' · <b>not finished: click Send again</b>' : '') + '</p><table class="gc-grade-table"><tr><th>Quest</th><th>Points</th><th>Sent</th><th>Already there</th><th>Waiting for review</th><th>Not finished</th></tr>' +
@@ -3181,6 +3219,13 @@
     if (act === 'card-add') { var ca = t.getAttribute('data-id'); closeModal(); SQ_SOUND.play('pop'); toast('🃏 <div>Added <b>' + esc(K.CARD[ca].title) + '</b> to your build</div>'); buildSave(function (b) { b.cards[ca] = 0; }); return; }
     if (act === 'card-done') { var cd = t.getAttribute('data-id'); closeModal(); buildSave(function (b) { b.cards[cd] = b.cards[cd] ? 0 : 1; if (b.cards[cd]) { SQ_SOUND.play('correct'); toast('✓ <div>Nice! <b>' + esc(K.CARD[cd].title) + '</b> is built.</div>'); } }); return; }
     if (act === 'card-remove') { var cr = t.getAttribute('data-id'); buildSave(function (b) { delete b.cards[cr]; }); return; }
+    if (act === 'rv-scope') { S.revAllOn = t.getAttribute('data-all') === '1'; try { localStorage.setItem('sq-rev-all', S.revAllOn ? '1' : '0'); } catch (x) { } S.revSkip = []; render(); return; }
+    if (act === 'gc-grades-all') {
+      var ra2 = document.getElementById('gc-return'); if (ra2) S.gcReturn = ra2.checked;
+      var nl = gcLinked().length;
+      ask('Send approved grades to Classroom for ' + nl + ' class' + (nl === 1 ? '' : 'es') + '? Only approved work is sent, to the assignments Scratch Quest posted. ' + (S.gcReturn ? 'Grades will be returned, so students see them.' : 'Students won’t see them until the work is returned.'), 'Send them').then(function (ok) { if (ok) gcSendAll(); });
+      return;
+    }
     if (act === 'rv-skip') { revSkipNow(t.closest('form')); return; }
     if (act === 'rv-undo') { t.closest('.toast') && t.closest('.toast').remove(); revUndo(t.getAttribute('data-key')); return; }
     if (act === 'rv-retry') { S.revFails = 0; revFlush(); return; }

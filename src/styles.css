@@ -1754,3 +1754,7 @@ kbd { display: inline-block; padding: 0 6px; border-radius: 5px; border: 1px sol
 .fix-bar .btn { background: #fff; color: #7e1418; border: 0; }
 .rv-backs { margin-top: 16px; }
 .rv-backs summary { cursor: pointer; }
+
+.rv-scope { margin: 8px 0 0; }
+.rv-scope .chip-tab { border: 0; cursor: pointer; font: inherit; font-weight: 800; }
+.rv-scope .pill { margin-left: 4px; }
