@@ -1743,6 +1743,17 @@ kbd { display: inline-block; padding: 0 6px; border-radius: 5px; border: 1px sol
 .gc-fails li { margin: 6px 0; }
 .gc-upd-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 4px 12px; max-height: 260px; overflow: auto; margin: 6px 0 12px; }
 
+/* "your teacher looked at your work" */
+.modal.must .modal-x { display: none; }
+.rev-note { text-align: center; }
+.rev-note .rv-ico { font-size: 3rem; line-height: 1; }
+.rev-note h2 { margin: 6px 0; }
+.rv-quest { margin: 0 0 10px; }
+.rv-fb { text-align: left; background: #fff3c4; color: #4a3200; border-radius: 12px; padding: 12px 16px; margin: 10px 0; }
+.rv-fb p { margin: 4px 0 0; font-size: 1.1rem; font-weight: 700; }
+.fx-teacher { background: rgba(255, 255, 255, .16); border-radius: 12px; padding: 10px 14px; margin: 10px auto 0; max-width: 460px; color: #fff; text-align: left; }
+.fx-score { margin-top: 8px; font-weight: 800; font-size: 1.15rem; color: #ffd60a; }
+
 </style>
 
 <div id="app"><div style="padding:60px 16px;text-align:center;font:18px/1.5 system-ui,sans-serif;color:#555">Loading Scratch Quest…</div></div>
@@ -10251,6 +10262,7 @@ SQ_LESSONS.m2 = {
     },
     {
       title: "Save and share",
+      wrap: true,
       short: "Save and share both projects.",
       text: "Click the green flag in each project one more time to test. Save and share your workshop project and your updated branch project. Paste the workshop link."
     }
@@ -10916,6 +10928,7 @@ SQ_LESSONS.t1 = {
     },
     {
       title: "Name it, save it, share it",
+      wrap: true,
       short: "Name your project, save it, and click Share.",
       text: "<b>1.</b> Click the title box above the code area and type a name for your project. Name it anything you like.<br><b>2.</b> Click <b>File</b>, then <b>Save now</b>.<br><b>3.</b> Click the orange <b>Share</b> button at the top. You are not sending it to a person. Share just means other people are allowed to open your project, so your teacher can see it.<br><b>4.</b> Copy the link from the address bar at the top of your browser. On the last card of this quest, you paste that link to turn it in.",
       tip: "If the Share button is grey and you cannot click it, your account email may not be confirmed yet. Tell your teacher. Never put your last name or other personal information in a project."
@@ -11052,6 +11065,7 @@ SQ_LESSONS.t2 = {
     },
     {
       title: "Save and share",
+      wrap: true,
       short: "Save your project and click Share.",
       text: "Click <b>File</b>, then <b>Save now</b>. Then click <b>Share</b> and copy the link from the address bar."
     }
@@ -11185,6 +11199,7 @@ SQ_LESSONS.t3 = {
     },
     {
       title: "Save and share",
+      wrap: true,
       short: "Check your loops, then save and share.",
       text: "Make sure your project has at least one <b>repeat</b> and one <b>forever</b>, and your own painted sprite. Click <b>File</b>, then <b>Save now</b>. Click <b>Share</b> and copy the link."
     }
@@ -11313,6 +11328,7 @@ SQ_LESSONS.t4 = {
     },
     {
       title: "Save and share",
+      wrap: true,
       short: "Save your maze and click Share.",
       text: "Click <b>File</b>, then <b>Save now</b>. Click <b>Share</b> and copy the link."
     }
@@ -11660,6 +11676,9 @@ var SQ_RULES = (function () {
   }
 
   // Core steps are required to turn in; "stretch" steps are optional.
+  // A "wrap" step (name it, save it, share it) is a core step that comes AFTER the quick checks and the
+  // challenge, right before turning in. buildSteps = the core steps that come before the quick checks.
+  function buildSteps(L) { var out = []; (L.steps || []).forEach(function (st, i) { if (!st.stretch && !st.wrap) out.push(i); }); return out; }
   function coreSteps(L) { var out = []; (L.steps || []).forEach(function (st, i) { if (!st.stretch) out.push(i); }); return out; }
   function lessonOf(id) { return (typeof SQ_LESSONS !== 'undefined' && SQ_LESSONS[id]) || { steps: [], quiz: [] }; }
 
@@ -11742,7 +11761,7 @@ var SQ_RULES = (function () {
     XP: XP, POINTS: POINTS, isProject: isProject, tierIsProject: tierIsProject, BADGES: BADGES, TEACHER_BADGES: TEACHER_BADGES, BADGE: BADGE,
     xpForLevel: xpForLevel, levelFor: levelFor, rankFor: rankFor,
     newState: newState, nodeState: nodeState, isDone: isDone, prereqsMet: prereqsMet,
-    nodeStatus: nodeStatus, profile: profile, currentNode: currentNode, coreSteps: coreSteps
+    nodeStatus: nodeStatus, profile: profile, currentNode: currentNode, coreSteps: coreSteps, buildSteps: buildSteps
   };
 })();
 
@@ -12533,6 +12552,7 @@ function SQ_SERVICE(store) {
           var earlier = R.coreSteps(L).filter(function (j) { return j < i && !ns.steps[j]; });
           if (earlier.length) err('Do the steps in order. Go back to step ' + (R.coreSteps(L).indexOf(earlier[0]) + 1) + ' first.');
         }
+        if (w.cls.inOrder !== false && L.steps[i].wrap && L.quiz.some(function (_, q) { return !(ns.quiz[q] && ns.quiz[q].correct); })) err('Do the quick check first. Saving and sharing comes right before you turn in.');
         if (w.cls.stepCheck && !args.confirmed) err('Tick the box to say you did this step in Scratch first.');
         var wait = (w.cls.stepSec || 0) * 1000 - (now() - (st.state.paceAt || 0));
         if (wait > 0) err('Slow down! Do the step in Scratch first. You can tap "I did it!" in ' + Math.ceil(wait / 1000) + ' seconds.');
@@ -12552,7 +12572,7 @@ function SQ_SERVICE(store) {
       var correct = Number(args.choice) === Q.answer;
       if (!r.correct && !user.isTeacher) {
         var qcls = classDefaults(findClass(st.classId) || {});
-        if (qcls.inOrder !== false && R.coreSteps(L).some(function (j) { return !ns.steps[j]; })) err('Finish the steps before the quick check.');
+        if (qcls.inOrder !== false && R.buildSteps(L).some(function (j) { return !ns.steps[j]; })) err('Finish the steps before the quick check.');
         // no rapid guessing: after a wrong answer there is a short wait
         var qwait = (qcls.quizWait || 0) * 1000 - (now() - (r.wrongAt || 0));
         if (qwait > 0) err('Take a moment to reread. You can answer again in ' + Math.ceil(qwait / 1000) + ' seconds.');
@@ -12613,6 +12633,12 @@ function SQ_SERVICE(store) {
       var st = requireStudent(user);
       store.helpPut(memberId(st.email), null);
       return { help: { open: false } };
+    },
+    // A student waiting for a review asks "anything new?". The answer is tiny unless a quest's status changed.
+    myReviews: function (user, args) {
+      var st = requireStudent(user);
+      var sig = Object.keys(st.state.nodes || {}).sort().map(function (id) { return id + ':' + st.state.nodes[id].status + ':' + (st.state.nodes[id].reviewedAt || 0); }).join(',');
+      return sig === String((args || {}).sig || '') ? { same: true } : { sig: sig, student: selfView(st) };
     },
     myHelp: function (user) {
       var st = requireStudent(user), h = store.helpAll()[memberId(st.email)];
@@ -13089,8 +13115,10 @@ function SQ_SERVICE(store) {
       var raceQ = (args.quest && SQ_LESSONS[args.quest]) ? args.quest
         : ((sc0.raceQuest && SQ_LESSONS[sc0.raceQuest] ? sc0.raceQuest : null) || (sc0.focus || []).filter(function (id) { return SQ_LESSONS[id]; })[0] || Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; })[0] || 't1');
       var RL = SQ_LESSONS[raceQ], core = R.coreSteps(RL);
-      var stations = [{ key: 'start', label: 'Start' }].concat(core.map(function (i, j) { return { key: 's' + j, label: RL.steps[i].title }; }))
-        .concat([{ key: 'check', label: 'Quick check' }, { key: 'turnin', label: 'Turn in' }, { key: 'finish', label: 'Finish!' }]);
+      var build = R.buildSteps(RL), wraps = core.filter(function (i) { return build.indexOf(i) < 0; });
+      var stKey = function (i) { return { key: 's' + core.indexOf(i), label: RL.steps[i].title }; };
+      var stations = [{ key: 'start', label: 'Start' }].concat(build.map(stKey)).concat([{ key: 'check', label: 'Quick check' }]).concat(wraps.map(stKey))
+        .concat([{ key: 'turnin', label: 'Turn in' }, { key: 'finish', label: 'Finish!' }]);
       var others = [];
       studs.forEach(function (s, k) {
         var m = members[k], ns = s.state.nodes[raceQ];
@@ -13100,9 +13128,10 @@ function SQ_SERVICE(store) {
         else if (m.current === raceQ || (ns && ns.touched)) {
           stage = 'start';
           if (ns && ns.touched) {
-            var next = core.filter(function (i) { return !ns.steps[i]; })[0];
+            var next = build.filter(function (i) { return !ns.steps[i]; })[0], nextWrap = wraps.filter(function (i) { return !ns.steps[i]; })[0];
             if (next !== undefined) stage = core.indexOf(next) === 0 && !core.some(function (i) { return ns.steps[i]; }) && !Object.keys(ns.quiz || {}).length ? 'start' : 's' + core.indexOf(next);
             else if (RL.quiz.some(function (q, qi) { return !(ns.quiz[qi] && ns.quiz[qi].correct); })) stage = 'check';
+            else if (nextWrap !== undefined) stage = 's' + core.indexOf(nextWrap);
             else stage = 'turnin';
           }
         }
@@ -13318,12 +13347,23 @@ function SQ_CLASSROOM(store, gc) {
     var d = x.split('-').map(Number), at = new Date(d[0], d[1] - 1, d[2], 23, 59);
     return { text: x, dueDate: { year: at.getUTCFullYear(), month: at.getUTCMonth() + 1, day: at.getUTCDate() }, dueTime: { hours: at.getUTCHours(), minutes: at.getUTCMinutes() } };
   }
+  // Why Google refuses everything for this class: the linked Classroom class is archived, gone, or not yours
+  function courseProblem(cls) {
+    if (!gc.courseInfo) return '';
+    var c = gc.courseInfo(cls.courseId);
+    if (c.state === 'ACTIVE') return '';
+    if (c.state === 'ARCHIVED') return 'The Classroom class “' + (c.name || cls.courseName) + '” is archived, so Google won’t take new assignments. Restore it in Classroom (Archived classes → Restore), or unlink this class and link it to the right Classroom class.';
+    if (c.state === 'PROVISIONED' || c.state === 'DECLINED') return 'The Classroom class “' + (c.name || cls.courseName) + '” has not been accepted yet. Open Classroom and accept it, then post again.';
+    if (c.state === 'UNREACHABLE') return 'Scratch Quest can’t open the Classroom class linked to “' + cls.name + '” (it may have been deleted, or you are no longer a teacher in it). Unlink this class and link it again. Google said: ' + (c.error || 'no details');
+    return 'The Classroom class “' + (c.name || cls.courseName) + '” is ' + String(c.state).toLowerCase() + ', so Google won’t take assignments.';
+  }
   // Google's refusals, in words a teacher can act on
   function gcFail(e, what) {
     var m = String(e && e.message || e);
     if (/^OUTSIDE/.test(m)) return what + ': Google won’t let Scratch Quest change this one because it wasn’t posted from Scratch Quest. Change it in Classroom.';
     if (/^GONE/.test(m)) return what + ': it was deleted in Classroom. Tick it and post it again.';
     if (/^REFUSED/.test(m)) return what + ': Google refused the change (“Precondition check failed”). This happens when a due date is in the past or Classroom has locked that field. Pick a later date, or use Replace to post a fresh copy.';
+    if (/precondition/i.test(m)) return what + ': Google refused it (“Precondition check failed”). Check that the Classroom class is not archived and the due date is not in the past.';
     return what + ': ' + m.replace(/^Google Classroom error: /, '').slice(0, 160);
   }
   // A class's posting defaults, so the form is filled in the same way next time
@@ -13637,12 +13677,15 @@ function SQ_CLASSROOM(store, gc) {
       var unit = args.unit === undefined ? (cls.gcUnit || '') : clean(args.unit, 6);
       var word = args.word === undefined ? (cls.gcWord === undefined ? 'Quest' : cls.gcWord) : clean(args.word, 20);
       // topicName is the Classroom topic topicId points to (the saved default can change before posting)
-      if (!cls.topicId || (cls.topicName === undefined ? cls.gcTopic : cls.topicName) !== topic) { cls.topicId = gc.ensureTopic(cls.courseId, topic); }
+      // Look the topic up fresh every time: a saved topic that was deleted in Classroom, or that belongs to a
+      // different Classroom class, makes Google refuse every post for this class.
+      try { cls.topicId = gc.ensureTopic(cls.courseId, topic); }
+      catch (e) { err(courseProblem(cls) || gcFail(e, 'The topic “' + topic + '”')); }
       cls.topicName = topic;
       cls.gcTopic = topic; cls.gcUnit = unit; cls.gcWord = word;
       store.saveClass(cls);
       var label = function (t) { return (word ? word + ' ' : '') + (unit ? unit + '.' : '') + t; };
-      var results = [];
+      var results = [], courseWhy;
       tiers.sort(function (a, b) { return a - b; }).forEach(function (t) {
         // already posted: post again only if the assignment was deleted in Classroom (or the teacher asked to repost)
         if (cls.posted[t] && !args.repost) {
@@ -13668,7 +13711,7 @@ function SQ_CLASSROOM(store, gc) {
         if (due) { cw.dueDate = due.dueDate; cw.dueTime = due.dueTime; }
         var made;
         try { made = gc.createCourseWork(cls.courseId, cw); }
-        catch (e) { results.push({ tier: t, failed: true, error: gcFail(e, 'Quest ' + t) }); return; }
+        catch (e) { results.push({ tier: t, failed: true, error: courseWhy === undefined ? (courseWhy = courseProblem(cls)) || gcFail(e, 'Quest ' + t) : courseWhy || gcFail(e, 'Quest ' + t) }); return; }
         cls.posted[t] = { id: made.id, link: made.link || '', state: state, at: now(), points: pts, due: due ? due.text : '' };
         results.push({ tier: t, posted: true, link: made.link || '' });
       });
@@ -14328,6 +14371,7 @@ var SQ_API = (function () {
       var w = DEMO_CW[id] = DEMO_CW[id] || { maxPoints: 10, state: 'PUBLISHED', subs: {} };
       return fakeClassroom.listStudents(courseId).map(function (p) { var s = w.subs[p.userId] || {}; return { id: 's-' + p.userId, userId: p.userId, state: s.state || 'CREATED', assignedGrade: s.grade }; });
     },
+    courseInfo: function () { return { state: 'ACTIVE', name: 'Demo' }; },
     patchCourseWork: function (courseId, id, body, mask) {
       var w = DEMO_CW[id]; if (!w) throw new Error('GONE: this assignment was deleted in Classroom');
       if (mask.indexOf('maxPoints') >= 0) w.maxPoints = body.maxPoints;
@@ -14513,7 +14557,7 @@ var SQ_SOUND = (function () {
 })();
 
 
-var SQ_BUILD = "2026-12-03T15:24";
+var SQ_BUILD = "2026-12-03T16:41";
 var SQ_BLOCKS_PT = {"commands":{"MOTION_MOVESTEPS":"mova %1 passos","MOTION_TURNRIGHT":"gire @turnRight %1 graus","MOTION_TURNLEFT":"gire @turnLeft %1 graus","MOTION_POINTINDIRECTION":"aponte para a direção %1","MOTION_POINTTOWARDS":"aponte para %1","MOTION_GOTOXY":"vá para x: %1 y: %2","MOTION_GOTO":"vá para %1","MOTION_GLIDESECSTOXY":"deslize por %1 segs. até x: %2 y: %3","MOTION_GLIDETO":"deslize por %1 segs. até %2","MOTION_CHANGEXBY":"adicione %1 a x","MOTION_SETX":"mude x para %1","MOTION_CHANGEYBY":"adicione %1 a y","MOTION_SETY":"mude y para %1","MOTION_SETROTATIONSTYLE":"defina o estilo de rotação para %1","LOOKS_SAYFORSECS":"diga %1 por %2 segundos","LOOKS_SAY":"diga %1","LOOKS_THINKFORSECS":"pense %1 por %2 segundos","LOOKS_THINK":"pense %1","LOOKS_SHOW":"mostre","LOOKS_HIDE":"esconda","LOOKS_SWITCHCOSTUMETO":"mude para a fantasia %1","LOOKS_NEXTCOSTUME":"próxima fantasia","LOOKS_NEXTBACKDROP_BLOCK":"próximo cenário","LOOKS_SWITCHBACKDROPTO":"mude para o cenário %1","LOOKS_SWITCHBACKDROPTOANDWAIT":"mude para o cenário %1 e espere","LOOKS_CHANGEEFFECTBY":"mude %2 ao efeito %1","LOOKS_SETEFFECTTO":"defina o efeito %1 como %2","LOOKS_CLEARGRAPHICEFFECTS":"remova os efeitos gráficos","LOOKS_CHANGESIZEBY":"mude %1 no tamanho","LOOKS_SETSIZETO":"defina o tamanho como %1 %","LOOKS_GOTOFRONTBACK":"vá para a camada %1","LOOKS_GOFORWARDBACKWARDLAYERS":"vá para %1 %2 camadas","SOUND_PLAY":"toque o som %1","SOUND_CHANGEEFFECTBY":"mude  %2 no efeito %1","SOUND_SETEFFECTO":"mude o efeito %1 para %2","SOUND_CLEAREFFECTS":"remova os efeitos sonoros","SOUND_PLAYUNTILDONE":"toque o som %1 até o fim","SOUND_STOPALLSOUNDS":"pare todos os sons","music.playDrumForBeats":"toque instrumento %1 por %2 batidas","music.restForBeats":"pausa por %1 batidas","music.playNoteForBeats":"toque a nota %1 por %2 batidas","music.setInstrument":"mudar instrumento para %1","SOUND_CHANGEVOLUMEBY":"mude volume em %1","SOUND_SETVOLUMETO":"mude o volume para %1%","music.changeTempo":"alterar ritmo por %1","music.setTempo":"ajuste ritmo para %1","pen.clear":"apague tudo","pen.stamp":"carimbe","pen.penDown":"use a caneta","pen.penUp":"levante a caneta","pen.setColor":"mude a cor da caneta para %1","pen.changeHue":"adicione %1 a cor da caneta","pen.setColorParam":"mude %1 da caneta para %2","pen.changeColorParam":"adicione %2 %1 da caneta","pen.setHue":"mude a cor da caneta para %1","pen.changeShade":"adicione %1 a tonalidade da caneta","pen.setShade":"mude a tonalidade da caneta para %1","pen.changeSize":"adicione %1 ao tamanho da caneta","pen.setSize":"mude o tamanho da caneta para %1","EVENT_WHENFLAGCLICKED":"quando @greenFlag for clicado","EVENT_WHENKEYPRESSED":"quando a tecla %1 for pressionada","EVENT_WHENTHISSPRITECLICKED":"quando este ator for clicado","EVENT_WHENSTAGECLICKED":"quando o palco for clicado","EVENT_WHENBACKDROPSWITCHESTO":"quando o cenário mudar para %1","EVENT_WHENGREATERTHAN":"quando %1 > %2","EVENT_WHENBROADCASTRECEIVED":"quando eu receber %1","EVENT_BROADCAST":"transmita %1","EVENT_BROADCASTANDWAIT":"transmita %1 e espere","CONTROL_WAIT":"espere %1 seg","CONTROL_REPEAT":"repita %1 vezes","CONTROL_FOREVER":"sempre","CONTROL_IF":"se %1 então","CONTROL_WAITUNTIL":"espere até que %1","CONTROL_REPEATUNTIL":"repita até que %1","CONTROL_STOP":"pare %1","CONTROL_STARTASCLONE":"quando eu começar como um clone","CONTROL_CREATECLONEOF":"crie clone de %1","CONTROL_DELETETHISCLONE":"apague este clone","SENSING_ASKANDWAIT":"pergunte %1 e espere","videoSensing.videoToggle":"mude vídeo para %1","videoSensing.setVideoTransparency":"ajuste transparência do vídeo para %1","videoSensing.whenMotionGreaterThan":"quando detectar sensor de vídeo > %1","SENSING_RESETTIMER":"zere o cronômetro","DATA_SETVARIABLETO":"mude %1 para %2","DATA_CHANGEVARIABLEBY":"adicione %2 a %1","DATA_SHOWVARIABLE":"mostre a variável %1","DATA_HIDEVARIABLE":"esconda a variável %1","DATA_ADDTOLIST":"adicione %1 a %2","DATA_DELETEOFLIST":"apague %1 de %2","DATA_DELETEALLOFLIST":"apague todos os itens de %1","MOTION_IFONEDGEBOUNCE":"se tocar na borda, volte","DATA_INSERTATLIST":"insira %1 na posição %2 de %3","DATA_REPLACEITEMOFLIST":"substitua o item %1 de %2 por %3","DATA_SHOWLIST":"mostre a lista %1","DATA_HIDELIST":"esconda a lista %1","SENSING_OF_XPOSITION":"posição x","SENSING_OF_YPOSITION":"posição y","SENSING_OF_DIRECTION":"direção","SENSING_OF_COSTUMENUMBER":"n° da fantasia","LOOKS_COSTUMENUMBERNAME":"fantasia %1","SENSING_OF_SIZE":"tamanho","SENSING_OF_BACKDROPNAME":"nome do cenário","LOOKS_BACKDROPNUMBERNAME":"cenário %1","SENSING_OF_BACKDROPNUMBER":"n° do cenário","SOUND_VOLUME":"volume","music.getTempo":"ritmo","SENSING_TOUCHINGOBJECT":"tocando em %1?","SENSING_TOUCHINGCOLOR":"tocando na cor %1?","SENSING_COLORISTOUCHINGCOLOR":"a cor %1 está tocando na cor %2?","SENSING_DISTANCETO":"distância até %1","SENSING_ANSWER":"resposta","SENSING_KEYPRESSED":"tecla %1 pressionada?","SENSING_MOUSEDOWN":"mouse pressionado?","SENSING_MOUSEX":"posição x do mouse","SENSING_MOUSEY":"posição y do mouse","SENSING_SETDRAGMODE":"defina modo de arrasto para %1","SENSING_LOUDNESS":"ruído","videoSensing.videoOn":"vídeo %1 para %2","SENSING_TIMER":"cronômetro","SENSING_OF":"%1 de %2","SENSING_CURRENT":"%1 atual","SENSING_DAYSSINCE2000":"número de dias desde 2000","SENSING_USERNAME":"nome de usuário","OPERATORS_ADD":"%1 + %2","OPERATORS_SUBTRACT":"%1 - %2","OPERATORS_MULTIPLY":"%1 * %2","OPERATORS_DIVIDE":"%1 / %2","OPERATORS_RANDOM":"número aleatório entre %1 e %2","OPERATORS_LT":"%1 < %2","OPERATORS_EQUALS":"%1 = %2","OPERATORS_GT":"%1 > %2","OPERATORS_AND":"%1 e %2","OPERATORS_OR":"%1 ou %2","OPERATORS_NOT":"não %1","OPERATORS_JOIN":"junte %1 com %2","OPERATORS_LETTEROF":"letra %1 de %2","OPERATORS_LENGTH":"tamanho de %1","OPERATORS_MOD":"resto de %1 por %2","OPERATORS_ROUND":"arredondamento de %1","OPERATORS_MATHOP":"%1 de %2","OPERATORS_CONTAINS":"%1 contém %2?","DATA_ITEMOFLIST":"item %1 de %2","DATA_ITEMNUMOFLIST":"item # de %1 em %2","DATA_LENGTHOFLIST":"tamanho de %1","DATA_LISTCONTAINSITEM":"%1 contém %2?","CONTROL_ELSE":"senão","SENSING_USERID":"id do usuário","SENSING_LOUD":"alto?","text2speech.speakAndWaitBlock":"falar %1","text2speech.setVoiceBlock":"defina a voz para %1","text2speech.setLanguageBlock":"defina o idioma como %1","translate.translateBlock":"traduza %1 para %2","translate.viewerLanguage":"idioma","makeymakey.whenKeyPressed":"quando a tecla %1 for pressionada","makeymakey.whenKeysPressedInOrder":"quando %1 forem pressionados em ordem","microbit.whenButtonPressed":"quando o botão %1 for pressionado","microbit.isButtonPressed":"botão %1 pressionado?","microbit.whenGesture":"quando %1","microbit.displaySymbol":"exiba %1","microbit.displayText":"exiba o texto %1","microbit.clearDisplay":"limpe a tela","microbit.whenTilted":"quando inclinado para %1","microbit.isTilted":"inclinado para %1?","microbit.tiltAngle":"ângulo de inclinação para %1","microbit.whenPinConnected":"quando o pino %1 for conectado","ev3.motorTurnClockwise":"gire o motor %1 nesse sentido por %2 segundos","ev3.motorTurnCounterClockwise":"gire o motor %1 naquele sentido por %2 segundos","ev3.motorSetPower":"defina potência do motor %1 em %2 %","ev3.getMotorPosition":"posição do motor %1","ev3.whenButtonPressed":"quando botão %1 for pressionado","ev3.whenDistanceLessThan":"quando distância < %1","ev3.whenBrightnessLessThan":"quando brilho < %1","ev3.buttonPressed":"botão %1 pressionado?","ev3.getDistance":"distância","ev3.getBrightness":"brilho","ev3.beepNote":"som de bip %1 por %2 segundos","wedo2.motorOn":"ligue o motor %1","wedo2.motorOff":"desligue o motor %1","wedo2.startMotorPower":"defina a potência de %1 como %2","wedo2.setMotorDirection":"defina a direção de %1 como %2","wedo2.whenDistance":"quando distância %1 %2","wedo2.getDistance":"distância","wedo2.motorOnFor":"ligue o motor %1 por %2 segundos","wedo2.setLightHue":"defina a cor como %1","wedo2.playNoteFor":"toque a nota %1 por %2 segundos","wedo2.whenTilted":"quando inclinado para %1","wedo2.isTilted":"inclinado para %1?","wedo2.getTiltAngle":"ângulo de inclinação %1","gdxfor.whenGesture":"quando %1","gdxfor.whenForcePushedOrPulled":"quando o sensor de força estiver sendo %1","gdxfor.getForce":"força","gdxfor.whenTilted":"quando inclinado para %1","gdxfor.isTilted":"inclinado para %1?","gdxfor.getTilt":"ângulo de inclinação para %1","gdxfor.isFreeFalling":"caindo?","gdxfor.getSpin":"velocidade de rotação %1","gdxfor.getAcceleration":"aceleração %1","boost.motorOnFor":"ligue o motor %1 por %2 segundos","boost.motorOnForRotation":"ligue o motor %1 por %2 rotações","boost.motorOn":"ligue o motor %1","boost.motorOff":"desligue o motor %1","boost.setMotorPower":"mude a velocidade do motor %1 para %2 %","boost.setMotorDirection":"mude a direção do motor %1 para %2","boost.getMotorPosition":"posição do motor %1","boost.whenColor":"quando um bloco %1 for visto","boost.seeingColor":"vendo bloco %1?","boost.whenTilted":"quando inclinado para %1","boost.getTiltAngle":"ângulo de inclinação %1","boost.setLightHue":"defina a cor como %1"},"dropdowns":{},"ignorelt":[],"soundEffects":["tom","balanço esquerda/direita"],"microbitWhen":["mover","agitar","pular"],"osis":["outros scripts no ator"],"definePrefix":["defina"],"defineSuffix":[],"palette":{"Motion":"Movimento","Looks":"Aparência","Sound":"Som","Events":"Eventos","Control":"Controle","Sensing":"Sensores","Operators":"Operadores","Variables":"Variáveis","My Blocks":"Meus Blocos"},"math":["módulo","arredondamento para baixo de","arredondamento para cima de","raiz quadrada","sen","cos","tg","arcsen","arccos","arctg","ln","logaritmo","e elevado à","10 elevado à"],"aliases":{},"name":"Português Brasileiro","percentTranslated":100};
 
 /* Scratch Quest — page translation for students (Brazilian Portuguese).
@@ -14733,6 +14777,8 @@ var SQ_FX = (function () {
           '<div class="fx-stamp"><span>Complete</span></div><h2 class="fx-title">' + esc(o.title) + '</h2>' +
           '<div class="fx-stars">' + [0, 1, 2].map(function (i) { return '<span class="fx-star' + (i < stars ? ' on' : '') + '" style="--i:' + i + '">' + STAR + '</span>'; }).join('') + '</div>' +
           '<div class="fx-starnote">' + esc(o.starNote || '') + '</div>' +
+          (o.score ? '<div class="fx-score">Score: <b>' + esc(o.score) + '</b></div>' : '') +
+          (o.teacher ? '<div class="fx-teacher"><b>Your teacher says:</b> ' + esc(o.teacher) + '</div>' : '') +
           '<div class="fx-gains"><span class="fx-gain xp">+<b data-n="' + (o.xp || 0) + '">0</b> XP</span>' + (o.coins ? '<span class="fx-gain cn"><span class="coin"></span>+<b data-n="' + o.coins + '">0</b></span>' : '') + '</div>',
         after: function (w) {
           play('stamp', 250); play('fanfare', 520);
@@ -15375,7 +15421,7 @@ var SQ_MAPART = (function () {
     var m = document.createElement('div');
     m.className = 'modal-wrap';
     m.innerHTML = '<div class="modal ' + (cls || '') + '" role="dialog" aria-modal="true"><button class="modal-x" data-act="close-modal" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>' + html + '</div>';
-    m.addEventListener('click', function (e) { if (e.target === m) closeModal(); });
+    m.addEventListener('click', function (e) { if (e.target === m && !/\bmust\b/.test(cls || '')) closeModal(); });
     document.body.appendChild(m);
     var f = m.querySelector('input,textarea,button:not(.modal-x)');
     if (f) f.focus();
@@ -15431,6 +15477,42 @@ var SQ_MAPART = (function () {
     if (ns.challenge) { n++; got.push('bonus challenge'); }
     return { n: n, note: 'Stars: ' + got.join(' · ') };
   }
+  // ---- "Your teacher looked at your work": interrupts the student wherever they are.
+  // Approved work gets the celebration with the teacher's words and score. Sent-back work gets a screen
+  // the student must answer: it shows the feedback and a button that goes back to the project to fix it.
+  function revSeenKey() { return 'sq-rev-seen-' + (S.me ? S.me.email : ''); }
+  function revSeenGet() { try { var v = +localStorage.getItem(revSeenKey()); return v || Date.now() - 3 * 864e5; } catch (e) { return S.revSeenMem || 0; } }
+  function revSeenSet(t) { if (!t || t <= revSeenGet()) return; S.revSeenMem = t; try { localStorage.setItem(revSeenKey(), String(t)); } catch (e) { } }
+  function revSig() { var n = (S.me && S.me.state.nodes) || {}; return Object.keys(n).sort().map(function (id) { return id + ':' + n[id].status + ':' + (n[id].reviewedAt || 0); }).join(','); }
+  function revNoticeCheck() {
+    if (!S.me || isTeacher() && route()[0] === 't' || S.arcRun || document.querySelector('.modal-wrap, .fx-wrap')) return;
+    var seen = revSeenGet(), nodes = S.me.state.nodes || {};
+    var back = Object.keys(nodes).filter(function (id) { return nodes[id].status === 'returned' && (nodes[id].reviewedAt || 0) > seen && L[id]; })
+      .sort(function (a, b) { return nodes[a].reviewedAt - nodes[b].reviewedAt; })[0];
+    if (!back) return;
+    var ns = nodes[back];
+    SQ_SOUND.play('doorbell');
+    modal('<div class="rev-note"><div class="rv-ico">↩️</div><h2>Your teacher sent this back</h2><p class="rv-quest">' + SQ_ICONS.branch(R.NODE[back].branch) + ' <b>' + esc(title(back)) + '</b></p>' +
+      '<div class="rv-fb"><b>Your teacher says:</b><p>' + esc(ns.feedback || 'Something needs fixing. Check the checklist, then turn it in again.') + '</p></div>' +
+      '<p class="small muted">This is not a bad grade. Fix it, then turn it in again.</p>' +
+      '<button class="btn primary big" data-act="rev-fix" data-node="' + back + '"><svg class="i"><use href="#i-undo"/></svg> Go back to my project</button></div>', 'must');
+  }
+  // students with work waiting for review ask now and then whether it has been looked at
+  setInterval(function () {
+    if (!S.me || document.hidden || (isTeacher() && route()[0] === 't')) return;
+    revNoticeCheck();
+    var n = S.me.state.nodes || {}, waiting = Object.keys(n).some(function (id) { return n[id].status === 'submitted'; });
+    if (!waiting || S.revAsking || Date.now() - (S.revAsked || 0) < 30000) return;
+    S.revAsking = true; S.revAsked = Date.now();
+    API.call('myReviews', { sig: revSig() }).then(function (res) {
+      S.revAsking = false;
+      if (!res || res.same || !res.student) return;
+      var before = prof(); S.me = res.student;
+      celebrate(before, S.me.profile, null, true);
+      if (!document.querySelector('.modal-wrap') && !S.arcRun) { var y = window.scrollY; S.keepScroll = true; render(); window.scrollTo(0, y); }
+      revNoticeCheck();
+    }).catch(function () { S.revAsking = false; });
+  }, 5000);
   function celebrate(before, after, el, away) {
     if (!before || !after) return;
     var gain = after.xp - before.xp, coinGain = (after.coinsEarned || 0) - (before.coinsEarned || 0);
@@ -15444,7 +15526,9 @@ var SQ_MAPART = (function () {
       var st = questStars(id), n = R.NODE[id];
       if (shown++ >= MAX) return toast('<svg class="i"><use href="#i-check"/></svg> <b>Quest complete:</b> ' + esc(title(id)), 't-badge');
       var perQ = Math.max(1, ((S.cls && S.cls.arcade) || {}).questsPerTicket || 1), toGo = perQ - (Object.keys(after.done || {}).length % perQ);
-      SQ_FX.quest({ title: title(id), approved: away, stars: st.n, starNote: st.note + (toGo < perQ ? ' · ' + toGo + ' more quest' + (toGo === 1 ? '' : 's') + ' to your next arcade ticket' : ''), color: n ? R.BRANCHES[n.branch].color : '#7b2ff7',
+      var nsA = (S.me.state.nodes || {})[id] || {};
+      revSeenSet(nsA.reviewedAt);
+      SQ_FX.quest({ teacher: away ? nsA.feedback : '', score: away && nsA.grade ? nsA.grade.points + ' / ' + nsA.grade.max : '', title: title(id), approved: away, stars: st.n, starNote: st.note + (toGo < perQ ? ' · ' + toGo + ' more quest' + (toGo === 1 ? '' : 's') + ' to your next arcade ticket' : ''), color: n ? R.BRANCHES[n.branch].color : '#7b2ff7',
         xp: newDone.length === 1 ? Math.max(0, gain) : R.XP.lesson, coins: newDone.length === 1 ? Math.max(0, coinGain) : 0 });
     });
     newBadges.forEach(function (b, i) {
@@ -15940,9 +16024,11 @@ var SQ_MAPART = (function () {
   function questCards(id) {
     var Ls = L[id], cards = [{ type: 'intro' }];
     primerKeys(id).forEach(function (k) { cards.push({ type: 'primer', key: k }); });
-    Ls.steps.forEach(function (st, i) { if (!(st.stretch && accom().coreOnly)) cards.push({ type: 'step', i: i }); });
+    Ls.steps.forEach(function (st, i) { if (!st.wrap && !(st.stretch && accom().coreOnly)) cards.push({ type: 'step', i: i }); });
     Ls.quiz.forEach(function (_, i) { cards.push({ type: 'quiz', i: i }); });
     if (Ls.challenge && !accom().coreOnly) cards.push({ type: 'challenge' });
+    // "name it, save it, share it" comes last, right before turning in
+    Ls.steps.forEach(function (st, i) { if (st.wrap) cards.push({ type: 'step', i: i }); });
     cards.push({ type: 'turnin' });
     return cards;
   }
@@ -16190,7 +16276,8 @@ var SQ_MAPART = (function () {
         h += '<h2 class="p-h say">Almost there!</h2><p class="p-big say">Finish ' + (stepsLeft ? stepsLeft + ' more step' + (stepsLeft > 1 ? 's' : '') : '') + (stepsLeft && quizLeft ? ' and ' : '') + (quizLeft ? quizLeft + ' quick check' + (quizLeft > 1 ? 's' : '') : '') + ' first.</p>' +
           '<div class="p-nav">' + backBtn + '<button class="btn primary big" data-act="card" data-node="' + id + '" data-to="' + firstOpenCard(id) + '">Show me <svg class="i"><use href="#i-arrow-right"/></svg></button></div>';
       } else {
-        h += '<div class="lockzone"><div class="p-kicker">Last step!</div><h2 class="p-h say"><svg class="i"><use href="#i-send"/></svg> Turn in your quest</h2>' +
+        h += '<div class="lockzone"><div class="p-kicker">Last step!</div><h2 class="p-h say"><svg class="i"><use href="#i-send"/></svg> ' + (status === 'returned' ? 'Fix it and turn it in again' : 'Turn in your quest') + '</h2>' +
+          (status === 'returned' ? '<div class="rv-fb"><b>Your teacher says:</b><p class="say">' + esc(ns.feedback || 'Something needs fixing. Check the checklist.') + '</p>' + (ns.link ? '<a class="btn small" href="' + esc(ns.link) + '" target="scratchwin" rel="noopener"><svg class="i"><use href="#i-external"/></svg> Open my project</a>' : '') + '</div>' : '') +
           (tested(ns) ? '<div class="p-goal proof"><b>🎓 You tested out. Now prove it!</b><p class="say">' + esc(Ls.testOut.goal) + '</p></div>' : '') +
           ((tested(ns) ? Ls.testOut.spec : Ls.checklist) ? '<div class="checklist"><b class="say">Check your project has:</b>' + (tested(ns) ? Ls.testOut.spec : Ls.checklist).map(function (x, j) { return '<label class="check small-check"><input type="checkbox" data-need="checklist"' + (ns.link ? ' checked' : '') + '><span class="box"></span><span class="say">' + esc(x) + '</span></label>'; }).join('') + '</div>' : '') +
           '<p class="p-text say">' + esc(Ls.submit) + '</p>' +
@@ -18402,6 +18489,17 @@ var SQ_MAPART = (function () {
       call('classroomCourses').then(function (r) { S.gc = { courses: r.courses }; render(); }).catch(function () { t.disabled = false; t.textContent = 'Try again'; });
       return;
     }
+    if (act === 'rev-fix') {
+      // the feedback has been seen: open the project to fix (if there is a link) and go to the quest's turn-in card
+      var fid = t.getAttribute('data-node'), fns = S.me.state.nodes[fid] || {};
+      revSeenSet(fns.reviewedAt);
+      if (fns.link) { try { window.open(fns.link, 'scratchwin'); } catch (x) { } }
+      S.card = S.card || {}; delete S.card[fid];
+      closeModal();
+      if (location.hash === '#/quest/' + fid) render(); else go('#/quest/' + fid);
+      setTimeout(revNoticeCheck, 600);
+      return;
+    }
     if (act === 'card-open') { cardModal(t.getAttribute('data-id')); return; }
     if (act === 'kit-pick') { var kk = t.getAttribute('data-kind'); SQ_SOUND.play('sparkle'); buildSave(function (b) { b.kind = kk; b.must = []; }); return; }
     if (act === 'kit-change') { ask('Pick a different kind of project? Your must-have ticks for this one are cleared. Your feature cards stay.', 'Change it').then(function (ok) { if (ok) buildSave(function (b) { b.kind = ''; b.must = []; }); }); return; }
@@ -18881,7 +18979,7 @@ var SQ_MAPART = (function () {
       }).catch(function () { });
     }
   });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeModal(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !document.querySelector('.modal.must')) closeModal(); });
   document.addEventListener('toggle', function (e) {
     var d = e.target;
     if (!d.classList || !d.classList.contains('dash-sec')) return;

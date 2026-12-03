@@ -86,6 +86,7 @@ SQ_LESSONS.t2 = {
     },
     {
       title: "Save and share",
+      wrap: true,
       short: "Save your project and click Share.",
       text: "Click <b>File</b>, then <b>Save now</b>. Then click <b>Share</b> and copy the link from the address bar."
     }

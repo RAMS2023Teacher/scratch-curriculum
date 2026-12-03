@@ -89,6 +89,7 @@ SQ_LESSONS.t1 = {
     },
     {
       title: "Name it, save it, share it",
+      wrap: true,
       short: "Name your project, save it, and click Share.",
       text: "<b>1.</b> Click the title box above the code area and type a name for your project. Name it anything you like.<br><b>2.</b> Click <b>File</b>, then <b>Save now</b>.<br><b>3.</b> Click the orange <b>Share</b> button at the top. You are not sending it to a person. Share just means other people are allowed to open your project, so your teacher can see it.<br><b>4.</b> Copy the link from the address bar at the top of your browser. On the last card of this quest, you paste that link to turn it in.",
       tip: "If the Share button is grey and you cannot click it, your account email may not be confirmed yet. Tell your teacher. Never put your last name or other personal information in a project."

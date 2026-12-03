@@ -228,6 +228,20 @@ test('posted quests can be renamed, moved to a unit, re-pointed, re-dated, or re
   as(T, 'classroomPrefs', { classId, topic: 'Unit 2: Scratch', unit: '2', word: '' });
   as(T, 'classroomUpdate', { classId, tiers: [1, 3], points: { 1: 10, 3: 10 } });
 });
+test('posting explains itself when one class’s Classroom is the problem', () => {
+  // the saved topic was deleted in Classroom: posting finds or remakes it instead of failing
+  const n0 = created.coursework.length, nt = created.topics.length;
+  created.topics.splice(0, created.topics.length);
+  let r = as(T, 'classroomPost', { classId, tiers: [10] });
+  assert.ok(r.results[0].posted, 'posted even though the old topic was gone');
+  assert.strictEqual(created.coursework.length, n0 + 1); assert.strictEqual(created.topics.length, 1);
+  // the linked Classroom class is archived: one clear sentence, not "API call failed"
+  flags.archived = '111';
+  r = as(T, 'classroomPost', { classId, tiers: [9] });
+  assert.ok(r.results[0].failed && /is archived/.test(r.results[0].error) && /Restore it in Classroom/.test(r.results[0].error), r.results[0].error);
+  flags.archived = '';
+  assert.ok(as(T, 'classroomPost', { classId, tiers: [9] }).results[0].posted);
+});
 test('send grades: approved quests get full points on the student’s own Classroom submission; nothing else is touched', () => {
   const q1 = created.coursework.find(w => w.id === as(T, 'teacherData').classes.find(c => c.id === classId).posted[1].id);
   assert.throws(() => as('maya.lopez@school.org', 'classroomGrades', { classId }), /Teachers only/);
@@ -416,13 +430,19 @@ test('pacing: no clicking through steps, no rapid guessing, and steps go in orde
   later(9);
   as(A2, 'toggleStep', { node: 't1', idx: 1, value: true });
   as(A2, 'toggleStep', { node: 't1', idx: 1, value: false }); // undo is always allowed
-  for (let i = 1; i < ctx.SQ_LESSONS.t1.steps.length; i++) { later(21); as(A2, 'toggleStep', { node: 't1', idx: i, value: true }); }
+  // the save-and-share step comes after the quick checks: it is refused until they are done
+  const wrapI = ctx.SQ_LESSONS.t1.steps.findIndex(x => x.wrap);
+  for (let i = 1; i < ctx.SQ_LESSONS.t1.steps.length; i++) { if (i === wrapI) continue; later(21); as(A2, 'toggleStep', { node: 't1', idx: i, value: true }); }
+  later(21);
+  assert.throws(() => as(A2, 'toggleStep', { node: 't1', idx: wrapI, value: true }), /Do the quick check first/);
   assert.strictEqual(as(A2, 'answerQuiz', { node: 't1', q: 0, choice: wrong }).correct, false);
   assert.throws(() => as(A2, 'answerQuiz', { node: 't1', q: 0, choice: quiz.answer }), /reread/);
   assert.throws(() => as(A2, 'answerQuiz', { node: 't1', q: 0, choice: wrong2 }), /reread/);
   later(9);
   assert.strictEqual(as(A2, 'answerQuiz', { node: 't1', q: 0, choice: quiz.answer }).correct, true);
   assert.strictEqual(as(T, 'teacherData').students.find(x => x.email === A2).state.nodes.t1.quiz[0].tries, 2, 'blocked guesses do not count as tries');
+  later(9); as(A2, 'answerQuiz', { node: 't1', q: 1, choice: ctx.SQ_LESSONS.t1.quiz[1].answer });
+  later(21); assert.ok(as(A2, 'toggleStep', { node: 't1', idx: wrapI, value: true }).student.state.nodes.t1.steps[wrapI], 'after the quick checks, the share step works');
   // the tick box: when the class requires it, "I did it!" needs the box ticked
   as(T, 'updateClass', { id: classId, patch: { stepSec: 0, stepCheck: true } });
   as(A2, 'toggleStep', { node: 't1', idx: 2, value: false });

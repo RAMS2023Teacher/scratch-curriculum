@@ -87,6 +87,7 @@ SQ_LESSONS.m2 = {
     },
     {
       title: "Save and share",
+      wrap: true,
       short: "Save and share both projects.",
       text: "Click the green flag in each project one more time to test. Save and share your workshop project and your updated branch project. Paste the workshop link."
     }

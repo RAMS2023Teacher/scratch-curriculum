@@ -156,6 +156,9 @@ var SQ_RULES = (function () {
   }
 
   // Core steps are required to turn in; "stretch" steps are optional.
+  // A "wrap" step (name it, save it, share it) is a core step that comes AFTER the quick checks and the
+  // challenge, right before turning in. buildSteps = the core steps that come before the quick checks.
+  function buildSteps(L) { var out = []; (L.steps || []).forEach(function (st, i) { if (!st.stretch && !st.wrap) out.push(i); }); return out; }
   function coreSteps(L) { var out = []; (L.steps || []).forEach(function (st, i) { if (!st.stretch) out.push(i); }); return out; }
   function lessonOf(id) { return (typeof SQ_LESSONS !== 'undefined' && SQ_LESSONS[id]) || { steps: [], quiz: [] }; }
 
@@ -238,6 +241,6 @@ var SQ_RULES = (function () {
     XP: XP, POINTS: POINTS, isProject: isProject, tierIsProject: tierIsProject, BADGES: BADGES, TEACHER_BADGES: TEACHER_BADGES, BADGE: BADGE,
     xpForLevel: xpForLevel, levelFor: levelFor, rankFor: rankFor,
     newState: newState, nodeState: nodeState, isDone: isDone, prereqsMet: prereqsMet,
-    nodeStatus: nodeStatus, profile: profile, currentNode: currentNode, coreSteps: coreSteps
+    nodeStatus: nodeStatus, profile: profile, currentNode: currentNode, coreSteps: coreSteps, buildSteps: buildSteps
   };
 })();

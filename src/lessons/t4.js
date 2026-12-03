@@ -79,6 +79,7 @@ SQ_LESSONS.t4 = {
     },
     {
       title: "Save and share",
+      wrap: true,
       short: "Save your maze and click Share.",
       text: "Click <b>File</b>, then <b>Save now</b>. Click <b>Share</b> and copy the link."
     }

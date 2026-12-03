@@ -63,7 +63,7 @@
     var m = document.createElement('div');
     m.className = 'modal-wrap';
     m.innerHTML = '<div class="modal ' + (cls || '') + '" role="dialog" aria-modal="true"><button class="modal-x" data-act="close-modal" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>' + html + '</div>';
-    m.addEventListener('click', function (e) { if (e.target === m) closeModal(); });
+    m.addEventListener('click', function (e) { if (e.target === m && !/\bmust\b/.test(cls || '')) closeModal(); });
     document.body.appendChild(m);
     var f = m.querySelector('input,textarea,button:not(.modal-x)');
     if (f) f.focus();
@@ -119,6 +119,42 @@
     if (ns.challenge) { n++; got.push('bonus challenge'); }
     return { n: n, note: 'Stars: ' + got.join(' · ') };
   }
+  // ---- "Your teacher looked at your work": interrupts the student wherever they are.
+  // Approved work gets the celebration with the teacher's words and score. Sent-back work gets a screen
+  // the student must answer: it shows the feedback and a button that goes back to the project to fix it.
+  function revSeenKey() { return 'sq-rev-seen-' + (S.me ? S.me.email : ''); }
+  function revSeenGet() { try { var v = +localStorage.getItem(revSeenKey()); return v || Date.now() - 3 * 864e5; } catch (e) { return S.revSeenMem || 0; } }
+  function revSeenSet(t) { if (!t || t <= revSeenGet()) return; S.revSeenMem = t; try { localStorage.setItem(revSeenKey(), String(t)); } catch (e) { } }
+  function revSig() { var n = (S.me && S.me.state.nodes) || {}; return Object.keys(n).sort().map(function (id) { return id + ':' + n[id].status + ':' + (n[id].reviewedAt || 0); }).join(','); }
+  function revNoticeCheck() {
+    if (!S.me || isTeacher() && route()[0] === 't' || S.arcRun || document.querySelector('.modal-wrap, .fx-wrap')) return;
+    var seen = revSeenGet(), nodes = S.me.state.nodes || {};
+    var back = Object.keys(nodes).filter(function (id) { return nodes[id].status === 'returned' && (nodes[id].reviewedAt || 0) > seen && L[id]; })
+      .sort(function (a, b) { return nodes[a].reviewedAt - nodes[b].reviewedAt; })[0];
+    if (!back) return;
+    var ns = nodes[back];
+    SQ_SOUND.play('doorbell');
+    modal('<div class="rev-note"><div class="rv-ico">↩️</div><h2>Your teacher sent this back</h2><p class="rv-quest">' + SQ_ICONS.branch(R.NODE[back].branch) + ' <b>' + esc(title(back)) + '</b></p>' +
+      '<div class="rv-fb"><b>Your teacher says:</b><p>' + esc(ns.feedback || 'Something needs fixing. Check the checklist, then turn it in again.') + '</p></div>' +
+      '<p class="small muted">This is not a bad grade. Fix it, then turn it in again.</p>' +
+      '<button class="btn primary big" data-act="rev-fix" data-node="' + back + '"><svg class="i"><use href="#i-undo"/></svg> Go back to my project</button></div>', 'must');
+  }
+  // students with work waiting for review ask now and then whether it has been looked at
+  setInterval(function () {
+    if (!S.me || document.hidden || (isTeacher() && route()[0] === 't')) return;
+    revNoticeCheck();
+    var n = S.me.state.nodes || {}, waiting = Object.keys(n).some(function (id) { return n[id].status === 'submitted'; });
+    if (!waiting || S.revAsking || Date.now() - (S.revAsked || 0) < 30000) return;
+    S.revAsking = true; S.revAsked = Date.now();
+    API.call('myReviews', { sig: revSig() }).then(function (res) {
+      S.revAsking = false;
+      if (!res || res.same || !res.student) return;
+      var before = prof(); S.me = res.student;
+      celebrate(before, S.me.profile, null, true);
+      if (!document.querySelector('.modal-wrap') && !S.arcRun) { var y = window.scrollY; S.keepScroll = true; render(); window.scrollTo(0, y); }
+      revNoticeCheck();
+    }).catch(function () { S.revAsking = false; });
+  }, 5000);
   function celebrate(before, after, el, away) {
     if (!before || !after) return;
     var gain = after.xp - before.xp, coinGain = (after.coinsEarned || 0) - (before.coinsEarned || 0);
@@ -132,7 +168,9 @@
       var st = questStars(id), n = R.NODE[id];
       if (shown++ >= MAX) return toast('<svg class="i"><use href="#i-check"/></svg> <b>Quest complete:</b> ' + esc(title(id)), 't-badge');
       var perQ = Math.max(1, ((S.cls && S.cls.arcade) || {}).questsPerTicket || 1), toGo = perQ - (Object.keys(after.done || {}).length % perQ);
-      SQ_FX.quest({ title: title(id), approved: away, stars: st.n, starNote: st.note + (toGo < perQ ? ' · ' + toGo + ' more quest' + (toGo === 1 ? '' : 's') + ' to your next arcade ticket' : ''), color: n ? R.BRANCHES[n.branch].color : '#7b2ff7',
+      var nsA = (S.me.state.nodes || {})[id] || {};
+      revSeenSet(nsA.reviewedAt);
+      SQ_FX.quest({ teacher: away ? nsA.feedback : '', score: away && nsA.grade ? nsA.grade.points + ' / ' + nsA.grade.max : '', title: title(id), approved: away, stars: st.n, starNote: st.note + (toGo < perQ ? ' · ' + toGo + ' more quest' + (toGo === 1 ? '' : 's') + ' to your next arcade ticket' : ''), color: n ? R.BRANCHES[n.branch].color : '#7b2ff7',
         xp: newDone.length === 1 ? Math.max(0, gain) : R.XP.lesson, coins: newDone.length === 1 ? Math.max(0, coinGain) : 0 });
     });
     newBadges.forEach(function (b, i) {
@@ -628,9 +666,11 @@
   function questCards(id) {
     var Ls = L[id], cards = [{ type: 'intro' }];
     primerKeys(id).forEach(function (k) { cards.push({ type: 'primer', key: k }); });
-    Ls.steps.forEach(function (st, i) { if (!(st.stretch && accom().coreOnly)) cards.push({ type: 'step', i: i }); });
+    Ls.steps.forEach(function (st, i) { if (!st.wrap && !(st.stretch && accom().coreOnly)) cards.push({ type: 'step', i: i }); });
     Ls.quiz.forEach(function (_, i) { cards.push({ type: 'quiz', i: i }); });
     if (Ls.challenge && !accom().coreOnly) cards.push({ type: 'challenge' });
+    // "name it, save it, share it" comes last, right before turning in
+    Ls.steps.forEach(function (st, i) { if (st.wrap) cards.push({ type: 'step', i: i }); });
     cards.push({ type: 'turnin' });
     return cards;
   }
@@ -878,7 +918,8 @@
         h += '<h2 class="p-h say">Almost there!</h2><p class="p-big say">Finish ' + (stepsLeft ? stepsLeft + ' more step' + (stepsLeft > 1 ? 's' : '') : '') + (stepsLeft && quizLeft ? ' and ' : '') + (quizLeft ? quizLeft + ' quick check' + (quizLeft > 1 ? 's' : '') : '') + ' first.</p>' +
           '<div class="p-nav">' + backBtn + '<button class="btn primary big" data-act="card" data-node="' + id + '" data-to="' + firstOpenCard(id) + '">Show me <svg class="i"><use href="#i-arrow-right"/></svg></button></div>';
       } else {
-        h += '<div class="lockzone"><div class="p-kicker">Last step!</div><h2 class="p-h say"><svg class="i"><use href="#i-send"/></svg> Turn in your quest</h2>' +
+        h += '<div class="lockzone"><div class="p-kicker">Last step!</div><h2 class="p-h say"><svg class="i"><use href="#i-send"/></svg> ' + (status === 'returned' ? 'Fix it and turn it in again' : 'Turn in your quest') + '</h2>' +
+          (status === 'returned' ? '<div class="rv-fb"><b>Your teacher says:</b><p class="say">' + esc(ns.feedback || 'Something needs fixing. Check the checklist.') + '</p>' + (ns.link ? '<a class="btn small" href="' + esc(ns.link) + '" target="scratchwin" rel="noopener"><svg class="i"><use href="#i-external"/></svg> Open my project</a>' : '') + '</div>' : '') +
           (tested(ns) ? '<div class="p-goal proof"><b>🎓 You tested out. Now prove it!</b><p class="say">' + esc(Ls.testOut.goal) + '</p></div>' : '') +
           ((tested(ns) ? Ls.testOut.spec : Ls.checklist) ? '<div class="checklist"><b class="say">Check your project has:</b>' + (tested(ns) ? Ls.testOut.spec : Ls.checklist).map(function (x, j) { return '<label class="check small-check"><input type="checkbox" data-need="checklist"' + (ns.link ? ' checked' : '') + '><span class="box"></span><span class="say">' + esc(x) + '</span></label>'; }).join('') + '</div>' : '') +
           '<p class="p-text say">' + esc(Ls.submit) + '</p>' +
@@ -3090,6 +3131,17 @@
       call('classroomCourses').then(function (r) { S.gc = { courses: r.courses }; render(); }).catch(function () { t.disabled = false; t.textContent = 'Try again'; });
       return;
     }
+    if (act === 'rev-fix') {
+      // the feedback has been seen: open the project to fix (if there is a link) and go to the quest's turn-in card
+      var fid = t.getAttribute('data-node'), fns = S.me.state.nodes[fid] || {};
+      revSeenSet(fns.reviewedAt);
+      if (fns.link) { try { window.open(fns.link, 'scratchwin'); } catch (x) { } }
+      S.card = S.card || {}; delete S.card[fid];
+      closeModal();
+      if (location.hash === '#/quest/' + fid) render(); else go('#/quest/' + fid);
+      setTimeout(revNoticeCheck, 600);
+      return;
+    }
     if (act === 'card-open') { cardModal(t.getAttribute('data-id')); return; }
     if (act === 'kit-pick') { var kk = t.getAttribute('data-kind'); SQ_SOUND.play('sparkle'); buildSave(function (b) { b.kind = kk; b.must = []; }); return; }
     if (act === 'kit-change') { ask('Pick a different kind of project? Your must-have ticks for this one are cleared. Your feature cards stay.', 'Change it').then(function (ok) { if (ok) buildSave(function (b) { b.kind = ''; b.must = []; }); }); return; }
@@ -3569,7 +3621,7 @@
       }).catch(function () { });
     }
   });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeModal(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !document.querySelector('.modal.must')) closeModal(); });
   document.addEventListener('toggle', function (e) {
     var d = e.target;
     if (!d.classList || !d.classList.contains('dash-sec')) return;

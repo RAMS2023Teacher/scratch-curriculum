@@ -84,6 +84,7 @@ SQ_LESSONS.t3 = {
     },
     {
       title: "Save and share",
+      wrap: true,
       short: "Check your loops, then save and share.",
       text: "Make sure your project has at least one <b>repeat</b> and one <b>forever</b>, and your own painted sprite. Click <b>File</b>, then <b>Save now</b>. Click <b>Share</b> and copy the link."
     }

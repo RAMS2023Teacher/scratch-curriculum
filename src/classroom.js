@@ -33,12 +33,23 @@ function SQ_CLASSROOM(store, gc) {
     var d = x.split('-').map(Number), at = new Date(d[0], d[1] - 1, d[2], 23, 59);
     return { text: x, dueDate: { year: at.getUTCFullYear(), month: at.getUTCMonth() + 1, day: at.getUTCDate() }, dueTime: { hours: at.getUTCHours(), minutes: at.getUTCMinutes() } };
   }
+  // Why Google refuses everything for this class: the linked Classroom class is archived, gone, or not yours
+  function courseProblem(cls) {
+    if (!gc.courseInfo) return '';
+    var c = gc.courseInfo(cls.courseId);
+    if (c.state === 'ACTIVE') return '';
+    if (c.state === 'ARCHIVED') return 'The Classroom class “' + (c.name || cls.courseName) + '” is archived, so Google won’t take new assignments. Restore it in Classroom (Archived classes → Restore), or unlink this class and link it to the right Classroom class.';
+    if (c.state === 'PROVISIONED' || c.state === 'DECLINED') return 'The Classroom class “' + (c.name || cls.courseName) + '” has not been accepted yet. Open Classroom and accept it, then post again.';
+    if (c.state === 'UNREACHABLE') return 'Scratch Quest can’t open the Classroom class linked to “' + cls.name + '” (it may have been deleted, or you are no longer a teacher in it). Unlink this class and link it again. Google said: ' + (c.error || 'no details');
+    return 'The Classroom class “' + (c.name || cls.courseName) + '” is ' + String(c.state).toLowerCase() + ', so Google won’t take assignments.';
+  }
   // Google's refusals, in words a teacher can act on
   function gcFail(e, what) {
     var m = String(e && e.message || e);
     if (/^OUTSIDE/.test(m)) return what + ': Google won’t let Scratch Quest change this one because it wasn’t posted from Scratch Quest. Change it in Classroom.';
     if (/^GONE/.test(m)) return what + ': it was deleted in Classroom. Tick it and post it again.';
     if (/^REFUSED/.test(m)) return what + ': Google refused the change (“Precondition check failed”). This happens when a due date is in the past or Classroom has locked that field. Pick a later date, or use Replace to post a fresh copy.';
+    if (/precondition/i.test(m)) return what + ': Google refused it (“Precondition check failed”). Check that the Classroom class is not archived and the due date is not in the past.';
     return what + ': ' + m.replace(/^Google Classroom error: /, '').slice(0, 160);
   }
   // A class's posting defaults, so the form is filled in the same way next time
@@ -352,12 +363,15 @@ function SQ_CLASSROOM(store, gc) {
       var unit = args.unit === undefined ? (cls.gcUnit || '') : clean(args.unit, 6);
       var word = args.word === undefined ? (cls.gcWord === undefined ? 'Quest' : cls.gcWord) : clean(args.word, 20);
       // topicName is the Classroom topic topicId points to (the saved default can change before posting)
-      if (!cls.topicId || (cls.topicName === undefined ? cls.gcTopic : cls.topicName) !== topic) { cls.topicId = gc.ensureTopic(cls.courseId, topic); }
+      // Look the topic up fresh every time: a saved topic that was deleted in Classroom, or that belongs to a
+      // different Classroom class, makes Google refuse every post for this class.
+      try { cls.topicId = gc.ensureTopic(cls.courseId, topic); }
+      catch (e) { err(courseProblem(cls) || gcFail(e, 'The topic “' + topic + '”')); }
       cls.topicName = topic;
       cls.gcTopic = topic; cls.gcUnit = unit; cls.gcWord = word;
       store.saveClass(cls);
       var label = function (t) { return (word ? word + ' ' : '') + (unit ? unit + '.' : '') + t; };
-      var results = [];
+      var results = [], courseWhy;
       tiers.sort(function (a, b) { return a - b; }).forEach(function (t) {
         // already posted: post again only if the assignment was deleted in Classroom (or the teacher asked to repost)
         if (cls.posted[t] && !args.repost) {
@@ -383,7 +397,7 @@ function SQ_CLASSROOM(store, gc) {
         if (due) { cw.dueDate = due.dueDate; cw.dueTime = due.dueTime; }
         var made;
         try { made = gc.createCourseWork(cls.courseId, cw); }
-        catch (e) { results.push({ tier: t, failed: true, error: gcFail(e, 'Quest ' + t) }); return; }
+        catch (e) { results.push({ tier: t, failed: true, error: courseWhy === undefined ? (courseWhy = courseProblem(cls)) || gcFail(e, 'Quest ' + t) : courseWhy || gcFail(e, 'Quest ' + t) }); return; }
         cls.posted[t] = { id: made.id, link: made.link || '', state: state, at: now(), points: pts, due: due ? due.text : '' };
         results.push({ tier: t, posted: true, link: made.link || '' });
       });

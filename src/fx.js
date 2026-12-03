@@ -110,6 +110,8 @@ var SQ_FX = (function () {
           '<div class="fx-stamp"><span>Complete</span></div><h2 class="fx-title">' + esc(o.title) + '</h2>' +
           '<div class="fx-stars">' + [0, 1, 2].map(function (i) { return '<span class="fx-star' + (i < stars ? ' on' : '') + '" style="--i:' + i + '">' + STAR + '</span>'; }).join('') + '</div>' +
           '<div class="fx-starnote">' + esc(o.starNote || '') + '</div>' +
+          (o.score ? '<div class="fx-score">Score: <b>' + esc(o.score) + '</b></div>' : '') +
+          (o.teacher ? '<div class="fx-teacher"><b>Your teacher says:</b> ' + esc(o.teacher) + '</div>' : '') +
           '<div class="fx-gains"><span class="fx-gain xp">+<b data-n="' + (o.xp || 0) + '">0</b> XP</span>' + (o.coins ? '<span class="fx-gain cn"><span class="coin"></span>+<b data-n="' + o.coins + '">0</b></span>' : '') + '</div>',
         after: function (w) {
           play('stamp', 250); play('fanfare', 520);

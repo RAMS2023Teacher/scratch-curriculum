@@ -178,6 +178,7 @@ var SQ_API = (function () {
       var w = DEMO_CW[id] = DEMO_CW[id] || { maxPoints: 10, state: 'PUBLISHED', subs: {} };
       return fakeClassroom.listStudents(courseId).map(function (p) { var s = w.subs[p.userId] || {}; return { id: 's-' + p.userId, userId: p.userId, state: s.state || 'CREATED', assignedGrade: s.grade }; });
     },
+    courseInfo: function () { return { state: 'ACTIVE', name: 'Demo' }; },
     patchCourseWork: function (courseId, id, body, mask) {
       var w = DEMO_CW[id]; if (!w) throw new Error('GONE: this assignment was deleted in Classroom');
       if (mask.indexOf('maxPoints') >= 0) w.maxPoints = body.maxPoints;

@@ -1738,3 +1738,14 @@ kbd { display: inline-block; padding: 0 6px; border-radius: 5px; border: 1px sol
 .gc-fails { margin: 8px 0; padding-left: 20px; }
 .gc-fails li { margin: 6px 0; }
 .gc-upd-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 4px 12px; max-height: 260px; overflow: auto; margin: 6px 0 12px; }
+
+/* "your teacher looked at your work" */
+.modal.must .modal-x { display: none; }
+.rev-note { text-align: center; }
+.rev-note .rv-ico { font-size: 3rem; line-height: 1; }
+.rev-note h2 { margin: 6px 0; }
+.rv-quest { margin: 0 0 10px; }
+.rv-fb { text-align: left; background: #fff3c4; color: #4a3200; border-radius: 12px; padding: 12px 16px; margin: 10px 0; }
+.rv-fb p { margin: 4px 0 0; font-size: 1.1rem; font-weight: 700; }
+.fx-teacher { background: rgba(255, 255, 255, .16); border-radius: 12px; padding: 10px 14px; margin: 10px auto 0; max-width: 460px; color: #fff; text-align: left; }
+.fx-score { margin-top: 8px; font-weight: 800; font-size: 1.15rem; color: #ffd60a; }

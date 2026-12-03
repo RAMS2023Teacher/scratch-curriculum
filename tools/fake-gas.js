@@ -77,6 +77,7 @@ const ctx = {
   Classroom: {
     Courses: {
       list: (q) => { assert.strictEqual(q.teacherId, 'me'); return { courses: COURSES }; },
+      get: (id) => { const c = COURSES.find(x => String(x.id) === String(id)); if (!c) throw new Error('Requested entity was not found.'); return Object.assign({ courseState: flags.archived === String(id) ? 'ARCHIVED' : 'ACTIVE' }, c); },
       Students: {
         // paginate one student per page to exercise nextPageToken handling
         list: (courseId, q) => { const all = (ROSTER[courseId] || []).map(x => Object.assign({ userId: 'u-' + ((x.profile || {}).emailAddress || 'hidden') }, x)); const i = q.pageToken ? Number(q.pageToken) : 0; return { students: all.slice(i, i + 1), nextPageToken: i + 1 < all.length ? String(i + 1) : undefined }; }
@@ -86,7 +87,7 @@ const ctx = {
         create: (body, courseId) => { const t = { courseId, name: body.name, topicId: 'topic' + (created.topics.length + 1) }; created.topics.push(t); return t; }
       },
       CourseWork: {
-        create: (cw, courseId) => { const id = 'cw' + (created.cwSeq = (created.cwSeq || 0) + 1); created.coursework.push(Object.assign({ courseId, id }, cw)); return { id, alternateLink: 'https://classroom.google.com/c/' + courseId + '/a/' + id }; },
+        create: (cw, courseId) => { if (flags.archived === String(courseId)) throw new Error('API call to classroom.courses.courseWork.create failed with error: Precondition check failed.'); if (cw.topicId && !created.topics.some(t => t.topicId === cw.topicId)) throw new Error('API call to classroom.courses.courseWork.create failed with error: Requested entity was not found.'); const id = 'cw' + (created.cwSeq = (created.cwSeq || 0) + 1); created.coursework.push(Object.assign({ courseId, id }, cw)); return { id, alternateLink: 'https://classroom.google.com/c/' + courseId + '/a/' + id }; },
         patch: (body, courseId, id, q) => { const w = created.coursework.find(c => c.id === id); if (!w) throw new Error('Requested entity was not found.'); if (flags.refuse) throw new Error('API call to classroom.courses.courseWork.patch failed with error: Precondition check failed.'); if (flags.foreignWork) throw new Error('@ProjectPermissionDenied The Developer Console project is not permitted to make this request.'); q.updateMask.split(',').forEach(k => { if (body[k] === undefined) delete w[k]; else w[k] = body[k]; }); return w; },
         remove: (courseId, id) => { const i = created.coursework.findIndex(c => c.id === id); if (i < 0) throw new Error('Requested entity was not found.'); if (flags.foreignWork) throw new Error('@ProjectPermissionDenied The Developer Console project is not permitted to make this request.'); created.coursework.splice(i, 1); },
         get: (courseId, id) => { const w = created.coursework.find(c => c.id === id); if (!w) throw new Error('not found'); return w; },

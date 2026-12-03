@@ -70,7 +70,7 @@ function setup() {
 
 var CLASSROOM_ACTIONS_ = { classroomCourses: 1, classroomImport: 1, classroomPost: 1, classroomUnlink: 1, classroomRestore: 1, classroomGrades: 1, classroomPrefs: 1, classroomCheck: 1, classroomSetDue: 1, classroomUpdate: 1, classroomReplace: 1 };
 var NO_LOCK_ = { translate: 1, reportBug: 1, askHelp: 0, classroomGrades: 1 };
-var READ_ONLY_ = { bootstrap: 1, classView: 1, teacherData: 1, classroomCourses: 1, lessons: 1, classScreen: 1, arcade: 1, arcadeBoardFor: 1, myHelp: 1, helpList: 1, bugList: 1, pendingReviews: 1 };
+var READ_ONLY_ = { bootstrap: 1, classView: 1, teacherData: 1, classroomCourses: 1, lessons: 1, classScreen: 1, arcade: 1, arcadeBoardFor: 1, myReviews: 1, myHelp: 1, helpList: 1, bugList: 1, pendingReviews: 1 };
 
 /** Single entry point used by the web page: google.script.run.api(action, args). */
 function api(action, args) {
@@ -165,8 +165,14 @@ function classroomAdapter_() {
     },
     createCourseWork: function (courseId, cw) {
       return call(function () {
-        var made = Classroom.Courses.CourseWork.create(cw, courseId);
-        return { id: made.id, link: made.alternateLink || '' };
+        var made;
+        try { made = Classroom.Courses.CourseWork.create(cw, courseId); }
+        catch (e) {
+          // a topic that was deleted in Classroom makes the whole post fail: post without it rather than not at all
+          if (cw.topicId && /topic|precondition|not ?found|invalid/i.test(String(e && e.message || e))) { var c2 = {}; for (var k in cw) if (k !== 'topicId') c2[k] = cw[k]; made = Classroom.Courses.CourseWork.create(c2, courseId); made.noTopic = true; }
+          else throw e;
+        }
+        return { id: made.id, link: made.alternateLink || '', noTopic: !!made.noTopic };
       });
     },
     appUrl: function () {
@@ -186,6 +192,11 @@ function classroomAdapter_() {
         return all(function (t) { return Classroom.Courses.CourseWork.StudentSubmissions.list(courseId, cwId, { pageSize: 100, pageToken: t }); }, 'studentSubmissions')
           .map(function (s) { return { id: s.id, userId: String(s.userId), state: s.state || '', assignedGrade: s.assignedGrade, draftGrade: s.draftGrade }; });
       });
+    },
+    // the linked course as Google sees it now (to explain why posting was refused)
+    courseInfo: function (courseId) {
+      try { var c = Classroom.Courses.get(courseId); return { state: c.courseState || '', name: c.name || '' }; }
+      catch (e) { return { state: 'UNREACHABLE', name: '', error: String(e && e.message || e).slice(0, 200) }; }
     },
     // change fields of an assignment this app posted (title, topicId, maxPoints, dueDate+dueTime)
     patchCourseWork: function (courseId, cwId, body, mask) {

@@ -267,6 +267,7 @@ function SQ_SERVICE(store) {
           var earlier = R.coreSteps(L).filter(function (j) { return j < i && !ns.steps[j]; });
           if (earlier.length) err('Do the steps in order. Go back to step ' + (R.coreSteps(L).indexOf(earlier[0]) + 1) + ' first.');
         }
+        if (w.cls.inOrder !== false && L.steps[i].wrap && L.quiz.some(function (_, q) { return !(ns.quiz[q] && ns.quiz[q].correct); })) err('Do the quick check first. Saving and sharing comes right before you turn in.');
         if (w.cls.stepCheck && !args.confirmed) err('Tick the box to say you did this step in Scratch first.');
         var wait = (w.cls.stepSec || 0) * 1000 - (now() - (st.state.paceAt || 0));
         if (wait > 0) err('Slow down! Do the step in Scratch first. You can tap "I did it!" in ' + Math.ceil(wait / 1000) + ' seconds.');
@@ -286,7 +287,7 @@ function SQ_SERVICE(store) {
       var correct = Number(args.choice) === Q.answer;
       if (!r.correct && !user.isTeacher) {
         var qcls = classDefaults(findClass(st.classId) || {});
-        if (qcls.inOrder !== false && R.coreSteps(L).some(function (j) { return !ns.steps[j]; })) err('Finish the steps before the quick check.');
+        if (qcls.inOrder !== false && R.buildSteps(L).some(function (j) { return !ns.steps[j]; })) err('Finish the steps before the quick check.');
         // no rapid guessing: after a wrong answer there is a short wait
         var qwait = (qcls.quizWait || 0) * 1000 - (now() - (r.wrongAt || 0));
         if (qwait > 0) err('Take a moment to reread. You can answer again in ' + Math.ceil(qwait / 1000) + ' seconds.');
@@ -347,6 +348,12 @@ function SQ_SERVICE(store) {
       var st = requireStudent(user);
       store.helpPut(memberId(st.email), null);
       return { help: { open: false } };
+    },
+    // A student waiting for a review asks "anything new?". The answer is tiny unless a quest's status changed.
+    myReviews: function (user, args) {
+      var st = requireStudent(user);
+      var sig = Object.keys(st.state.nodes || {}).sort().map(function (id) { return id + ':' + st.state.nodes[id].status + ':' + (st.state.nodes[id].reviewedAt || 0); }).join(',');
+      return sig === String((args || {}).sig || '') ? { same: true } : { sig: sig, student: selfView(st) };
     },
     myHelp: function (user) {
       var st = requireStudent(user), h = store.helpAll()[memberId(st.email)];
@@ -823,8 +830,10 @@ function SQ_SERVICE(store) {
       var raceQ = (args.quest && SQ_LESSONS[args.quest]) ? args.quest
         : ((sc0.raceQuest && SQ_LESSONS[sc0.raceQuest] ? sc0.raceQuest : null) || (sc0.focus || []).filter(function (id) { return SQ_LESSONS[id]; })[0] || Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; })[0] || 't1');
       var RL = SQ_LESSONS[raceQ], core = R.coreSteps(RL);
-      var stations = [{ key: 'start', label: 'Start' }].concat(core.map(function (i, j) { return { key: 's' + j, label: RL.steps[i].title }; }))
-        .concat([{ key: 'check', label: 'Quick check' }, { key: 'turnin', label: 'Turn in' }, { key: 'finish', label: 'Finish!' }]);
+      var build = R.buildSteps(RL), wraps = core.filter(function (i) { return build.indexOf(i) < 0; });
+      var stKey = function (i) { return { key: 's' + core.indexOf(i), label: RL.steps[i].title }; };
+      var stations = [{ key: 'start', label: 'Start' }].concat(build.map(stKey)).concat([{ key: 'check', label: 'Quick check' }]).concat(wraps.map(stKey))
+        .concat([{ key: 'turnin', label: 'Turn in' }, { key: 'finish', label: 'Finish!' }]);
       var others = [];
       studs.forEach(function (s, k) {
         var m = members[k], ns = s.state.nodes[raceQ];
@@ -834,9 +843,10 @@ function SQ_SERVICE(store) {
         else if (m.current === raceQ || (ns && ns.touched)) {
           stage = 'start';
           if (ns && ns.touched) {
-            var next = core.filter(function (i) { return !ns.steps[i]; })[0];
+            var next = build.filter(function (i) { return !ns.steps[i]; })[0], nextWrap = wraps.filter(function (i) { return !ns.steps[i]; })[0];
             if (next !== undefined) stage = core.indexOf(next) === 0 && !core.some(function (i) { return ns.steps[i]; }) && !Object.keys(ns.quiz || {}).length ? 'start' : 's' + core.indexOf(next);
             else if (RL.quiz.some(function (q, qi) { return !(ns.quiz[qi] && ns.quiz[qi].correct); })) stage = 'check';
+            else if (nextWrap !== undefined) stage = 's' + core.indexOf(nextWrap);
             else stage = 'turnin';
           }
         }
