@@ -349,6 +349,12 @@ function SQ_SERVICE(store) {
       store.helpPut(memberId(st.email), null);
       return { help: { open: false } };
     },
+    // The student pressed "Go back to my project" on a sent-back quest: they have seen the feedback.
+    ackReview: function (user, args) {
+      var st = requireStudent(user), ns = (st.state.nodes || {})[args.node];
+      if (ns && ns.status === 'returned' && !ns.ackAt) { ns.ackAt = now(); store.saveStudent(st); }
+      return { ok: true };
+    },
     // A student waiting for a review asks "anything new?". The answer is tiny unless a quest's status changed.
     myReviews: function (user, args) {
       var st = requireStudent(user);
@@ -729,6 +735,7 @@ function SQ_SERVICE(store) {
       ns.feedback = clean(args.feedback, 600);
       // the score out of the quest's points (what Send grades puts in Classroom); none for sent-back work
       var mx = questMax(findClass(st.classId) || {}, args.node);
+      delete ns.ackAt; // a new review has not been seen yet
       if (args.approve) ns.grade = { points: args.score === undefined || args.score === null || args.score === '' ? mx : Math.max(0, Math.min(mx, Math.round(Number(args.score) * 2) / 2 || 0)), max: mx };
       else delete ns.grade;
       ns.reviewedAt = now();

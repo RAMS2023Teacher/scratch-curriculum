@@ -122,15 +122,17 @@
   // ---- "Your teacher looked at your work": interrupts the student wherever they are.
   // Approved work gets the celebration with the teacher's words and score. Sent-back work gets a screen
   // the student must answer: it shows the feedback and a button that goes back to the project to fix it.
-  function revSeenKey() { return 'sq-rev-seen-' + (S.me ? S.me.email : ''); }
-  function revSeenGet() { try { var v = +localStorage.getItem(revSeenKey()); return v || Date.now() - 3 * 864e5; } catch (e) { return S.revSeenMem || 0; } }
-  function revSeenSet(t) { if (!t || t <= revSeenGet()) return; S.revSeenMem = t; try { localStorage.setItem(revSeenKey(), String(t)); } catch (e) { } }
+  // work the teacher sent back that this student has not fixed yet (oldest first)
+  function sentBack() {
+    var n = (S.me && S.me.state.nodes) || {};
+    return Object.keys(n).filter(function (id) { return n[id].status === 'returned' && L[id]; }).sort(function (a, b) { return (n[a].reviewedAt || 0) - (n[b].reviewedAt || 0); });
+  }
   function revSig() { var n = (S.me && S.me.state.nodes) || {}; return Object.keys(n).sort().map(function (id) { return id + ':' + n[id].status + ':' + (n[id].reviewedAt || 0); }).join(','); }
+  // The interrupt. A sent-back quest shows until the student presses the button (that is saved with their
+  // work on the server, so it follows them to any Chromebook and can't be missed by a timing accident).
   function revNoticeCheck() {
-    if (!S.me || isTeacher() && route()[0] === 't' || S.arcRun || document.querySelector('.modal-wrap, .fx-wrap')) return;
-    var seen = revSeenGet(), nodes = S.me.state.nodes || {};
-    var back = Object.keys(nodes).filter(function (id) { return nodes[id].status === 'returned' && (nodes[id].reviewedAt || 0) > seen && L[id]; })
-      .sort(function (a, b) { return nodes[a].reviewedAt - nodes[b].reviewedAt; })[0];
+    if (!S.me || (isTeacher() && route()[0] === 't') || S.arcRun || document.querySelector('.modal-wrap, .fx-wrap')) return;
+    var nodes = S.me.state.nodes || {}, back = sentBack().filter(function (id) { return !nodes[id].ackAt; })[0];
     if (!back) return;
     var ns = nodes[back];
     SQ_SOUND.play('doorbell');
@@ -139,12 +141,18 @@
       '<p class="small muted">This is not a bad grade. Fix it, then turn it in again.</p>' +
       '<button class="btn primary big" data-act="rev-fix" data-node="' + back + '"><svg class="i"><use href="#i-undo"/></svg> Go back to my project</button></div>', 'must');
   }
-  // students with work waiting for review ask now and then whether it has been looked at
-  setInterval(function () {
-    if (!S.me || document.hidden || (isTeacher() && route()[0] === 't')) return;
-    revNoticeCheck();
+  // a bar on every page until the sent-back work is turned in again
+  function fixBar() {
+    if (!S.me || (isTeacher() && route()[0] === 't')) return '';
+    var ids = sentBack(), r = route();
+    if (!ids.length || (r[0] === 'quest' && r[1] === ids[0] && ids.length === 1)) return '';
+    return '<div class="fix-bar" role="status"><span>↩️ <b>Your teacher sent ' + (ids.length === 1 ? esc(title(ids[0])) : ids.length + ' quests') + ' back.</b> Fix it and turn it in again.</span><a class="btn small" href="#/quest/' + ids[0] + '">Fix it now</a></div>';
+  }
+  function revAsk(force) {
+    if (!S.me || S.revAsking || (isTeacher() && route()[0] === 't')) return;
     var n = S.me.state.nodes || {}, waiting = Object.keys(n).some(function (id) { return n[id].status === 'submitted'; });
-    if (!waiting || S.revAsking || Date.now() - (S.revAsked || 0) < 30000) return;
+    // ask every 30 seconds while work is waiting for review; every 3 minutes otherwise (a teacher can also reopen or send back later)
+    if (!force && Date.now() - (S.revAsked || 0) < (waiting ? 30000 : 180000)) return;
     S.revAsking = true; S.revAsked = Date.now();
     API.call('myReviews', { sig: revSig() }).then(function (res) {
       S.revAsking = false;
@@ -154,7 +162,21 @@
       if (!document.querySelector('.modal-wrap') && !S.arcRun) { var y = window.scrollY; S.keepScroll = true; render(); window.scrollTo(0, y); }
       revNoticeCheck();
     }).catch(function () { S.revAsking = false; });
+  }
+  setInterval(function () {
+    if (!S.me || document.hidden) return;
+    staleCheck(); revNoticeCheck(); revAsk(false);
   }, 5000);
+  // coming back to the tab (from Scratch) checks straight away
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && S.me) { revNoticeCheck(); if (Date.now() - (S.revAsked || 0) > 8000) revAsk(true); } });
+  // An old page left open after an update: ask for one refresh, so every student has the current version
+  function staleCheck() {
+    if (S.staleShown || !window.SQ_SERVER_BUILD || typeof SQ_BUILD === 'undefined' || window.SQ_SERVER_BUILD === SQ_BUILD) return;
+    if (S.arcRun || document.querySelector('.modal-wrap, .fx-wrap')) return;
+    S.staleShown = true;
+    modal('<div class="rev-note"><div class="rv-ico">✨</div><h2>Scratch Quest has an update</h2><p>Your work is saved. Refresh to get the newest version.</p>' +
+      (window.SQ_APP_URL ? '<a class="btn primary big" href="' + esc(window.SQ_APP_URL) + '" target="_top">Refresh now</a>' : '<p><b>Press the reload button ⟳ at the top of your browser.</b></p>') + '</div>', 'must');
+  }
   function celebrate(before, after, el, away) {
     if (!before || !after) return;
     var gain = after.xp - before.xp, coinGain = (after.coinsEarned || 0) - (before.coinsEarned || 0);
@@ -169,7 +191,6 @@
       if (shown++ >= MAX) return toast('<svg class="i"><use href="#i-check"/></svg> <b>Quest complete:</b> ' + esc(title(id)), 't-badge');
       var perQ = Math.max(1, ((S.cls && S.cls.arcade) || {}).questsPerTicket || 1), toGo = perQ - (Object.keys(after.done || {}).length % perQ);
       var nsA = (S.me.state.nodes || {})[id] || {};
-      revSeenSet(nsA.reviewedAt);
       SQ_FX.quest({ teacher: away ? nsA.feedback : '', score: away && nsA.grade ? nsA.grade.points + ' / ' + nsA.grade.max : '', title: title(id), approved: away, stars: st.n, starNote: st.note + (toGo < perQ ? ' · ' + toGo + ' more quest' + (toGo === 1 ? '' : 's') + ' to your next arcade ticket' : ''), color: n ? R.BRANCHES[n.branch].color : '#7b2ff7',
         xp: newDone.length === 1 ? Math.max(0, gain) : R.XP.lesson, coins: newDone.length === 1 ? Math.max(0, coinGain) : 0 });
     });
@@ -330,7 +351,7 @@
     else if (r[0] === 'class') body = viewClass();
     else if (r[0] === 'arcade') body = viewArcade();
     else body = viewMap();
-    $app.innerHTML = header() + '<main>' + body + '</main>';
+    $app.innerHTML = header() + fixBar() + '<main>' + body + '</main>';
     afterRender(r);
   }
   function afterRender(r) {
@@ -1975,11 +1996,21 @@
     var h = '<div class="t-head"><div><h1><svg class="i"><use href="#i-inbox"/></svg> Review queue</h1>' + classPicker() + '</div>' +
       (canGrade ? '<a class="btn" href="#/t/classroom"><svg class="i"><use href="#i-send"/></svg> Send grades to Classroom</a>' : '') + '</div>';
     h += '<div id="rv-status" class="rv-status" role="status"></div>';
-    if (!list.length) return h + '<div class="card center"><h2>All caught up! <svg class="i"><use href="#i-sparkles"/></svg></h2><p class="muted">Turned-in quests appear here. Approve them to award the quest XP and unlock the next quest.</p></div>';
+    var backs = [];
+    (S.teacher ? S.teacher.students : []).forEach(function (st) {
+      if (S.tClass && st.classId !== S.tClass) return;
+      Object.keys(st.state.nodes).forEach(function (id) { var x = st.state.nodes[id]; if (x.status === 'returned' && R.NODE[id]) backs.push({ s: st, id: id, ns: x }); });
+    });
+    var backHTML = backs.length ? '<details class="card rv-backs"' + (backs.some(function (x) { return !x.ns.ackAt; }) ? ' open' : '') + '><summary><b>↩️ Sent back, not fixed yet: ' + backs.length + '</b> <span class="muted small">' + backs.filter(function (x) { return !x.ns.ackAt; }).length + ' have not seen it yet</span></summary><ul class="wiz-list">' +
+      backs.sort(function (a, b) { return (a.ns.ackAt ? 1 : 0) - (b.ns.ackAt ? 1 : 0) || (a.ns.reviewedAt || 0) - (b.ns.reviewedAt || 0); }).map(function (x) {
+        return '<li><span><b>' + esc(x.s.name) + '</b> · Quest ' + R.NODE[x.id].tier + ' ' + esc(title(x.id)) + (x.ns.feedback ? '<div class="small muted">“' + esc(x.ns.feedback) + '”</div>' : '') + '</span>' +
+          '<span class="chip' + (x.ns.ackAt ? ' gold' : '') + '">' + (x.ns.ackAt ? '✓ saw it ' + ago(x.ns.ackAt) : 'not seen yet · sent ' + ago(x.ns.reviewedAt)) + '</span></li>';
+      }).join('') + '</ul><p class="small muted">A student sees a screen they must answer the next time Scratch Quest is open, and a red bar stays on every page until they turn it in again.</p></details>' : '';
+    if (!list.length) return h + backHTML + '<div class="card center"><h2>All caught up! <svg class="i"><use href="#i-sparkles"/></svg></h2><p class="muted">Turned-in quests appear here. Approve them to award the quest XP and unlock the next quest.</p></div>';
     h += '<div class="rv-bar"><b id="rv-count">' + revCountText(list.length) + '</b><span class="muted small">Keys: <kbd>A</kbd> approve · <kbd>S</kbd> send back · <kbd>→</kbd> skip</span></div>';
     h += '<div id="rv-stage">' + gradeCard(list[0], false) + (list[1] ? gradeCard(list[1], true) : '') + '</div>';
     h += '<div id="rv-next" class="rv-next">' + revUpNext(list) + '</div>';
-    return h;
+    return h + backHTML;
   }
   // a quest's points for the class being reviewed (as posted to Classroom, else the class's lesson or project points)
   function questMaxUI(id) {
@@ -3134,7 +3165,8 @@
     if (act === 'rev-fix') {
       // the feedback has been seen: open the project to fix (if there is a link) and go to the quest's turn-in card
       var fid = t.getAttribute('data-node'), fns = S.me.state.nodes[fid] || {};
-      revSeenSet(fns.reviewedAt);
+      fns.ackAt = Date.now();
+      API.call('ackReview', { node: fid }).catch(function () { });
       if (fns.link) { try { window.open(fns.link, 'scratchwin'); } catch (x) { } }
       S.card = S.card || {}; delete S.card[fid];
       closeModal();

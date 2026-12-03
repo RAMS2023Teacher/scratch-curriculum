@@ -743,6 +743,28 @@ test('Quest Wizards: students ask, only the teacher makes Wizards and awards the
   as(T, 'updateClass', { id: cid, patch: { wizards: false } });
   assert.throws(() => as('ada@school.org', 'setWizard', { on: true }), /turned off/);
 });
+test('sent-back work stays unseen until the student answers it, and a new send-back is unseen again', () => {
+  const cid = as('ben@school.org', 'bootstrap').cls.id;
+  as(T, 'updateClass', { id: cid, patch: { requireApproval: true, stepSec: 0, quizWait: 0, inOrder: false, wizards: true } });
+  const L1 = ctx.SQ_LESSONS.t1, C = 'cy@school.org';
+  L1.steps.forEach((_, i) => as(C, 'toggleStep', { node: 't1', idx: i, value: true }));
+  L1.quiz.forEach((q, i) => as(C, 'answerQuiz', { node: 't1', q: i, choice: q.answer }));
+  as(C, 'submitLesson', { node: 't1', link: 'https://scratch.mit.edu/projects/3' });
+  const sig0 = as(C, 'myReviews', {}).sig;
+  assert.ok(as(C, 'myReviews', { sig: sig0 }).same, 'nothing new: a tiny answer');
+  as(T, 'review', { email: C, node: 't1', approve: false, feedback: 'Add a glide.' });
+  const r = as(C, 'myReviews', { sig: sig0 });
+  assert.strictEqual(r.student.state.nodes.t1.status, 'returned'); assert.ok(!r.student.state.nodes.t1.ackAt);
+  assert.ok(r.build, 'the answer carries the server build, so an old open page can ask for a refresh');
+  as(C, 'ackReview', { node: 't1' });
+  assert.ok(as(C, 'bootstrap').student.state.nodes.t1.ackAt > 0);
+  assert.ok(as(T, 'teacherData').students.find(x => x.email === C).state.nodes.t1.ackAt > 0, 'the teacher can see it was seen');
+  // turned in again and sent back again: unseen again
+  as(C, 'submitLesson', { node: 't1', link: 'https://scratch.mit.edu/projects/3' });
+  as(T, 'reviewMany', { items: [{ email: C, node: 't1', approve: false, feedback: 'Almost. Share it.' }] });
+  assert.ok(!as(C, 'bootstrap').student.state.nodes.t1.ackAt);
+  as(T, 'reopen', { email: C, node: 't1' }); // leave Cy's quest open for the next test
+});
 test('Build Kit: the plan is saved and cleaned on the server', () => {
   const r = as('ada@school.org', 'saveBuild', { build: { kind: 'game', must: [true, false, 'x', true], cards: { 'arrow-move': 1, score: 0, '<bad>': 1, timer: 'yes' }, junk: 1 } });
   assert.deepStrictEqual(JSON.parse(JSON.stringify(r.student.state.build)), { kind: 'game', must: [true, false, true, true], cards: { 'arrow-move': 1, score: 0, timer: 1 } });

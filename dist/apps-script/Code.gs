@@ -23,6 +23,7 @@ var TEACHER_EMAILS = [
 // The page is split into several HTML files (filled in by build.js). The server checks they exist;
 // the page itself checks each one loaded to the end (see the end of Index).
 var PAGE_PARTS_ = ["Styles","Shots","Engine"];
+var BUILD_ = '2026-12-03T17:05'; // the same stamp is inside the page; a page with an older one asks the student to refresh
 var PART_CACHE_ = {};
 function part_(name) {
   if (!(name in PART_CACHE_)) {
@@ -95,7 +96,11 @@ function api(action, args) {
   if (!Object.prototype.hasOwnProperty.call(handler, action) || typeof handler[action] !== 'function') throw new Error('Unknown action: ' + action);
   if (action === 'teacherData' && user.isTeacher) maybeBackup_(db_());
   // Reads, translation and bug reports don't take the write lock, so they never hold up students' saves
-  if (READ_ONLY_[action] || NO_LOCK_[action]) return handler[action](user, args || {});
+  if (READ_ONLY_[action] || NO_LOCK_[action]) {
+    var out = handler[action](user, args || {});
+    if ((action === 'bootstrap' || action === 'myReviews') && out) { out.build = BUILD_; if (action === 'bootstrap') { try { out.appUrl = ScriptApp.getService().getUrl() || ''; } catch (e) { } } }
+    return out;
+  }
   var lock = LockService.getScriptLock();
   try { lock.waitLock(25000); }
   catch (e) { throw new Error('BUSY: Scratch Quest is very busy right now. Your work is safe. Trying again...'); }

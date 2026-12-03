@@ -16,7 +16,7 @@ var SQ_API = (function () {
     var raw = function (action, args) {
       return new Promise(function (resolve, reject) {
         google.script.run
-          .withSuccessHandler(resolve)
+          .withSuccessHandler(function (r) { if (r && r.build) { window.SQ_SERVER_BUILD = r.build; if (r.appUrl) window.SQ_APP_URL = r.appUrl; } resolve(r); })
           .withFailureHandler(function (e) { reject(new Error((e && e.message) || String(e))); })
           .api(action, args || {});
       });

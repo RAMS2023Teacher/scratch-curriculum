@@ -1749,3 +1749,8 @@ kbd { display: inline-block; padding: 0 6px; border-radius: 5px; border: 1px sol
 .rv-fb p { margin: 4px 0 0; font-size: 1.1rem; font-weight: 700; }
 .fx-teacher { background: rgba(255, 255, 255, .16); border-radius: 12px; padding: 10px 14px; margin: 10px auto 0; max-width: 460px; color: #fff; text-align: left; }
 .fx-score { margin-top: 8px; font-weight: 800; font-size: 1.15rem; color: #ffd60a; }
+
+.fix-bar { display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; padding: 10px 16px; background: #b4232c; color: #fff; font-weight: 700; }
+.fix-bar .btn { background: #fff; color: #7e1418; border: 0; }
+.rv-backs { margin-top: 16px; }
+.rv-backs summary { cursor: pointer; }

@@ -1759,6 +1759,11 @@ kbd { display: inline-block; padding: 0 6px; border-radius: 5px; border: 1px sol
 .fx-teacher { background: rgba(255, 255, 255, .16); border-radius: 12px; padding: 10px 14px; margin: 10px auto 0; max-width: 460px; color: #fff; text-align: left; }
 .fx-score { margin-top: 8px; font-weight: 800; font-size: 1.15rem; color: #ffd60a; }
 
+.fix-bar { display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; padding: 10px 16px; background: #b4232c; color: #fff; font-weight: 700; }
+.fix-bar .btn { background: #fff; color: #7e1418; border: 0; }
+.rv-backs { margin-top: 16px; }
+.rv-backs summary { cursor: pointer; }
+
 </style>
 </head>
 <body>
@@ -12640,6 +12645,12 @@ function SQ_SERVICE(store) {
       store.helpPut(memberId(st.email), null);
       return { help: { open: false } };
     },
+    // The student pressed "Go back to my project" on a sent-back quest: they have seen the feedback.
+    ackReview: function (user, args) {
+      var st = requireStudent(user), ns = (st.state.nodes || {})[args.node];
+      if (ns && ns.status === 'returned' && !ns.ackAt) { ns.ackAt = now(); store.saveStudent(st); }
+      return { ok: true };
+    },
     // A student waiting for a review asks "anything new?". The answer is tiny unless a quest's status changed.
     myReviews: function (user, args) {
       var st = requireStudent(user);
@@ -13020,6 +13031,7 @@ function SQ_SERVICE(store) {
       ns.feedback = clean(args.feedback, 600);
       // the score out of the quest's points (what Send grades puts in Classroom); none for sent-back work
       var mx = questMax(findClass(st.classId) || {}, args.node);
+      delete ns.ackAt; // a new review has not been seen yet
       if (args.approve) ns.grade = { points: args.score === undefined || args.score === null || args.score === '' ? mx : Math.max(0, Math.min(mx, Math.round(Number(args.score) * 2) / 2 || 0)), max: mx };
       else delete ns.grade;
       ns.reviewedAt = now();
@@ -14215,7 +14227,7 @@ var SQ_API = (function () {
     var raw = function (action, args) {
       return new Promise(function (resolve, reject) {
         google.script.run
-          .withSuccessHandler(resolve)
+          .withSuccessHandler(function (r) { if (r && r.build) { window.SQ_SERVER_BUILD = r.build; if (r.appUrl) window.SQ_APP_URL = r.appUrl; } resolve(r); })
           .withFailureHandler(function (e) { reject(new Error((e && e.message) || String(e))); })
           .api(action, args || {});
       });
@@ -14563,7 +14575,7 @@ var SQ_SOUND = (function () {
 })();
 
 
-var SQ_BUILD = "2026-12-03T16:41";
+var SQ_BUILD = "2026-12-03T17:05";
 var SQ_BLOCKS_PT = {"commands":{"MOTION_MOVESTEPS":"mova %1 passos","MOTION_TURNRIGHT":"gire @turnRight %1 graus","MOTION_TURNLEFT":"gire @turnLeft %1 graus","MOTION_POINTINDIRECTION":"aponte para a direção %1","MOTION_POINTTOWARDS":"aponte para %1","MOTION_GOTOXY":"vá para x: %1 y: %2","MOTION_GOTO":"vá para %1","MOTION_GLIDESECSTOXY":"deslize por %1 segs. até x: %2 y: %3","MOTION_GLIDETO":"deslize por %1 segs. até %2","MOTION_CHANGEXBY":"adicione %1 a x","MOTION_SETX":"mude x para %1","MOTION_CHANGEYBY":"adicione %1 a y","MOTION_SETY":"mude y para %1","MOTION_SETROTATIONSTYLE":"defina o estilo de rotação para %1","LOOKS_SAYFORSECS":"diga %1 por %2 segundos","LOOKS_SAY":"diga %1","LOOKS_THINKFORSECS":"pense %1 por %2 segundos","LOOKS_THINK":"pense %1","LOOKS_SHOW":"mostre","LOOKS_HIDE":"esconda","LOOKS_SWITCHCOSTUMETO":"mude para a fantasia %1","LOOKS_NEXTCOSTUME":"próxima fantasia","LOOKS_NEXTBACKDROP_BLOCK":"próximo cenário","LOOKS_SWITCHBACKDROPTO":"mude para o cenário %1","LOOKS_SWITCHBACKDROPTOANDWAIT":"mude para o cenário %1 e espere","LOOKS_CHANGEEFFECTBY":"mude %2 ao efeito %1","LOOKS_SETEFFECTTO":"defina o efeito %1 como %2","LOOKS_CLEARGRAPHICEFFECTS":"remova os efeitos gráficos","LOOKS_CHANGESIZEBY":"mude %1 no tamanho","LOOKS_SETSIZETO":"defina o tamanho como %1 %","LOOKS_GOTOFRONTBACK":"vá para a camada %1","LOOKS_GOFORWARDBACKWARDLAYERS":"vá para %1 %2 camadas","SOUND_PLAY":"toque o som %1","SOUND_CHANGEEFFECTBY":"mude  %2 no efeito %1","SOUND_SETEFFECTO":"mude o efeito %1 para %2","SOUND_CLEAREFFECTS":"remova os efeitos sonoros","SOUND_PLAYUNTILDONE":"toque o som %1 até o fim","SOUND_STOPALLSOUNDS":"pare todos os sons","music.playDrumForBeats":"toque instrumento %1 por %2 batidas","music.restForBeats":"pausa por %1 batidas","music.playNoteForBeats":"toque a nota %1 por %2 batidas","music.setInstrument":"mudar instrumento para %1","SOUND_CHANGEVOLUMEBY":"mude volume em %1","SOUND_SETVOLUMETO":"mude o volume para %1%","music.changeTempo":"alterar ritmo por %1","music.setTempo":"ajuste ritmo para %1","pen.clear":"apague tudo","pen.stamp":"carimbe","pen.penDown":"use a caneta","pen.penUp":"levante a caneta","pen.setColor":"mude a cor da caneta para %1","pen.changeHue":"adicione %1 a cor da caneta","pen.setColorParam":"mude %1 da caneta para %2","pen.changeColorParam":"adicione %2 %1 da caneta","pen.setHue":"mude a cor da caneta para %1","pen.changeShade":"adicione %1 a tonalidade da caneta","pen.setShade":"mude a tonalidade da caneta para %1","pen.changeSize":"adicione %1 ao tamanho da caneta","pen.setSize":"mude o tamanho da caneta para %1","EVENT_WHENFLAGCLICKED":"quando @greenFlag for clicado","EVENT_WHENKEYPRESSED":"quando a tecla %1 for pressionada","EVENT_WHENTHISSPRITECLICKED":"quando este ator for clicado","EVENT_WHENSTAGECLICKED":"quando o palco for clicado","EVENT_WHENBACKDROPSWITCHESTO":"quando o cenário mudar para %1","EVENT_WHENGREATERTHAN":"quando %1 > %2","EVENT_WHENBROADCASTRECEIVED":"quando eu receber %1","EVENT_BROADCAST":"transmita %1","EVENT_BROADCASTANDWAIT":"transmita %1 e espere","CONTROL_WAIT":"espere %1 seg","CONTROL_REPEAT":"repita %1 vezes","CONTROL_FOREVER":"sempre","CONTROL_IF":"se %1 então","CONTROL_WAITUNTIL":"espere até que %1","CONTROL_REPEATUNTIL":"repita até que %1","CONTROL_STOP":"pare %1","CONTROL_STARTASCLONE":"quando eu começar como um clone","CONTROL_CREATECLONEOF":"crie clone de %1","CONTROL_DELETETHISCLONE":"apague este clone","SENSING_ASKANDWAIT":"pergunte %1 e espere","videoSensing.videoToggle":"mude vídeo para %1","videoSensing.setVideoTransparency":"ajuste transparência do vídeo para %1","videoSensing.whenMotionGreaterThan":"quando detectar sensor de vídeo > %1","SENSING_RESETTIMER":"zere o cronômetro","DATA_SETVARIABLETO":"mude %1 para %2","DATA_CHANGEVARIABLEBY":"adicione %2 a %1","DATA_SHOWVARIABLE":"mostre a variável %1","DATA_HIDEVARIABLE":"esconda a variável %1","DATA_ADDTOLIST":"adicione %1 a %2","DATA_DELETEOFLIST":"apague %1 de %2","DATA_DELETEALLOFLIST":"apague todos os itens de %1","MOTION_IFONEDGEBOUNCE":"se tocar na borda, volte","DATA_INSERTATLIST":"insira %1 na posição %2 de %3","DATA_REPLACEITEMOFLIST":"substitua o item %1 de %2 por %3","DATA_SHOWLIST":"mostre a lista %1","DATA_HIDELIST":"esconda a lista %1","SENSING_OF_XPOSITION":"posição x","SENSING_OF_YPOSITION":"posição y","SENSING_OF_DIRECTION":"direção","SENSING_OF_COSTUMENUMBER":"n° da fantasia","LOOKS_COSTUMENUMBERNAME":"fantasia %1","SENSING_OF_SIZE":"tamanho","SENSING_OF_BACKDROPNAME":"nome do cenário","LOOKS_BACKDROPNUMBERNAME":"cenário %1","SENSING_OF_BACKDROPNUMBER":"n° do cenário","SOUND_VOLUME":"volume","music.getTempo":"ritmo","SENSING_TOUCHINGOBJECT":"tocando em %1?","SENSING_TOUCHINGCOLOR":"tocando na cor %1?","SENSING_COLORISTOUCHINGCOLOR":"a cor %1 está tocando na cor %2?","SENSING_DISTANCETO":"distância até %1","SENSING_ANSWER":"resposta","SENSING_KEYPRESSED":"tecla %1 pressionada?","SENSING_MOUSEDOWN":"mouse pressionado?","SENSING_MOUSEX":"posição x do mouse","SENSING_MOUSEY":"posição y do mouse","SENSING_SETDRAGMODE":"defina modo de arrasto para %1","SENSING_LOUDNESS":"ruído","videoSensing.videoOn":"vídeo %1 para %2","SENSING_TIMER":"cronômetro","SENSING_OF":"%1 de %2","SENSING_CURRENT":"%1 atual","SENSING_DAYSSINCE2000":"número de dias desde 2000","SENSING_USERNAME":"nome de usuário","OPERATORS_ADD":"%1 + %2","OPERATORS_SUBTRACT":"%1 - %2","OPERATORS_MULTIPLY":"%1 * %2","OPERATORS_DIVIDE":"%1 / %2","OPERATORS_RANDOM":"número aleatório entre %1 e %2","OPERATORS_LT":"%1 < %2","OPERATORS_EQUALS":"%1 = %2","OPERATORS_GT":"%1 > %2","OPERATORS_AND":"%1 e %2","OPERATORS_OR":"%1 ou %2","OPERATORS_NOT":"não %1","OPERATORS_JOIN":"junte %1 com %2","OPERATORS_LETTEROF":"letra %1 de %2","OPERATORS_LENGTH":"tamanho de %1","OPERATORS_MOD":"resto de %1 por %2","OPERATORS_ROUND":"arredondamento de %1","OPERATORS_MATHOP":"%1 de %2","OPERATORS_CONTAINS":"%1 contém %2?","DATA_ITEMOFLIST":"item %1 de %2","DATA_ITEMNUMOFLIST":"item # de %1 em %2","DATA_LENGTHOFLIST":"tamanho de %1","DATA_LISTCONTAINSITEM":"%1 contém %2?","CONTROL_ELSE":"senão","SENSING_USERID":"id do usuário","SENSING_LOUD":"alto?","text2speech.speakAndWaitBlock":"falar %1","text2speech.setVoiceBlock":"defina a voz para %1","text2speech.setLanguageBlock":"defina o idioma como %1","translate.translateBlock":"traduza %1 para %2","translate.viewerLanguage":"idioma","makeymakey.whenKeyPressed":"quando a tecla %1 for pressionada","makeymakey.whenKeysPressedInOrder":"quando %1 forem pressionados em ordem","microbit.whenButtonPressed":"quando o botão %1 for pressionado","microbit.isButtonPressed":"botão %1 pressionado?","microbit.whenGesture":"quando %1","microbit.displaySymbol":"exiba %1","microbit.displayText":"exiba o texto %1","microbit.clearDisplay":"limpe a tela","microbit.whenTilted":"quando inclinado para %1","microbit.isTilted":"inclinado para %1?","microbit.tiltAngle":"ângulo de inclinação para %1","microbit.whenPinConnected":"quando o pino %1 for conectado","ev3.motorTurnClockwise":"gire o motor %1 nesse sentido por %2 segundos","ev3.motorTurnCounterClockwise":"gire o motor %1 naquele sentido por %2 segundos","ev3.motorSetPower":"defina potência do motor %1 em %2 %","ev3.getMotorPosition":"posição do motor %1","ev3.whenButtonPressed":"quando botão %1 for pressionado","ev3.whenDistanceLessThan":"quando distância < %1","ev3.whenBrightnessLessThan":"quando brilho < %1","ev3.buttonPressed":"botão %1 pressionado?","ev3.getDistance":"distância","ev3.getBrightness":"brilho","ev3.beepNote":"som de bip %1 por %2 segundos","wedo2.motorOn":"ligue o motor %1","wedo2.motorOff":"desligue o motor %1","wedo2.startMotorPower":"defina a potência de %1 como %2","wedo2.setMotorDirection":"defina a direção de %1 como %2","wedo2.whenDistance":"quando distância %1 %2","wedo2.getDistance":"distância","wedo2.motorOnFor":"ligue o motor %1 por %2 segundos","wedo2.setLightHue":"defina a cor como %1","wedo2.playNoteFor":"toque a nota %1 por %2 segundos","wedo2.whenTilted":"quando inclinado para %1","wedo2.isTilted":"inclinado para %1?","wedo2.getTiltAngle":"ângulo de inclinação %1","gdxfor.whenGesture":"quando %1","gdxfor.whenForcePushedOrPulled":"quando o sensor de força estiver sendo %1","gdxfor.getForce":"força","gdxfor.whenTilted":"quando inclinado para %1","gdxfor.isTilted":"inclinado para %1?","gdxfor.getTilt":"ângulo de inclinação para %1","gdxfor.isFreeFalling":"caindo?","gdxfor.getSpin":"velocidade de rotação %1","gdxfor.getAcceleration":"aceleração %1","boost.motorOnFor":"ligue o motor %1 por %2 segundos","boost.motorOnForRotation":"ligue o motor %1 por %2 rotações","boost.motorOn":"ligue o motor %1","boost.motorOff":"desligue o motor %1","boost.setMotorPower":"mude a velocidade do motor %1 para %2 %","boost.setMotorDirection":"mude a direção do motor %1 para %2","boost.getMotorPosition":"posição do motor %1","boost.whenColor":"quando um bloco %1 for visto","boost.seeingColor":"vendo bloco %1?","boost.whenTilted":"quando inclinado para %1","boost.getTiltAngle":"ângulo de inclinação %1","boost.setLightHue":"defina a cor como %1"},"dropdowns":{},"ignorelt":[],"soundEffects":["tom","balanço esquerda/direita"],"microbitWhen":["mover","agitar","pular"],"osis":["outros scripts no ator"],"definePrefix":["defina"],"defineSuffix":[],"palette":{"Motion":"Movimento","Looks":"Aparência","Sound":"Som","Events":"Eventos","Control":"Controle","Sensing":"Sensores","Operators":"Operadores","Variables":"Variáveis","My Blocks":"Meus Blocos"},"math":["módulo","arredondamento para baixo de","arredondamento para cima de","raiz quadrada","sen","cos","tg","arcsen","arccos","arctg","ln","logaritmo","e elevado à","10 elevado à"],"aliases":{},"name":"Português Brasileiro","percentTranslated":100};
 
 /* Scratch Quest — page translation for students (Brazilian Portuguese).
@@ -15486,15 +15498,17 @@ var SQ_MAPART = (function () {
   // ---- "Your teacher looked at your work": interrupts the student wherever they are.
   // Approved work gets the celebration with the teacher's words and score. Sent-back work gets a screen
   // the student must answer: it shows the feedback and a button that goes back to the project to fix it.
-  function revSeenKey() { return 'sq-rev-seen-' + (S.me ? S.me.email : ''); }
-  function revSeenGet() { try { var v = +localStorage.getItem(revSeenKey()); return v || Date.now() - 3 * 864e5; } catch (e) { return S.revSeenMem || 0; } }
-  function revSeenSet(t) { if (!t || t <= revSeenGet()) return; S.revSeenMem = t; try { localStorage.setItem(revSeenKey(), String(t)); } catch (e) { } }
+  // work the teacher sent back that this student has not fixed yet (oldest first)
+  function sentBack() {
+    var n = (S.me && S.me.state.nodes) || {};
+    return Object.keys(n).filter(function (id) { return n[id].status === 'returned' && L[id]; }).sort(function (a, b) { return (n[a].reviewedAt || 0) - (n[b].reviewedAt || 0); });
+  }
   function revSig() { var n = (S.me && S.me.state.nodes) || {}; return Object.keys(n).sort().map(function (id) { return id + ':' + n[id].status + ':' + (n[id].reviewedAt || 0); }).join(','); }
+  // The interrupt. A sent-back quest shows until the student presses the button (that is saved with their
+  // work on the server, so it follows them to any Chromebook and can't be missed by a timing accident).
   function revNoticeCheck() {
-    if (!S.me || isTeacher() && route()[0] === 't' || S.arcRun || document.querySelector('.modal-wrap, .fx-wrap')) return;
-    var seen = revSeenGet(), nodes = S.me.state.nodes || {};
-    var back = Object.keys(nodes).filter(function (id) { return nodes[id].status === 'returned' && (nodes[id].reviewedAt || 0) > seen && L[id]; })
-      .sort(function (a, b) { return nodes[a].reviewedAt - nodes[b].reviewedAt; })[0];
+    if (!S.me || (isTeacher() && route()[0] === 't') || S.arcRun || document.querySelector('.modal-wrap, .fx-wrap')) return;
+    var nodes = S.me.state.nodes || {}, back = sentBack().filter(function (id) { return !nodes[id].ackAt; })[0];
     if (!back) return;
     var ns = nodes[back];
     SQ_SOUND.play('doorbell');
@@ -15503,12 +15517,18 @@ var SQ_MAPART = (function () {
       '<p class="small muted">This is not a bad grade. Fix it, then turn it in again.</p>' +
       '<button class="btn primary big" data-act="rev-fix" data-node="' + back + '"><svg class="i"><use href="#i-undo"/></svg> Go back to my project</button></div>', 'must');
   }
-  // students with work waiting for review ask now and then whether it has been looked at
-  setInterval(function () {
-    if (!S.me || document.hidden || (isTeacher() && route()[0] === 't')) return;
-    revNoticeCheck();
+  // a bar on every page until the sent-back work is turned in again
+  function fixBar() {
+    if (!S.me || (isTeacher() && route()[0] === 't')) return '';
+    var ids = sentBack(), r = route();
+    if (!ids.length || (r[0] === 'quest' && r[1] === ids[0] && ids.length === 1)) return '';
+    return '<div class="fix-bar" role="status"><span>↩️ <b>Your teacher sent ' + (ids.length === 1 ? esc(title(ids[0])) : ids.length + ' quests') + ' back.</b> Fix it and turn it in again.</span><a class="btn small" href="#/quest/' + ids[0] + '">Fix it now</a></div>';
+  }
+  function revAsk(force) {
+    if (!S.me || S.revAsking || (isTeacher() && route()[0] === 't')) return;
     var n = S.me.state.nodes || {}, waiting = Object.keys(n).some(function (id) { return n[id].status === 'submitted'; });
-    if (!waiting || S.revAsking || Date.now() - (S.revAsked || 0) < 30000) return;
+    // ask every 30 seconds while work is waiting for review; every 3 minutes otherwise (a teacher can also reopen or send back later)
+    if (!force && Date.now() - (S.revAsked || 0) < (waiting ? 30000 : 180000)) return;
     S.revAsking = true; S.revAsked = Date.now();
     API.call('myReviews', { sig: revSig() }).then(function (res) {
       S.revAsking = false;
@@ -15518,7 +15538,21 @@ var SQ_MAPART = (function () {
       if (!document.querySelector('.modal-wrap') && !S.arcRun) { var y = window.scrollY; S.keepScroll = true; render(); window.scrollTo(0, y); }
       revNoticeCheck();
     }).catch(function () { S.revAsking = false; });
+  }
+  setInterval(function () {
+    if (!S.me || document.hidden) return;
+    staleCheck(); revNoticeCheck(); revAsk(false);
   }, 5000);
+  // coming back to the tab (from Scratch) checks straight away
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && S.me) { revNoticeCheck(); if (Date.now() - (S.revAsked || 0) > 8000) revAsk(true); } });
+  // An old page left open after an update: ask for one refresh, so every student has the current version
+  function staleCheck() {
+    if (S.staleShown || !window.SQ_SERVER_BUILD || typeof SQ_BUILD === 'undefined' || window.SQ_SERVER_BUILD === SQ_BUILD) return;
+    if (S.arcRun || document.querySelector('.modal-wrap, .fx-wrap')) return;
+    S.staleShown = true;
+    modal('<div class="rev-note"><div class="rv-ico">✨</div><h2>Scratch Quest has an update</h2><p>Your work is saved. Refresh to get the newest version.</p>' +
+      (window.SQ_APP_URL ? '<a class="btn primary big" href="' + esc(window.SQ_APP_URL) + '" target="_top">Refresh now</a>' : '<p><b>Press the reload button ⟳ at the top of your browser.</b></p>') + '</div>', 'must');
+  }
   function celebrate(before, after, el, away) {
     if (!before || !after) return;
     var gain = after.xp - before.xp, coinGain = (after.coinsEarned || 0) - (before.coinsEarned || 0);
@@ -15533,7 +15567,6 @@ var SQ_MAPART = (function () {
       if (shown++ >= MAX) return toast('<svg class="i"><use href="#i-check"/></svg> <b>Quest complete:</b> ' + esc(title(id)), 't-badge');
       var perQ = Math.max(1, ((S.cls && S.cls.arcade) || {}).questsPerTicket || 1), toGo = perQ - (Object.keys(after.done || {}).length % perQ);
       var nsA = (S.me.state.nodes || {})[id] || {};
-      revSeenSet(nsA.reviewedAt);
       SQ_FX.quest({ teacher: away ? nsA.feedback : '', score: away && nsA.grade ? nsA.grade.points + ' / ' + nsA.grade.max : '', title: title(id), approved: away, stars: st.n, starNote: st.note + (toGo < perQ ? ' · ' + toGo + ' more quest' + (toGo === 1 ? '' : 's') + ' to your next arcade ticket' : ''), color: n ? R.BRANCHES[n.branch].color : '#7b2ff7',
         xp: newDone.length === 1 ? Math.max(0, gain) : R.XP.lesson, coins: newDone.length === 1 ? Math.max(0, coinGain) : 0 });
     });
@@ -15694,7 +15727,7 @@ var SQ_MAPART = (function () {
     else if (r[0] === 'class') body = viewClass();
     else if (r[0] === 'arcade') body = viewArcade();
     else body = viewMap();
-    $app.innerHTML = header() + '<main>' + body + '</main>';
+    $app.innerHTML = header() + fixBar() + '<main>' + body + '</main>';
     afterRender(r);
   }
   function afterRender(r) {
@@ -17339,11 +17372,21 @@ var SQ_MAPART = (function () {
     var h = '<div class="t-head"><div><h1><svg class="i"><use href="#i-inbox"/></svg> Review queue</h1>' + classPicker() + '</div>' +
       (canGrade ? '<a class="btn" href="#/t/classroom"><svg class="i"><use href="#i-send"/></svg> Send grades to Classroom</a>' : '') + '</div>';
     h += '<div id="rv-status" class="rv-status" role="status"></div>';
-    if (!list.length) return h + '<div class="card center"><h2>All caught up! <svg class="i"><use href="#i-sparkles"/></svg></h2><p class="muted">Turned-in quests appear here. Approve them to award the quest XP and unlock the next quest.</p></div>';
+    var backs = [];
+    (S.teacher ? S.teacher.students : []).forEach(function (st) {
+      if (S.tClass && st.classId !== S.tClass) return;
+      Object.keys(st.state.nodes).forEach(function (id) { var x = st.state.nodes[id]; if (x.status === 'returned' && R.NODE[id]) backs.push({ s: st, id: id, ns: x }); });
+    });
+    var backHTML = backs.length ? '<details class="card rv-backs"' + (backs.some(function (x) { return !x.ns.ackAt; }) ? ' open' : '') + '><summary><b>↩️ Sent back, not fixed yet: ' + backs.length + '</b> <span class="muted small">' + backs.filter(function (x) { return !x.ns.ackAt; }).length + ' have not seen it yet</span></summary><ul class="wiz-list">' +
+      backs.sort(function (a, b) { return (a.ns.ackAt ? 1 : 0) - (b.ns.ackAt ? 1 : 0) || (a.ns.reviewedAt || 0) - (b.ns.reviewedAt || 0); }).map(function (x) {
+        return '<li><span><b>' + esc(x.s.name) + '</b> · Quest ' + R.NODE[x.id].tier + ' ' + esc(title(x.id)) + (x.ns.feedback ? '<div class="small muted">“' + esc(x.ns.feedback) + '”</div>' : '') + '</span>' +
+          '<span class="chip' + (x.ns.ackAt ? ' gold' : '') + '">' + (x.ns.ackAt ? '✓ saw it ' + ago(x.ns.ackAt) : 'not seen yet · sent ' + ago(x.ns.reviewedAt)) + '</span></li>';
+      }).join('') + '</ul><p class="small muted">A student sees a screen they must answer the next time Scratch Quest is open, and a red bar stays on every page until they turn it in again.</p></details>' : '';
+    if (!list.length) return h + backHTML + '<div class="card center"><h2>All caught up! <svg class="i"><use href="#i-sparkles"/></svg></h2><p class="muted">Turned-in quests appear here. Approve them to award the quest XP and unlock the next quest.</p></div>';
     h += '<div class="rv-bar"><b id="rv-count">' + revCountText(list.length) + '</b><span class="muted small">Keys: <kbd>A</kbd> approve · <kbd>S</kbd> send back · <kbd>→</kbd> skip</span></div>';
     h += '<div id="rv-stage">' + gradeCard(list[0], false) + (list[1] ? gradeCard(list[1], true) : '') + '</div>';
     h += '<div id="rv-next" class="rv-next">' + revUpNext(list) + '</div>';
-    return h;
+    return h + backHTML;
   }
   // a quest's points for the class being reviewed (as posted to Classroom, else the class's lesson or project points)
   function questMaxUI(id) {
@@ -18498,7 +18541,8 @@ var SQ_MAPART = (function () {
     if (act === 'rev-fix') {
       // the feedback has been seen: open the project to fix (if there is a link) and go to the quest's turn-in card
       var fid = t.getAttribute('data-node'), fns = S.me.state.nodes[fid] || {};
-      revSeenSet(fns.reviewedAt);
+      fns.ackAt = Date.now();
+      API.call('ackReview', { node: fid }).catch(function () { });
       if (fns.link) { try { window.open(fns.link, 'scratchwin'); } catch (x) { } }
       S.card = S.card || {}; delete S.card[fid];
       closeModal();
