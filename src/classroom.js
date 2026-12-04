@@ -22,6 +22,13 @@ function SQ_CLASSROOM(store, gc) {
   function clean(s, max) { return String(s == null ? '' : s).replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max || 200); }
   function findClass(id) { return store.getClasses().filter(function (c) { return c.id === id; })[0] || null; }
 
+  // Classroom actions talk to Google for many seconds, so they run outside the line students save in.
+  // When they finish, only the Classroom fields are written, onto a fresh copy of the class.
+  var GC_FIELDS = ['posted', 'topicId', 'topicName', 'gcTopic', 'gcUnit', 'gcWord', 'gcPoints', 'gcPointsProject', 'gcPublish'];
+  function commit(cls) {
+    var put = function (fresh) { GC_FIELDS.forEach(function (k) { if (cls[k] === undefined) delete fresh[k]; else fresh[k] = cls[k]; }); };
+    if (store.changeClass) store.changeClass(cls.id, put); else store.saveClass(cls);
+  }
   // A due date for Classroom: 11:59 PM in the script's time zone (Classroom wants UTC parts),
   // never in the past. Returns null for no date; throws a clear message for a bad or past date.
   function isoToday() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
@@ -120,6 +127,7 @@ function SQ_CLASSROOM(store, gc) {
         cls = { id: 'c' + now().toString(36) + Math.floor(Math.random() * 1000), name: clean(course.name + (course.section ? ' · ' + course.section : ''), 40),
           code: makeCode(), teacher: user.email, created: now(), openThrough: R.MAX_TIER, requireApproval: true, requireLink: false, showLeaderboard: false, classGoal: 25000, archived: false };
       }
+      if (cls.courseId && cls.courseId !== course.id) { delete cls.posted; delete cls.topicId; delete cls.topicName; }
       cls.courseId = course.id; cls.courseName = clean(course.name, 60); cls.courseLink = course.link || ''; cls.nameStyle = style;
       cls.syncedAt = now();
       store.saveClass(cls);
@@ -170,11 +178,11 @@ function SQ_CLASSROOM(store, gc) {
       var x = String(args.due || ''), due = dueParts(x);
       try { gc.patchCourseWork(cls.courseId, p.id, due ? { dueDate: due.dueDate, dueTime: due.dueTime } : {}, ['dueDate', 'dueTime']); }
       catch (e) {
-        if (/^GONE/.test(e.message)) { delete cls.posted[args.tier]; store.saveClass(cls); }
+        if (/^GONE/.test(e.message)) { delete cls.posted[args.tier]; commit(cls); }
         err(gcFail(e, 'Quest ' + args.tier).replace(/^Quest \d+: /, ''));
       }
       p.due = x;
-      store.saveClass(cls);
+      commit(cls);
       return { tier: Number(args.tier), due: x };
     },
 
@@ -223,7 +231,7 @@ function SQ_CLASSROOM(store, gc) {
           out.failed.push(gcFail(e, 'Quest ' + t));
         }
       });
-      store.saveClass(cls);
+      commit(cls);
       return { updated: out.updated, failed: out.failed, posted: cls.posted };
     },
     // Override: delete the posted assignment in Classroom and post a fresh one with today's settings.
@@ -237,7 +245,7 @@ function SQ_CLASSROOM(store, gc) {
       try { gc.deleteCourseWork(cls.courseId, p.id); }
       catch (e) { err(gcFail(e, 'Quest ' + t).replace('Change it in Classroom.', 'Delete it in Classroom, then post it again here.')); }
       delete cls.posted[t];
-      store.saveClass(cls);
+      commit(cls);
       var a = {}; for (var k in args) a[k] = args[k];
       a.tiers = [t]; a.repost = true;
       return api.classroomPost(user, a);
@@ -256,7 +264,7 @@ function SQ_CLASSROOM(store, gc) {
         if (w.state !== p.state || (w.maxPoints || 0) !== (p.points || 0) || (w.due || '') !== (p.due || '')) { p.state = w.state; p.points = w.maxPoints || 0; p.due = w.due || ''; changed++; }
         if (w.link) p.link = w.link;
       });
-      store.saveClass(cls);
+      commit(cls);
       return { gone: gone, changed: changed, posted: cls.posted };
     },
 
@@ -266,7 +274,7 @@ function SQ_CLASSROOM(store, gc) {
       var cls = findClass(args.classId);
       if (!cls) err('Class not found.');
       saveDefaults(cls, args);
-      store.saveClass(cls);
+      commit(cls);
       return { ok: true };
     },
 
@@ -369,13 +377,15 @@ function SQ_CLASSROOM(store, gc) {
       catch (e) { err(courseProblem(cls) || gcFail(e, 'The topic “' + topic + '”')); }
       cls.topicName = topic;
       cls.gcTopic = topic; cls.gcUnit = unit; cls.gcWord = word;
-      store.saveClass(cls);
       var label = function (t) { return (word ? word + ' ' : '') + (unit ? unit + '.' : '') + t; };
       var results = [], courseWhy;
       tiers.sort(function (a, b) { return a - b; }).forEach(function (t) {
         // already posted: post again only if the assignment was deleted in Classroom (or the teacher asked to repost)
         if (cls.posted[t] && !args.repost) {
-          if (gc.getCourseWork(cls.courseId, cls.posted[t].id)) { results.push({ tier: t, skipped: true, link: cls.posted[t].link }); return; }
+          var there;
+          try { there = gc.getCourseWork(cls.courseId, cls.posted[t].id); }
+          catch (e) { results.push({ tier: t, failed: true, error: gcFail(e, 'Quest ' + t + ' (checking the old assignment)') }); return; }
+          if (there) { results.push({ tier: t, skipped: true, link: cls.posted[t].link }); return; }
           delete cls.posted[t];
         }
         var nodes = R.NODES.filter(function (n) { return n.tier === t; });
@@ -401,7 +411,7 @@ function SQ_CLASSROOM(store, gc) {
         cls.posted[t] = { id: made.id, link: made.link || '', state: state, at: now(), points: pts, due: due ? due.text : '' };
         results.push({ tier: t, posted: true, link: made.link || '' });
       });
-      store.saveClass(cls);
+      commit(cls);
       return { results: results, posted: cls.posted, topic: topic };
     },
 

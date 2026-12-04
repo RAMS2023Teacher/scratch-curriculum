@@ -3241,6 +3241,18 @@
     if (act === 'cal-day') { gcCalPlace(t.getAttribute('data-date')); return; }
     if (act === 'cal-month') { var cm = S.gcCal = S.gcCal || {}, pm = cm.month.split('-').map(Number), nd = new Date(pm[0], pm[1] - 1 + (+t.getAttribute('data-d')), 1); cm.month = isoDay(nd).slice(0, 7); gcCalDraw(); return; }
     if (act === 'cal-spread') { gcCalSpread(); return; }
+    if (act === 'gc-retry' && S.gcRetry) {
+      var gr = S.gcRetry, ga = Object.assign({ classId: gr.classId, tiers: gr.tiers }, gr.args);
+      t.disabled = true; t.innerHTML = '<span class="spinner sm"></span> Trying again…';
+      call('classroomPost', ga).then(function (r) {
+        var bad2 = r.results.filter(function (x) { return x.failed; }), ok2 = r.results.filter(function (x) { return x.posted; }).length;
+        closeModal();
+        if (bad2.length) { S.gcRetry.tiers = bad2.map(function (x) { return x.tier; }); modal('<h2><svg class="i"><use href="#i-alert"/></svg> Still not posted</h2><ul class="gc-fails">' + bad2.map(function (x) { return '<li>' + esc(x.error) + '</li>'; }).join('') + '</ul>' + (ok2 ? '<p class="small muted">' + ok2 + ' posted this time.</p>' : '') + '<div class="row"><button class="btn primary" data-act="gc-retry">Try again</button><button class="btn" data-act="close-modal">Close</button></div>'); }
+        else toast('<svg class="i"><use href="#i-upload"/></svg> Posted ' + ok2 + ' quest' + (ok2 === 1 ? '' : 's') + ' to Classroom.');
+        return loadTeacher();
+      }).then(function () { if (!document.querySelector('.modal-wrap')) { var y = window.scrollY; render(); window.scrollTo(0, y); } }).catch(function () { t.disabled = false; t.textContent = 'Try again'; });
+      return;
+    }
     if (act === 'gc-update') { gcUpdateModal(t.getAttribute('data-class')); return; }
     if (act === 'gc-replace') {
       var rf = document.querySelector('form[data-form="gc-post"]'), rcid = t.getAttribute('data-class'), rt2 = +t.getAttribute('data-tier');
@@ -3656,7 +3668,13 @@
       p = call('classroomPost', { classId: f.getAttribute('data-class'), tiers: tiers, publish: !!v.publish, lessonPoints: v.lessonPoints, projectPoints: v.projectPoints, due: v.due, dues: dues, topic: v.topic, unit: v.unit, word: v.word }).then(function (r) {
         var n = r.results.filter(function (x) { return x.posted; }).length, still = r.results.filter(function (x) { return x.skipped; }).map(function (x) { return x.tier; });
         var bad = r.results.filter(function (x) { return x.failed; });
-        if (bad.length) modal('<h2><svg class="i"><use href="#i-alert"/></svg> Some quests were not posted</h2><ul class="gc-fails">' + bad.map(function (x) { return '<li>' + esc(x.error) + '</li>'; }).join('') + '</ul><p class="small muted">' + n + ' other quest' + (n === 1 ? ' was' : 's were') + ' posted.</p><div class="row"><button class="btn primary" data-act="close-modal">OK</button></div>');
+        if (bad.length) {
+          var pc = (S.teacher.classes || []).filter(function (k) { return k.id === f.getAttribute('data-class'); })[0];
+          // keep a record with the bug reports, so the exact reason can be looked up later
+          API.call('reportBug', { auto: true, text: 'Classroom post failed (' + (pc ? pc.name : '') + '): ' + bad.map(function (x) { return x.error; }).join(' | ').slice(0, 900), where: location.hash, info: bugInfo() }).catch(function () { });
+          S.gcRetry = { classId: f.getAttribute('data-class'), tiers: bad.map(function (x) { return x.tier; }), args: { publish: !!v.publish, lessonPoints: v.lessonPoints, projectPoints: v.projectPoints, due: v.due, dues: dues, topic: v.topic, unit: v.unit, word: v.word } };
+          modal('<h2><svg class="i"><use href="#i-alert"/></svg> ' + bad.length + ' quest' + (bad.length === 1 ? ' was' : 's were') + ' not posted' + (pc ? ' to ' + esc(pc.name) : '') + '</h2><ul class="gc-fails">' + bad.map(function (x) { return '<li>' + esc(x.error) + '</li>'; }).join('') + '</ul><p class="small muted">' + n + ' other quest' + (n === 1 ? ' was' : 's were') + ' posted. This was saved to your bug list (More → Feedback & bugs).</p><div class="row"><button class="btn primary" data-act="gc-retry">Try again</button><button class="btn" data-act="close-modal">Close</button></div>');
+        }
         if (still.length) toast('Still in Classroom, so not posted again: Quest ' + still.join(', '));
         if (n || !still.length) toast('<svg class="i"><use href="#i-upload"/></svg> Posted ' + n + ' quest' + (n === 1 ? '' : 's') + ' to Classroom' + (v.publish ? '' : ' as drafts') + '.');
         return loadTeacher().then(render);

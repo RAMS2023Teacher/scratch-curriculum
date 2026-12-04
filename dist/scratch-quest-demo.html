@@ -13358,6 +13358,13 @@ function SQ_CLASSROOM(store, gc) {
   function clean(s, max) { return String(s == null ? '' : s).replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max || 200); }
   function findClass(id) { return store.getClasses().filter(function (c) { return c.id === id; })[0] || null; }
 
+  // Classroom actions talk to Google for many seconds, so they run outside the line students save in.
+  // When they finish, only the Classroom fields are written, onto a fresh copy of the class.
+  var GC_FIELDS = ['posted', 'topicId', 'topicName', 'gcTopic', 'gcUnit', 'gcWord', 'gcPoints', 'gcPointsProject', 'gcPublish'];
+  function commit(cls) {
+    var put = function (fresh) { GC_FIELDS.forEach(function (k) { if (cls[k] === undefined) delete fresh[k]; else fresh[k] = cls[k]; }); };
+    if (store.changeClass) store.changeClass(cls.id, put); else store.saveClass(cls);
+  }
   // A due date for Classroom: 11:59 PM in the script's time zone (Classroom wants UTC parts),
   // never in the past. Returns null for no date; throws a clear message for a bad or past date.
   function isoToday() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
@@ -13456,6 +13463,7 @@ function SQ_CLASSROOM(store, gc) {
         cls = { id: 'c' + now().toString(36) + Math.floor(Math.random() * 1000), name: clean(course.name + (course.section ? ' · ' + course.section : ''), 40),
           code: makeCode(), teacher: user.email, created: now(), openThrough: R.MAX_TIER, requireApproval: true, requireLink: false, showLeaderboard: false, classGoal: 25000, archived: false };
       }
+      if (cls.courseId && cls.courseId !== course.id) { delete cls.posted; delete cls.topicId; delete cls.topicName; }
       cls.courseId = course.id; cls.courseName = clean(course.name, 60); cls.courseLink = course.link || ''; cls.nameStyle = style;
       cls.syncedAt = now();
       store.saveClass(cls);
@@ -13506,11 +13514,11 @@ function SQ_CLASSROOM(store, gc) {
       var x = String(args.due || ''), due = dueParts(x);
       try { gc.patchCourseWork(cls.courseId, p.id, due ? { dueDate: due.dueDate, dueTime: due.dueTime } : {}, ['dueDate', 'dueTime']); }
       catch (e) {
-        if (/^GONE/.test(e.message)) { delete cls.posted[args.tier]; store.saveClass(cls); }
+        if (/^GONE/.test(e.message)) { delete cls.posted[args.tier]; commit(cls); }
         err(gcFail(e, 'Quest ' + args.tier).replace(/^Quest \d+: /, ''));
       }
       p.due = x;
-      store.saveClass(cls);
+      commit(cls);
       return { tier: Number(args.tier), due: x };
     },
 
@@ -13559,7 +13567,7 @@ function SQ_CLASSROOM(store, gc) {
           out.failed.push(gcFail(e, 'Quest ' + t));
         }
       });
-      store.saveClass(cls);
+      commit(cls);
       return { updated: out.updated, failed: out.failed, posted: cls.posted };
     },
     // Override: delete the posted assignment in Classroom and post a fresh one with today's settings.
@@ -13573,7 +13581,7 @@ function SQ_CLASSROOM(store, gc) {
       try { gc.deleteCourseWork(cls.courseId, p.id); }
       catch (e) { err(gcFail(e, 'Quest ' + t).replace('Change it in Classroom.', 'Delete it in Classroom, then post it again here.')); }
       delete cls.posted[t];
-      store.saveClass(cls);
+      commit(cls);
       var a = {}; for (var k in args) a[k] = args[k];
       a.tiers = [t]; a.repost = true;
       return api.classroomPost(user, a);
@@ -13592,7 +13600,7 @@ function SQ_CLASSROOM(store, gc) {
         if (w.state !== p.state || (w.maxPoints || 0) !== (p.points || 0) || (w.due || '') !== (p.due || '')) { p.state = w.state; p.points = w.maxPoints || 0; p.due = w.due || ''; changed++; }
         if (w.link) p.link = w.link;
       });
-      store.saveClass(cls);
+      commit(cls);
       return { gone: gone, changed: changed, posted: cls.posted };
     },
 
@@ -13602,7 +13610,7 @@ function SQ_CLASSROOM(store, gc) {
       var cls = findClass(args.classId);
       if (!cls) err('Class not found.');
       saveDefaults(cls, args);
-      store.saveClass(cls);
+      commit(cls);
       return { ok: true };
     },
 
@@ -13705,13 +13713,15 @@ function SQ_CLASSROOM(store, gc) {
       catch (e) { err(courseProblem(cls) || gcFail(e, 'The topic “' + topic + '”')); }
       cls.topicName = topic;
       cls.gcTopic = topic; cls.gcUnit = unit; cls.gcWord = word;
-      store.saveClass(cls);
       var label = function (t) { return (word ? word + ' ' : '') + (unit ? unit + '.' : '') + t; };
       var results = [], courseWhy;
       tiers.sort(function (a, b) { return a - b; }).forEach(function (t) {
         // already posted: post again only if the assignment was deleted in Classroom (or the teacher asked to repost)
         if (cls.posted[t] && !args.repost) {
-          if (gc.getCourseWork(cls.courseId, cls.posted[t].id)) { results.push({ tier: t, skipped: true, link: cls.posted[t].link }); return; }
+          var there;
+          try { there = gc.getCourseWork(cls.courseId, cls.posted[t].id); }
+          catch (e) { results.push({ tier: t, failed: true, error: gcFail(e, 'Quest ' + t + ' (checking the old assignment)') }); return; }
+          if (there) { results.push({ tier: t, skipped: true, link: cls.posted[t].link }); return; }
           delete cls.posted[t];
         }
         var nodes = R.NODES.filter(function (n) { return n.tier === t; });
@@ -13737,7 +13747,7 @@ function SQ_CLASSROOM(store, gc) {
         cls.posted[t] = { id: made.id, link: made.link || '', state: state, at: now(), points: pts, due: due ? due.text : '' };
         results.push({ tier: t, posted: true, link: made.link || '' });
       });
-      store.saveClass(cls);
+      commit(cls);
       return { results: results, posted: cls.posted, topic: topic };
     },
 
@@ -14579,7 +14589,7 @@ var SQ_SOUND = (function () {
 })();
 
 
-var SQ_BUILD = "2026-12-03T22:05";
+var SQ_BUILD = "2026-12-04T15:35";
 var SQ_BLOCKS_PT = {"commands":{"MOTION_MOVESTEPS":"mova %1 passos","MOTION_TURNRIGHT":"gire @turnRight %1 graus","MOTION_TURNLEFT":"gire @turnLeft %1 graus","MOTION_POINTINDIRECTION":"aponte para a direção %1","MOTION_POINTTOWARDS":"aponte para %1","MOTION_GOTOXY":"vá para x: %1 y: %2","MOTION_GOTO":"vá para %1","MOTION_GLIDESECSTOXY":"deslize por %1 segs. até x: %2 y: %3","MOTION_GLIDETO":"deslize por %1 segs. até %2","MOTION_CHANGEXBY":"adicione %1 a x","MOTION_SETX":"mude x para %1","MOTION_CHANGEYBY":"adicione %1 a y","MOTION_SETY":"mude y para %1","MOTION_SETROTATIONSTYLE":"defina o estilo de rotação para %1","LOOKS_SAYFORSECS":"diga %1 por %2 segundos","LOOKS_SAY":"diga %1","LOOKS_THINKFORSECS":"pense %1 por %2 segundos","LOOKS_THINK":"pense %1","LOOKS_SHOW":"mostre","LOOKS_HIDE":"esconda","LOOKS_SWITCHCOSTUMETO":"mude para a fantasia %1","LOOKS_NEXTCOSTUME":"próxima fantasia","LOOKS_NEXTBACKDROP_BLOCK":"próximo cenário","LOOKS_SWITCHBACKDROPTO":"mude para o cenário %1","LOOKS_SWITCHBACKDROPTOANDWAIT":"mude para o cenário %1 e espere","LOOKS_CHANGEEFFECTBY":"mude %2 ao efeito %1","LOOKS_SETEFFECTTO":"defina o efeito %1 como %2","LOOKS_CLEARGRAPHICEFFECTS":"remova os efeitos gráficos","LOOKS_CHANGESIZEBY":"mude %1 no tamanho","LOOKS_SETSIZETO":"defina o tamanho como %1 %","LOOKS_GOTOFRONTBACK":"vá para a camada %1","LOOKS_GOFORWARDBACKWARDLAYERS":"vá para %1 %2 camadas","SOUND_PLAY":"toque o som %1","SOUND_CHANGEEFFECTBY":"mude  %2 no efeito %1","SOUND_SETEFFECTO":"mude o efeito %1 para %2","SOUND_CLEAREFFECTS":"remova os efeitos sonoros","SOUND_PLAYUNTILDONE":"toque o som %1 até o fim","SOUND_STOPALLSOUNDS":"pare todos os sons","music.playDrumForBeats":"toque instrumento %1 por %2 batidas","music.restForBeats":"pausa por %1 batidas","music.playNoteForBeats":"toque a nota %1 por %2 batidas","music.setInstrument":"mudar instrumento para %1","SOUND_CHANGEVOLUMEBY":"mude volume em %1","SOUND_SETVOLUMETO":"mude o volume para %1%","music.changeTempo":"alterar ritmo por %1","music.setTempo":"ajuste ritmo para %1","pen.clear":"apague tudo","pen.stamp":"carimbe","pen.penDown":"use a caneta","pen.penUp":"levante a caneta","pen.setColor":"mude a cor da caneta para %1","pen.changeHue":"adicione %1 a cor da caneta","pen.setColorParam":"mude %1 da caneta para %2","pen.changeColorParam":"adicione %2 %1 da caneta","pen.setHue":"mude a cor da caneta para %1","pen.changeShade":"adicione %1 a tonalidade da caneta","pen.setShade":"mude a tonalidade da caneta para %1","pen.changeSize":"adicione %1 ao tamanho da caneta","pen.setSize":"mude o tamanho da caneta para %1","EVENT_WHENFLAGCLICKED":"quando @greenFlag for clicado","EVENT_WHENKEYPRESSED":"quando a tecla %1 for pressionada","EVENT_WHENTHISSPRITECLICKED":"quando este ator for clicado","EVENT_WHENSTAGECLICKED":"quando o palco for clicado","EVENT_WHENBACKDROPSWITCHESTO":"quando o cenário mudar para %1","EVENT_WHENGREATERTHAN":"quando %1 > %2","EVENT_WHENBROADCASTRECEIVED":"quando eu receber %1","EVENT_BROADCAST":"transmita %1","EVENT_BROADCASTANDWAIT":"transmita %1 e espere","CONTROL_WAIT":"espere %1 seg","CONTROL_REPEAT":"repita %1 vezes","CONTROL_FOREVER":"sempre","CONTROL_IF":"se %1 então","CONTROL_WAITUNTIL":"espere até que %1","CONTROL_REPEATUNTIL":"repita até que %1","CONTROL_STOP":"pare %1","CONTROL_STARTASCLONE":"quando eu começar como um clone","CONTROL_CREATECLONEOF":"crie clone de %1","CONTROL_DELETETHISCLONE":"apague este clone","SENSING_ASKANDWAIT":"pergunte %1 e espere","videoSensing.videoToggle":"mude vídeo para %1","videoSensing.setVideoTransparency":"ajuste transparência do vídeo para %1","videoSensing.whenMotionGreaterThan":"quando detectar sensor de vídeo > %1","SENSING_RESETTIMER":"zere o cronômetro","DATA_SETVARIABLETO":"mude %1 para %2","DATA_CHANGEVARIABLEBY":"adicione %2 a %1","DATA_SHOWVARIABLE":"mostre a variável %1","DATA_HIDEVARIABLE":"esconda a variável %1","DATA_ADDTOLIST":"adicione %1 a %2","DATA_DELETEOFLIST":"apague %1 de %2","DATA_DELETEALLOFLIST":"apague todos os itens de %1","MOTION_IFONEDGEBOUNCE":"se tocar na borda, volte","DATA_INSERTATLIST":"insira %1 na posição %2 de %3","DATA_REPLACEITEMOFLIST":"substitua o item %1 de %2 por %3","DATA_SHOWLIST":"mostre a lista %1","DATA_HIDELIST":"esconda a lista %1","SENSING_OF_XPOSITION":"posição x","SENSING_OF_YPOSITION":"posição y","SENSING_OF_DIRECTION":"direção","SENSING_OF_COSTUMENUMBER":"n° da fantasia","LOOKS_COSTUMENUMBERNAME":"fantasia %1","SENSING_OF_SIZE":"tamanho","SENSING_OF_BACKDROPNAME":"nome do cenário","LOOKS_BACKDROPNUMBERNAME":"cenário %1","SENSING_OF_BACKDROPNUMBER":"n° do cenário","SOUND_VOLUME":"volume","music.getTempo":"ritmo","SENSING_TOUCHINGOBJECT":"tocando em %1?","SENSING_TOUCHINGCOLOR":"tocando na cor %1?","SENSING_COLORISTOUCHINGCOLOR":"a cor %1 está tocando na cor %2?","SENSING_DISTANCETO":"distância até %1","SENSING_ANSWER":"resposta","SENSING_KEYPRESSED":"tecla %1 pressionada?","SENSING_MOUSEDOWN":"mouse pressionado?","SENSING_MOUSEX":"posição x do mouse","SENSING_MOUSEY":"posição y do mouse","SENSING_SETDRAGMODE":"defina modo de arrasto para %1","SENSING_LOUDNESS":"ruído","videoSensing.videoOn":"vídeo %1 para %2","SENSING_TIMER":"cronômetro","SENSING_OF":"%1 de %2","SENSING_CURRENT":"%1 atual","SENSING_DAYSSINCE2000":"número de dias desde 2000","SENSING_USERNAME":"nome de usuário","OPERATORS_ADD":"%1 + %2","OPERATORS_SUBTRACT":"%1 - %2","OPERATORS_MULTIPLY":"%1 * %2","OPERATORS_DIVIDE":"%1 / %2","OPERATORS_RANDOM":"número aleatório entre %1 e %2","OPERATORS_LT":"%1 < %2","OPERATORS_EQUALS":"%1 = %2","OPERATORS_GT":"%1 > %2","OPERATORS_AND":"%1 e %2","OPERATORS_OR":"%1 ou %2","OPERATORS_NOT":"não %1","OPERATORS_JOIN":"junte %1 com %2","OPERATORS_LETTEROF":"letra %1 de %2","OPERATORS_LENGTH":"tamanho de %1","OPERATORS_MOD":"resto de %1 por %2","OPERATORS_ROUND":"arredondamento de %1","OPERATORS_MATHOP":"%1 de %2","OPERATORS_CONTAINS":"%1 contém %2?","DATA_ITEMOFLIST":"item %1 de %2","DATA_ITEMNUMOFLIST":"item # de %1 em %2","DATA_LENGTHOFLIST":"tamanho de %1","DATA_LISTCONTAINSITEM":"%1 contém %2?","CONTROL_ELSE":"senão","SENSING_USERID":"id do usuário","SENSING_LOUD":"alto?","text2speech.speakAndWaitBlock":"falar %1","text2speech.setVoiceBlock":"defina a voz para %1","text2speech.setLanguageBlock":"defina o idioma como %1","translate.translateBlock":"traduza %1 para %2","translate.viewerLanguage":"idioma","makeymakey.whenKeyPressed":"quando a tecla %1 for pressionada","makeymakey.whenKeysPressedInOrder":"quando %1 forem pressionados em ordem","microbit.whenButtonPressed":"quando o botão %1 for pressionado","microbit.isButtonPressed":"botão %1 pressionado?","microbit.whenGesture":"quando %1","microbit.displaySymbol":"exiba %1","microbit.displayText":"exiba o texto %1","microbit.clearDisplay":"limpe a tela","microbit.whenTilted":"quando inclinado para %1","microbit.isTilted":"inclinado para %1?","microbit.tiltAngle":"ângulo de inclinação para %1","microbit.whenPinConnected":"quando o pino %1 for conectado","ev3.motorTurnClockwise":"gire o motor %1 nesse sentido por %2 segundos","ev3.motorTurnCounterClockwise":"gire o motor %1 naquele sentido por %2 segundos","ev3.motorSetPower":"defina potência do motor %1 em %2 %","ev3.getMotorPosition":"posição do motor %1","ev3.whenButtonPressed":"quando botão %1 for pressionado","ev3.whenDistanceLessThan":"quando distância < %1","ev3.whenBrightnessLessThan":"quando brilho < %1","ev3.buttonPressed":"botão %1 pressionado?","ev3.getDistance":"distância","ev3.getBrightness":"brilho","ev3.beepNote":"som de bip %1 por %2 segundos","wedo2.motorOn":"ligue o motor %1","wedo2.motorOff":"desligue o motor %1","wedo2.startMotorPower":"defina a potência de %1 como %2","wedo2.setMotorDirection":"defina a direção de %1 como %2","wedo2.whenDistance":"quando distância %1 %2","wedo2.getDistance":"distância","wedo2.motorOnFor":"ligue o motor %1 por %2 segundos","wedo2.setLightHue":"defina a cor como %1","wedo2.playNoteFor":"toque a nota %1 por %2 segundos","wedo2.whenTilted":"quando inclinado para %1","wedo2.isTilted":"inclinado para %1?","wedo2.getTiltAngle":"ângulo de inclinação %1","gdxfor.whenGesture":"quando %1","gdxfor.whenForcePushedOrPulled":"quando o sensor de força estiver sendo %1","gdxfor.getForce":"força","gdxfor.whenTilted":"quando inclinado para %1","gdxfor.isTilted":"inclinado para %1?","gdxfor.getTilt":"ângulo de inclinação para %1","gdxfor.isFreeFalling":"caindo?","gdxfor.getSpin":"velocidade de rotação %1","gdxfor.getAcceleration":"aceleração %1","boost.motorOnFor":"ligue o motor %1 por %2 segundos","boost.motorOnForRotation":"ligue o motor %1 por %2 rotações","boost.motorOn":"ligue o motor %1","boost.motorOff":"desligue o motor %1","boost.setMotorPower":"mude a velocidade do motor %1 para %2 %","boost.setMotorDirection":"mude a direção do motor %1 para %2","boost.getMotorPosition":"posição do motor %1","boost.whenColor":"quando um bloco %1 for visto","boost.seeingColor":"vendo bloco %1?","boost.whenTilted":"quando inclinado para %1","boost.getTiltAngle":"ângulo de inclinação %1","boost.setLightHue":"defina a cor como %1"},"dropdowns":{},"ignorelt":[],"soundEffects":["tom","balanço esquerda/direita"],"microbitWhen":["mover","agitar","pular"],"osis":["outros scripts no ator"],"definePrefix":["defina"],"defineSuffix":[],"palette":{"Motion":"Movimento","Looks":"Aparência","Sound":"Som","Events":"Eventos","Control":"Controle","Sensing":"Sensores","Operators":"Operadores","Variables":"Variáveis","My Blocks":"Meus Blocos"},"math":["módulo","arredondamento para baixo de","arredondamento para cima de","raiz quadrada","sen","cos","tg","arcsen","arccos","arctg","ln","logaritmo","e elevado à","10 elevado à"],"aliases":{},"name":"Português Brasileiro","percentTranslated":100};
 
 /* Scratch Quest — page translation for students (Brazilian Portuguese).
@@ -18621,6 +18631,18 @@ var SQ_MAPART = (function () {
     if (act === 'cal-day') { gcCalPlace(t.getAttribute('data-date')); return; }
     if (act === 'cal-month') { var cm = S.gcCal = S.gcCal || {}, pm = cm.month.split('-').map(Number), nd = new Date(pm[0], pm[1] - 1 + (+t.getAttribute('data-d')), 1); cm.month = isoDay(nd).slice(0, 7); gcCalDraw(); return; }
     if (act === 'cal-spread') { gcCalSpread(); return; }
+    if (act === 'gc-retry' && S.gcRetry) {
+      var gr = S.gcRetry, ga = Object.assign({ classId: gr.classId, tiers: gr.tiers }, gr.args);
+      t.disabled = true; t.innerHTML = '<span class="spinner sm"></span> Trying again…';
+      call('classroomPost', ga).then(function (r) {
+        var bad2 = r.results.filter(function (x) { return x.failed; }), ok2 = r.results.filter(function (x) { return x.posted; }).length;
+        closeModal();
+        if (bad2.length) { S.gcRetry.tiers = bad2.map(function (x) { return x.tier; }); modal('<h2><svg class="i"><use href="#i-alert"/></svg> Still not posted</h2><ul class="gc-fails">' + bad2.map(function (x) { return '<li>' + esc(x.error) + '</li>'; }).join('') + '</ul>' + (ok2 ? '<p class="small muted">' + ok2 + ' posted this time.</p>' : '') + '<div class="row"><button class="btn primary" data-act="gc-retry">Try again</button><button class="btn" data-act="close-modal">Close</button></div>'); }
+        else toast('<svg class="i"><use href="#i-upload"/></svg> Posted ' + ok2 + ' quest' + (ok2 === 1 ? '' : 's') + ' to Classroom.');
+        return loadTeacher();
+      }).then(function () { if (!document.querySelector('.modal-wrap')) { var y = window.scrollY; render(); window.scrollTo(0, y); } }).catch(function () { t.disabled = false; t.textContent = 'Try again'; });
+      return;
+    }
     if (act === 'gc-update') { gcUpdateModal(t.getAttribute('data-class')); return; }
     if (act === 'gc-replace') {
       var rf = document.querySelector('form[data-form="gc-post"]'), rcid = t.getAttribute('data-class'), rt2 = +t.getAttribute('data-tier');
@@ -19036,7 +19058,13 @@ var SQ_MAPART = (function () {
       p = call('classroomPost', { classId: f.getAttribute('data-class'), tiers: tiers, publish: !!v.publish, lessonPoints: v.lessonPoints, projectPoints: v.projectPoints, due: v.due, dues: dues, topic: v.topic, unit: v.unit, word: v.word }).then(function (r) {
         var n = r.results.filter(function (x) { return x.posted; }).length, still = r.results.filter(function (x) { return x.skipped; }).map(function (x) { return x.tier; });
         var bad = r.results.filter(function (x) { return x.failed; });
-        if (bad.length) modal('<h2><svg class="i"><use href="#i-alert"/></svg> Some quests were not posted</h2><ul class="gc-fails">' + bad.map(function (x) { return '<li>' + esc(x.error) + '</li>'; }).join('') + '</ul><p class="small muted">' + n + ' other quest' + (n === 1 ? ' was' : 's were') + ' posted.</p><div class="row"><button class="btn primary" data-act="close-modal">OK</button></div>');
+        if (bad.length) {
+          var pc = (S.teacher.classes || []).filter(function (k) { return k.id === f.getAttribute('data-class'); })[0];
+          // keep a record with the bug reports, so the exact reason can be looked up later
+          API.call('reportBug', { auto: true, text: 'Classroom post failed (' + (pc ? pc.name : '') + '): ' + bad.map(function (x) { return x.error; }).join(' | ').slice(0, 900), where: location.hash, info: bugInfo() }).catch(function () { });
+          S.gcRetry = { classId: f.getAttribute('data-class'), tiers: bad.map(function (x) { return x.tier; }), args: { publish: !!v.publish, lessonPoints: v.lessonPoints, projectPoints: v.projectPoints, due: v.due, dues: dues, topic: v.topic, unit: v.unit, word: v.word } };
+          modal('<h2><svg class="i"><use href="#i-alert"/></svg> ' + bad.length + ' quest' + (bad.length === 1 ? ' was' : 's were') + ' not posted' + (pc ? ' to ' + esc(pc.name) : '') + '</h2><ul class="gc-fails">' + bad.map(function (x) { return '<li>' + esc(x.error) + '</li>'; }).join('') + '</ul><p class="small muted">' + n + ' other quest' + (n === 1 ? ' was' : 's were') + ' posted. This was saved to your bug list (More → Feedback & bugs).</p><div class="row"><button class="btn primary" data-act="gc-retry">Try again</button><button class="btn" data-act="close-modal">Close</button></div>');
+        }
         if (still.length) toast('Still in Classroom, so not posted again: Quest ' + still.join(', '));
         if (n || !still.length) toast('<svg class="i"><use href="#i-upload"/></svg> Posted ' + n + ' quest' + (n === 1 ? '' : 's') + ' to Classroom' + (v.publish ? '' : ' as drafts') + '.');
         return loadTeacher().then(render);

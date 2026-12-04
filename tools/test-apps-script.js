@@ -242,6 +242,29 @@ test('posting explains itself when one class’s Classroom is the problem', () =
   flags.archived = '';
   assert.ok(as(T, 'classroomPost', { classId, tiers: [9] }).results[0].posted);
 });
+test('posting survives Google hiccups and stale assignment records', () => {
+  // Google says "unavailable" twice, then works: the quest is still posted
+  flags.flaky = 2;
+  let r = as(T, 'classroomPost', { classId, tiers: [13] });
+  assert.ok(r.results[0].posted, 'retried and posted'); assert.strictEqual(flags.flaky, 0);
+  // Google keeps failing: that quest is reported, with Google's words, and nothing else breaks
+  flags.flaky = 99;
+  r = as(T, 'classroomPost', { classId, tiers: [14] });
+  assert.ok(r.results[0].failed && /unavailable/.test(r.results[0].error), r.results[0].error);
+  flags.flaky = 0;
+  // an old record Google will not let us look at (an assignment from another Classroom class): post a fresh one
+  const before = as(T, 'teacherData').classes.find(c => c.id === classId).posted[13].id;
+  flags.getDenied = true;
+  r = as(T, 'classroomPost', { classId, tiers: [13] });
+  flags.getDenied = false;
+  assert.ok(r.results[0].posted);
+  assert.notStrictEqual(as(T, 'teacherData').classes.find(c => c.id === classId).posted[13].id, before);
+  // posting no longer waits in the students' save line, and what it saves does not undo other class changes
+  as(T, 'updateClass', { id: classId, patch: { classGoal: 12345 } });
+  as(T, 'classroomPost', { classId, tiers: [14] });
+  const c = as(T, 'teacherData').classes.find(k => k.id === classId);
+  assert.strictEqual(c.classGoal, 12345); assert.ok(c.posted[14]);
+});
 test('send grades: approved quests get full points on the student’s own Classroom submission; nothing else is touched', () => {
   const q1 = created.coursework.find(w => w.id === as(T, 'teacherData').classes.find(c => c.id === classId).posted[1].id);
   assert.throws(() => as('maya.lopez@school.org', 'classroomGrades', { classId }), /Teachers only/);

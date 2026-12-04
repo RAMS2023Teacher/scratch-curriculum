@@ -70,7 +70,7 @@ function setup() {
 }
 
 var CLASSROOM_ACTIONS_ = { classroomCourses: 1, classroomImport: 1, classroomPost: 1, classroomUnlink: 1, classroomRestore: 1, classroomGrades: 1, classroomPrefs: 1, classroomCheck: 1, classroomSetDue: 1, classroomUpdate: 1, classroomReplace: 1 };
-var NO_LOCK_ = { translate: 1, reportBug: 1, askHelp: 0, classroomGrades: 1 };
+var NO_LOCK_ = { translate: 1, reportBug: 1, askHelp: 0, classroomGrades: 1, classroomPost: 1, classroomUpdate: 1, classroomReplace: 1, classroomCheck: 1, classroomSetDue: 1, classroomPrefs: 1 };
 var READ_ONLY_ = { bootstrap: 1, classView: 1, teacherData: 1, classroomCourses: 1, lessons: 1, classScreen: 1, arcade: 1, arcadeBoardFor: 1, myReviews: 1, myHelp: 1, helpList: 1, bugList: 1, pendingReviews: 1 };
 
 /** Single entry point used by the web page: google.script.run.api(action, args). */
@@ -136,8 +136,19 @@ function classroomAdapter_() {
     } while (token && ++guard < 50);
     return out;
   }
+  // Google sometimes answers "try again" (busy, quota per minute, a blip). Those are retried a few times,
+  // waiting longer each time; real refusals are passed on at once.
+  var TRANSIENT_ = /unavailable|internal error|backend error|rate limit|quota|try again|timed? ?out|deadline|empty response|socket|connection|\b(429|500|502|503|504)\b/i;
+  function retry_(fn) {
+    var e, n;
+    for (n = 0; n < 4; n++) {
+      try { return fn(); }
+      catch (x) { e = x; if (n === 3 || !TRANSIENT_.test(String(x && x.message || x))) break; Utilities.sleep(700 * Math.pow(2, n)); }
+    }
+    throw e;
+  }
   function call(fn) {
-    try { return fn(); } catch (e) {
+    try { return retry_(fn); } catch (e) {
       var m = String(e && e.message || e);
       if (/disabled|has not been used|not enabled/i.test(m)) throw new Error('The Google Classroom API is turned off for this script or your school. Ask your Google admin, or see the README.');
       if (/permission|forbidden|403/i.test(m)) throw new Error('Google Classroom said no: you may not be a teacher in that class.');
@@ -187,7 +198,11 @@ function classroomAdapter_() {
     getCourseWork: function (courseId, id) {
       return call(function () {
         try { var w = Classroom.Courses.CourseWork.get(courseId, id); }
-        catch (e) { if (/not ?found|404|requested entity/i.test(String(e && e.message || e))) return null; throw e; } // deleted in Classroom
+        catch (e) {
+          // deleted in Classroom, or an assignment from a different Classroom class: not usable here
+          if (/not ?found|404|requested entity|permission|forbidden|403|invalid|precondition|400/i.test(String(e && e.message || e))) return null;
+          throw e;
+        }
         if (!w || w.state === 'DELETED') return null;
         return { maxPoints: w.maxPoints || 0, state: w.state || '', title: w.title || '', link: w.alternateLink || '', due: w.dueDate ? w.dueDate.year + '-' + ('0' + w.dueDate.month).slice(-2) + '-' + ('0' + w.dueDate.day).slice(-2) : '' };
       });
@@ -205,7 +220,7 @@ function classroomAdapter_() {
     },
     // change fields of an assignment this app posted (title, topicId, maxPoints, dueDate+dueTime)
     patchCourseWork: function (courseId, cwId, body, mask) {
-      try { Classroom.Courses.CourseWork.patch(body, courseId, cwId, { updateMask: mask.join(',') }); }
+      try { retry_(function () { Classroom.Courses.CourseWork.patch(body, courseId, cwId, { updateMask: mask.join(',') }); }); }
       catch (e) { throw gradeError_(e); }
     },
     // kept for older callers: change (or clear, with due = null) a due date
@@ -214,12 +229,12 @@ function classroomAdapter_() {
       catch (e) { throw gradeError_(e); }
     },
     deleteCourseWork: function (courseId, cwId) {
-      try { Classroom.Courses.CourseWork.remove(courseId, cwId); }
+      try { retry_(function () { Classroom.Courses.CourseWork.remove(courseId, cwId); }); }
       catch (e) { if (/not ?found|404|requested entity/i.test(String(e && e.message || e))) return; throw gradeError_(e); }
     },
     setGrade: function (courseId, cwId, subId, grade) {
       try {
-        Classroom.Courses.CourseWork.StudentSubmissions.patch({ draftGrade: grade, assignedGrade: grade }, courseId, cwId, subId, { updateMask: 'draftGrade,assignedGrade' });
+        retry_(function () { Classroom.Courses.CourseWork.StudentSubmissions.patch({ draftGrade: grade, assignedGrade: grade }, courseId, cwId, subId, { updateMask: 'draftGrade,assignedGrade' }); });
       } catch (e) { throw gradeError_(e); }
     },
     returnSubmission: function (courseId, cwId, subId) {
@@ -457,6 +472,24 @@ function sheetStore_(other) {
         c.id = String(r[0]); c.name = String(r[1]); c.code = String(r[2]);
         return c;
       });
+    },
+    // a short turn in the save line: read the class fresh, change it, save it
+    changeClass: function (id, change) {
+      // Wait patiently for a turn (up to about 80 seconds). This must not be an error the page retries by
+      // itself: the Classroom work is already done, and running it again would make duplicates.
+      var lock = LockService.getScriptLock(), got = false;
+      for (var tries = 0; tries < 3 && !got; tries++) { try { lock.waitLock(27000); got = true; } catch (e) { } }
+      if (!got) throw new Error('Classroom was changed, but Scratch Quest could not save its record of it because many students were saving at once. Click “Check Classroom”, and do not post the same quests again until you have looked in Classroom.');
+      try {
+        var row = fastRow('Classes', id);
+        if (row < 0) throw new Error('Class not found.');
+        var r = ss.getSheetByName('Classes').getRange(row, 1, 1, 4).getValues()[0], c = readRecord(r[3], r[1], true);
+        c.id = String(r[0]); c.name = String(r[1]); c.code = String(r[2]);
+        change(c);
+        ss.getSheetByName('Classes').getRange(row, 1, 1, 4).setValues([[c.id, c.name, c.code, JSON.stringify(c)]]);
+        delete cache.Classes;
+        SpreadsheetApp.flush();
+      } finally { lock.releaseLock(); }
     },
     saveClass: function (c) { if (c.unreadable) throw new Error('This class record could not be read, so it was not changed.'); upsert('Classes', c.id, [c.id, c.name, c.code, JSON.stringify(c)]); },
     deleteClass: function (id) { remove('Classes', id); },
