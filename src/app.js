@@ -84,6 +84,11 @@
   function renderBlocks() {
     if (typeof scratchblocks === 'undefined') return;
     try {
+      if (SQ_I18N.lang() === 'pt' && typeof SQ_BLOCKS_PT === 'undefined' && typeof SQ_BLOCKS_PT_URL !== 'undefined' && !S.ptLoading) {
+        // fetch the Portuguese block names once, then draw again (blocks show in English until they arrive)
+        S.ptLoading = true;
+        fetch(SQ_BLOCKS_PT_URL).then(function (r) { return r.json(); }).then(function (j) { window.SQ_BLOCKS_PT = j; if (!document.querySelector('.modal-wrap, .fx-wrap')) { var y = window.scrollY; S.keepScroll = true; render(); window.scrollTo(0, y); } }).catch(function () { });
+      }
       if (SQ_I18N.lang() === 'pt' && typeof SQ_BLOCKS_PT !== 'undefined') {
         // draw the blocks in Brazilian Portuguese so they match a Scratch editor set to Portuguese
         if (!scratchblocks.allLanguages.pt_br) scratchblocks.loadLanguages({ pt_br: SQ_BLOCKS_PT });
@@ -280,7 +285,7 @@
       var pending = S.teacher ? pendingList().length : 0;
       tabs = [['#/t/dash', '<svg class="i"><use href="#i-chart"/></svg>', 'Dashboard'], ['#/t/review', '<svg class="i"><use href="#i-inbox"/></svg>', 'Review' + (pending ? ' <span class="pill">' + pending + '</span>' : '')],
         ['#/t/lessons', '<svg class="i"><use href="#i-library"/></svg>', 'Lessons'], ['#/t/map', '<svg class="i"><use href="#i-map"/></svg>', 'Class Map']];
-      more = [['#/t/standards', '<svg class="i"><use href="#i-ruler"/></svg>', 'Standards'], ['#/t/feedback', '<svg class="i"><use href="#i-message"/></svg>', 'Feedback & bugs' + (S.teacher && S.teacher.newBugs ? ' <span class="pill">' + S.teacher.newBugs + '</span>' : '')], ['#/t/classroom', '<svg class="i"><use href="#i-school"/></svg>', 'Google Classroom setup'], ['#/t/classes', '<svg class="i"><use href="#i-sliders"/></svg>', 'All classes & data']];
+      more = [['#/t/growth', '<svg class="i"><use href="#i-chart"/></svg>', 'Growth: check-ins'], ['#/t/standards', '<svg class="i"><use href="#i-ruler"/></svg>', 'Standards'], ['#/t/feedback', '<svg class="i"><use href="#i-message"/></svg>', 'Feedback & bugs' + (S.teacher && S.teacher.newBugs ? ' <span class="pill">' + S.teacher.newBugs + '</span>' : '')], ['#/t/classroom', '<svg class="i"><use href="#i-school"/></svg>', 'Google Classroom setup'], ['#/t/classes', '<svg class="i"><use href="#i-sliders"/></svg>', 'All classes & data']];
     } else {
       tabs = [['#/map', '<svg class="i"><use href="#i-map"/></svg>', 'Quest Map'], ['#/avatar', '<svg class="i"><use href="#i-palette"/></svg>', 'My Avatar'], ['#/badges', '<svg class="i"><use href="#i-award"/></svg>', 'Badges'], ['#/cards', '<svg class="i"><use href="#i-blocks"/></svg>', 'Cards'], ['#/arcade', '<svg class="i"><use href="#i-gamepad"/></svg>', 'Arcade'], ['#/class', '<svg class="i"><use href="#i-users"/></svg>', 'My Class']];
     }
@@ -347,11 +352,12 @@
     else if (r[0] === 'avatar') body = viewAvatar();
     else if (r[0] === 'badges') body = viewBadges();
     else if (r[0] === 'cards') body = viewCards();
+    else if (r[0] === 'check') body = viewCheck();
     else if (r[0] === 'build') body = viewBuild();
     else if (r[0] === 'class') body = viewClass();
     else if (r[0] === 'arcade') body = viewArcade();
     else body = viewMap();
-    $app.innerHTML = header() + fixBar() + '<main>' + body + '</main>';
+    $app.innerHTML = header() + fixBar() + checkBar() + '<main>' + body + '</main>';
     afterRender(r);
   }
   function afterRender(r) {
@@ -1318,8 +1324,8 @@
     }
     var why = btn.getAttribute('data-why'); if (why) toast('<svg class="i"><use href="#i-lock"/></svg> ' + esc(why));
   }
-  function copyText(text) {
-    var ok = function () { toast('<svg class="i"><use href="#i-clipboard"/></svg> Copied! Paste it to Claude.'); };
+  function copyText(text, msg) {
+    var ok = function () { toast('<svg class="i"><use href="#i-clipboard"/></svg> ' + (msg || 'Copied! Paste it to Claude.')); };
     var fallback = function () {
       var ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select();
       var done = false; try { done = document.execCommand('copy'); } catch (e) { }
@@ -1553,7 +1559,17 @@
     if (a.me.until > arcNow()) return '<span class="arc-chip pass"><svg class="i"><use href="#i-clock"/></svg> Your pass: <b id="arc-clock">' + arcLeft(a.me.until - arcNow()) + '</b> left</span>';
     return '<span class="arc-chip open"><svg class="i"><use href="#i-unlock"/></svg> Open · use a ticket to play</span>';
   }
+  // The two games are separate files in the Apps Script version (to keep the app small): fetch them the
+  // first time the Arcade is opened, then draw the page.
+  function gamesReady() { return typeof SQ_GAME !== 'undefined' && typeof SQ_KART !== 'undefined'; }
+  function lazyGames() {
+    if (gamesReady() || S.lazyBusy || typeof SQ_LAZY === 'undefined') return;
+    S.lazyBusy = true; S.lazyFail = false;
+    var left = SQ_LAZY.length, end = function (ok) { if (!ok) S.lazyFail = true; if (--left > 0) return; S.lazyBusy = false; var b = document.getElementById('arc-box'); if (b && S.arc) { b.innerHTML = arcHTML(); } };
+    SQ_LAZY.forEach(function (u) { var sc = document.createElement('script'); sc.src = u; sc.onload = function () { end(true); }; sc.onerror = function () { end(false); }; document.head.appendChild(sc); });
+  }
   function arcHTML() {
+    if (!gamesReady()) { lazyGames(); return '<div class="card center muted">' + (S.lazyFail && !S.lazyBusy ? 'The arcade games could not load. Check the internet connection, then reload the page.' : 'Loading the arcade…') + '</div>'; }
     var a = S.arc, me = a.me, m = arcLive(), p = prof(), shop = shopOn();
     var G = arcG(), board = G === 'kart' ? (a.kartBoard || []) : a.board, myBest = G === 'kart' ? me.kart.best : me.best, myAll = G === 'kart' ? me.kart.allBest : me.allBest;
     var h = '<div class="arc-tabs" role="tablist">' + [['rush', 'Block Rush', 'blocks'], ['kart', 'Kart Dash', 'flag']].map(function (x) {
@@ -1808,6 +1824,131 @@
     return '<div class="build-box"><span class="kit-ico">🧰</span><div class="grow"><b>Your Build Kit</b><span>' + (b.kind ? 'You are making a ' + esc(K.KITS[b.kind].name.toLowerCase()) + '. Check what it must have and pick feature cards.' : 'Choose Game, Story, App or Animation. You get a must-have list and feature cards to help.') + '</span></div><a class="btn primary" href="#/build">Open my Build Kit</a></div>';
   }
 
+  // ============================================================ UNIT CHECK-INS (pre and post) AND GROWTH
+  function checkOpen() { var w = S.cls && S.cls.assess; return w === 'pre' || w === 'post' ? w : ''; }
+  function checkDue() { var w = checkOpen(); return !!(w && S.me && !(S.me.state.assess || {})[w]); }
+  // a bar on every student page while a check-in is open and not done
+  function checkBar() {
+    if (!S.me || (isTeacher() && route()[0] === 't') || !checkDue() || route()[0] === 'check') return '';
+    return '<div class="fix-bar check-bar" role="status"><span>📋 <b>' + (checkOpen() === 'pre' ? 'Unit check-in' : 'End-of-unit check-in') + '.</b> About 10 minutes. ' + (checkOpen() === 'pre' ? 'It shows what you already know. It is not graded.' : 'Show how much you have learned!') + '</span><a class="btn small" href="#/check">Start</a></div>';
+  }
+  function viewCheck() {
+    var d = S.check;
+    if (!d) { API.call('assessGet', {}).then(function (r) { S.check = r; S.checkAns = S.checkAns || {}; if (route()[0] === 'check') render(); }).catch(function () { }); return '<div class="loading"><div class="spinner"></div></div>'; }
+    var h = '<div class="check-page"><a class="back" href="#/map"><svg class="i"><use href="#i-arrow-left"/></svg> Quest Map</a>';
+    if (S.checkDone) {
+      var r = S.checkDone;
+      h += '<div class="card center"><div class="p-celebrate">' + (r.postScore !== undefined ? '📈' : '✅') + '</div>';
+      if (r.postScore !== undefined) {
+        var gain = r.postScore - r.preScore;
+        h += '<h1>Look how far you came!</h1><div class="grow-bars"><div><span>At the start</span><div class="xpbar big"><i style="width:' + Math.round(r.preScore / r.total * 100) + '%"></i></div><b>' + r.preScore + ' of ' + r.total + '</b></div>' +
+          '<div><span>Now</span><div class="xpbar big team"><i style="width:' + Math.round(r.postScore / r.total * 100) + '%"></i></div><b>' + r.postScore + ' of ' + r.total + '</b></div></div>' +
+          '<p class="big">' + (gain > 0 ? 'You grew by <b>' + gain + '</b> question' + (gain === 1 ? '' : 's') + '. That is real learning!' : 'You held steady. Your projects show what you can build!') + '</p>';
+      } else h += '<h1>Check-in done!</h1><p class="big">' + (r.which === 'pre' ? 'Thanks! This shows your starting point. You will take one like it at the end to see how much you grew.' : 'Thanks for showing what you know!') + '</p>';
+      return h + '<p><span class="chip gold">+' + R.XP.assess + ' XP</span></p><a class="btn primary big" href="#/map">Back to the map</a></div></div>';
+    }
+    if (!d.items) {
+      return h + '<div class="card center"><h1>' + (d.open === 'off' ? 'No check-in is open right now' : 'You already finished this check-in') + '</h1><p class="muted">' + (d.mine.postScore !== undefined ? 'Start: ' + d.mine.preScore + ' of ' + d.mine.total + ' · Now: ' + d.mine.postScore + ' of ' + d.mine.total : 'Your teacher will open the next one.') + '</p><a class="btn primary" href="#/map">Back to the map</a></div></div>';
+    }
+    var pre = d.open === 'pre';
+    h += '<h1>📋 ' + (pre ? 'Unit check-in' : 'End-of-unit check-in') + '</h1><div class="card"><p class="big">' + (pre ? 'This is not graded. It shows what you know BEFORE the unit, so we can see how much you grow.' : 'Same kind of questions as at the start. Take your time and show what you learned.') + '</p>' +
+      '<p>Work on your own. If you do not know one yet, choose <b>I don’t know yet</b>. That is a fine answer' + (pre ? ', and an honest one helps your teacher' : '') + '.</p></div>' +
+      '<form data-form="check" class="stack test-form">' + d.items.map(function (q, i) {
+        var cur = S.checkAns[i];
+        return '<fieldset class="tq"><legend>' + (i + 1) + '. ' + esc(q.q) + '</legend>' + (q.blocks ? '<pre class="blocks">' + esc(q.blocks) + '</pre>' : '') +
+          q.c.concat(['I don’t know yet']).map(function (ch, ci) { var v = ci === 4 ? -1 : ci; return '<label class="tq-c' + (ci === 4 ? ' idk' : '') + '"><input type="radio" name="q' + i + '" value="' + v + '"' + (cur === v ? ' checked' : '') + '><span>' + esc(ch) + '</span></label>'; }).join('') + '</fieldset>';
+      }).join('') + '<p class="muted small" id="check-left"></p><button class="btn primary big">Turn in my check-in</button></form></div>';
+    return h;
+  }
+
+  // ---- teacher: the Growth report
+  function grStudents() { var live = liveClassIds(); return (S.teacher ? S.teacher.students : []).filter(function (s) { return !s.isTeacher && (S.grAll ? live[s.classId] : s.classId === S.tClass); }); }
+  function pct(n, d) { return d ? Math.round(n / d * 100) : null; }
+  function pctT(v) { return v === null ? '–' : v + '%'; }
+  function growthData() {
+    var K = S.akey, ss = grStudents(), T = K.length;
+    var pre = ss.filter(function (s) { return (s.state.assess || {}).pre; }), post = ss.filter(function (s) { return (s.state.assess || {}).post; }), both = post.filter(function (s) { return s.state.assess.pre; });
+    var avg = function (list, w) { return list.length ? list.reduce(function (a, s) { return a + s.state.assess[w].score; }, 0) / list.length : null; };
+    var right = function (list, w, i) { return list.filter(function (s) { return s.state.assess[w].ans[i] === K[i][w].a; }).length; };
+    var items = K.map(function (it, i) {
+      // the wrong answer chosen most often on the latest check-in taken
+      var w = post.length ? 'post' : 'pre', list = post.length ? post : pre, counts = {};
+      list.forEach(function (s) { var a = s.state.assess[w].ans[i]; if (a !== it[w].a) counts[a] = (counts[a] || 0) + 1; });
+      var top = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; })[0];
+      return { i: i, k: it.k, s: it.s, from: it.from, pre: pct(right(pre, 'pre', i), pre.length), post: pct(right(post, 'post', i), post.length),
+        miss: top === undefined ? '' : (+top === -1 ? 'I don’t know yet' : it[w].c[+top]), missN: top === undefined ? 0 : counts[top], missOf: list.length, q: it[w].q };
+    });
+    var byStd = {};
+    items.forEach(function (x) { var b = byStd[x.s] = byStd[x.s] || { s: x.s, n: 0, pre: 0, post: 0, hasPre: x.pre !== null, hasPost: x.post !== null, skills: [], from: [] }; b.n++; b.pre += x.pre || 0; b.post += x.post || 0; b.skills.push(x.k); if (b.from.indexOf(x.from) < 0) b.from.push(x.from); });
+    var stds = Object.keys(byStd).map(function (k) { var b = byStd[k]; b.pre = b.hasPre ? Math.round(b.pre / b.n) : null; b.post = b.hasPost ? Math.round(b.post / b.n) : null; return b; });
+    var goalPts = S.grGoal === undefined ? 30 : S.grGoal, mastery = 80;
+    var met = both.filter(function (s) { var a = s.state.assess, p0 = a.pre.score / T * 100, p1 = a.post.score / T * 100; return p1 >= mastery || p1 - p0 >= goalPts; }).length;
+    return { n: ss.length, pre: pre, post: post, both: both, T: T, avgPre: avg(pre, 'pre'), avgPost: avg(post, 'post'), avgPreBoth: avg(both, 'pre'), avgPostBoth: avg(both, 'post'), items: items, stds: stds, goalPts: goalPts, mastery: mastery, met: met };
+  }
+  // unit standards the check-in does not test (they are judged through projects), and ones taught in only one quest
+  function stdGaps() {
+    var tested = {}; S.akey.forEach(function (it) { tested[it.s] = 1; });
+    var count = {}; Object.keys(SQ_DLCS.lessons).forEach(function (l) { SQ_DLCS.lessons[l].s.forEach(function (x) { (count[x[0]] = count[x[0]] || []).push(l); }); });
+    return { untested: Object.keys(count).filter(function (k) { return !tested[k]; }).sort(), thin: Object.keys(count).filter(function (k) { return count[k].length === 1; }).sort(), count: count };
+  }
+  function tGrowth() {
+    var c = tc(), h = '<div class="t-head"><div><h1><svg class="i"><use href="#i-chart"/></svg> Growth: unit check-ins</h1>' + (S.grAll ? '' : classPicker()) +
+      '<div class="chip-tabs rv-scope"><button class="chip-tab' + (S.grAll ? '' : ' on') + '" data-act="gr-scope" data-all="0">This class</button><button class="chip-tab' + (S.grAll ? ' on' : '') + '" data-act="gr-scope" data-all="1">All classes</button></div></div></div>';
+    if (!S.akey) { API.call('assessKey', {}).then(function (r) { S.akey = r.items; if (route()[1] === 'growth') render(); }).catch(function () { }); return h + '<div class="loading"><div class="spinner"></div></div>'; }
+    var g = growthData(), gaps = stdGaps();
+    // open / close for this class
+    if (c && !S.grAll) {
+      var st = c.assess || 'off';
+      h += '<div class="card"><h2>Check-in for ' + esc(c.name) + '</h2><p class="small muted">Open the pre-check before Quest 1 and the post-check after the last quest. Students see a bar on every page with a Start button, take it once (about 10 minutes, 16 questions), and get +' + R.XP.assess + ' XP for finishing. The two check-ins ask different questions about the same 16 skills.</p>' +
+        '<div class="row gr-open">' + [['off', 'Closed'], ['pre', 'Pre-check open'], ['post', 'Post-check open']].map(function (o) { return '<button class="btn' + (st === o[0] ? ' primary' : '') + '" data-act="gr-open" data-w="' + o[0] + '" data-class="' + c.id + '">' + (st === o[0] ? '● ' : '') + o[1] + '</button>'; }).join('') + '</div></div>';
+    }
+    var f1 = function (v) { return v === null ? '–' : (Math.round(v * 10) / 10) + ' / ' + g.T + ' (' + Math.round(v / g.T * 100) + '%)'; };
+    h += '<div class="stats"><div class="stat"><b>' + g.pre.length + ' / ' + g.n + '</b><span>took the pre-check</span></div><div class="stat"><b>' + g.post.length + ' / ' + g.n + '</b><span>took the post-check</span></div>' +
+      '<div class="stat"><b>' + (g.avgPre === null ? '–' : Math.round(g.avgPre / g.T * 100) + '%') + '</b><span>average at the start</span></div><div class="stat"><b>' + (g.avgPost === null ? '–' : Math.round(g.avgPost / g.T * 100) + '%') + '</b><span>average at the end</span></div>' +
+      '<div class="stat"><b>' + (g.both.length ? (g.avgPostBoth - g.avgPreBoth >= 0 ? '+' : '') + Math.round((g.avgPostBoth - g.avgPreBoth) / g.T * 100) + ' pts' : '–') + '</b><span>average growth (' + g.both.length + ' took both)</span></div></div>';
+    if (!g.pre.length && !g.post.length) return h + '<div class="card center"><h2>No check-ins yet</h2><p class="muted">Open the pre-check above. Results appear here as students finish.</p></div>';
+    h += '<div class="card"><h2>🎯 Growth goal (SLG)</h2><p>Target: a student meets the goal if they score <b>' + g.mastery + '% or higher</b> on the post-check, or grow by <label class="gr-goal"><input type="number" min="5" max="80" step="5" value="' + g.goalPts + '" data-act="gr-goal" class="tiny-input"> percentage points</label> or more.</p>' +
+      (g.both.length ? '<div class="xpbar big team"><i style="width:' + pct(g.met, g.both.length) + '%"></i></div><p class="big"><b>' + g.met + ' of ' + g.both.length + '</b> students (' + pct(g.met, g.both.length) + '%) met the goal.</p>' : '<p class="muted">This fills in once students have taken both check-ins.</p>') +
+      '<div class="row"><button class="btn primary" data-act="gr-copy" data-what="slg"><svg class="i"><use href="#i-clipboard"/></svg> Copy SLG summary (no student names)</button><button class="btn" data-act="gr-copy" data-what="csv"><svg class="i"><use href="#i-clipboard"/></svg> Copy student scores (for your records)</button></div></div>';
+    // by standard
+    var flag = function (b) { return b.post !== null ? (b.post < 60 ? ['bad', 'Reteach'] : b.post < 75 ? ['mid', 'Review'] : ['ok', 'Solid']) : (b.pre < 35 ? ['mid', 'New to most'] : b.pre >= 70 ? ['ok', 'Already known'] : ['', 'Some know it']); };
+    h += '<div class="card"><h2>By standard</h2><p class="small muted">' + (g.post.length ? 'Red = under 60% on the post-check: reteach. Yellow = under 75%: review.' : 'Before the unit: what students already know, and what is new to most of them.') + '</p><div class="table-wrap"><table class="gc-grade-table gr-table"><tr><th>Standard</th><th>Skills checked</th><th>Start</th><th>End</th><th>Change</th><th></th></tr>' +
+      g.stds.sort(function (a, b) { return (a.post === null ? a.pre : a.post) - (b.post === null ? b.pre : b.post); }).map(function (b) { var fl = flag(b);
+        return '<tr><td><b>6-8.' + esc(b.s) + '</b><div class="small muted">' + esc(SQ_DLCS.standards[b.s]) + '</div></td><td class="small">' + esc(b.skills.join(', ')) + '<div class="muted">taught in ' + b.from.map(function (x) { return 'Q' + R.NODE[x].tier; }).join(', ') + '</div></td><td>' + pctT(b.pre) + '</td><td>' + pctT(b.post) + '</td><td>' + (b.pre !== null && b.post !== null ? (b.post - b.pre >= 0 ? '+' : '') + (b.post - b.pre) : '–') + '</td><td><span class="gr-flag ' + fl[0] + '">' + fl[1] + '</span></td></tr>'; }).join('') + '</table></div></div>';
+    // by question
+    h += '<div class="card"><h2>By question</h2><p class="small muted">Lowest first. The answer students chose most often when they got it wrong shows what they are thinking.</p><div class="table-wrap"><table class="gc-grade-table gr-table"><tr><th>Skill</th><th>Start</th><th>End</th><th>Most common wrong answer (' + (g.post.length ? 'post' : 'pre') + '-check)</th></tr>' +
+      g.items.slice().sort(function (a, b) { return (a.post === null ? a.pre : a.post) - (b.post === null ? b.pre : b.post); }).map(function (x) {
+        return '<tr><td><b>' + esc(x.k) + '</b><div class="small muted">' + (x.i + 1) + '. ' + esc(x.q) + '</div></td><td>' + pctT(x.pre) + '</td><td>' + pctT(x.post) + '</td><td class="small">' + (x.missN ? '“' + esc(x.miss) + '” <span class="muted">(' + x.missN + ' of ' + x.missOf + ')</span>' : '<span class="muted">none</span>') + '</td></tr>'; }).join('') + '</table></div></div>';
+    // coverage
+    h += '<div class="card"><h2>Standards coverage</h2><p><b>Not on the check-in (' + gaps.untested.length + '):</b> these are shown through projects, so judge them with the project rubrics.</p><ul class="small">' + gaps.untested.map(function (k) { return '<li><b>6-8.' + esc(k) + '</b> ' + esc(SQ_DLCS.standards[k]) + ' <span class="muted">(' + gaps.count[k].map(function (l) { return 'Q' + R.NODE[l].tier; }).join(', ') + ')</span></li>'; }).join('') + '</ul>' +
+      '<p><b>Taught in only one quest (' + gaps.thin.length + '):</b> thin coverage. A student who misses or rushes that quest never meets the standard, and students on other paths may not see it at all.</p><ul class="small">' + gaps.thin.map(function (k) { var l = gaps.count[k][0]; return '<li><b>6-8.' + esc(k) + '</b> only in Quest ' + R.NODE[l].tier + ', ' + esc(title(l)) + (R.NODE[l].branch === 'games' || R.NODE[l].branch === 'stories' || R.NODE[l].branch === 'apps' ? ' <span class="gr-flag mid">one path only</span>' : '') + '</li>'; }).join('') + '</ul></div>';
+    // students
+    h += '<div class="card"><h2>Students</h2><div class="table-wrap"><table class="gc-grade-table gr-table"><tr><th>Student</th>' + (S.grAll ? '<th>Class</th>' : '') + '<th>Start</th><th>End</th><th>Growth</th><th></th></tr>' +
+      grStudents().sort(function (a, b) { return a.name.localeCompare(b.name); }).map(function (s) { var a = s.state.assess || {}, p0 = a.pre ? a.pre.score : null, p1 = a.post ? a.post.score : null;
+        return '<tr><td><a href="#/t/student/' + encodeURIComponent(s.email) + '">' + esc(s.name) + '</a></td>' + (S.grAll ? '<td class="small">' + esc(classNameOf(s.classId)) + '</td>' : '') + '<td>' + (p0 === null ? '<span class="muted">not taken</span>' : p0 + ' / ' + g.T) + '</td><td>' + (p1 === null ? '<span class="muted">not taken</span>' : p1 + ' / ' + g.T) + '</td><td>' + (p0 !== null && p1 !== null ? '<b>' + (p1 - p0 >= 0 ? '+' : '') + (p1 - p0) + '</b>' : '–') + '</td>' +
+          '<td>' + (a.pre || a.post ? '<button class="linklike small" data-act="gr-reset" data-email="' + esc(s.email) + '" data-w="' + (a.post ? 'post' : 'pre') + '">let them retake the ' + (a.post ? 'post' : 'pre') + '-check</button>' : '') + '</td></tr>'; }).join('') + '</table></div></div>';
+    return h;
+  }
+  function growthMarkdown() {
+    var g = growthData(), gaps = stdGaps(), c = tc(), L2 = [];
+    var p = function (v) { return v === null ? 'n/a' : Math.round(v / g.T * 100) + '%'; };
+    L2.push('# Scratch unit: student growth (pre-check and post-check)', '', 'Scope: ' + (S.grAll ? 'all classes' : (c ? c.name : '')) + ' · ' + g.n + ' students · ' + g.T + ' questions per check-in, matched by skill and standard (MA DLCS grades 6-8).', '');
+    L2.push('## Results', '- Took the pre-check: ' + g.pre.length + ' of ' + g.n, '- Took the post-check: ' + g.post.length + ' of ' + g.n, '- Average at the start: ' + p(g.avgPre), '- Average at the end: ' + p(g.avgPost));
+    if (g.both.length) L2.push('- Students who took both: ' + g.both.length + '. Their average went from ' + p(g.avgPreBoth) + ' to ' + p(g.avgPostBoth) + ' (' + (g.avgPostBoth - g.avgPreBoth >= 0 ? '+' : '') + Math.round((g.avgPostBoth - g.avgPreBoth) / g.T * 100) + ' percentage points).', '- Growth goal: ' + g.mastery + '% or higher on the post-check, or growth of ' + g.goalPts + ' percentage points or more. Met by ' + g.met + ' of ' + g.both.length + ' students (' + pct(g.met, g.both.length) + '%).');
+    L2.push('', '## By standard', '| Standard | Skills checked | Start | End | Change |', '|---|---|---|---|---|');
+    g.stds.forEach(function (b) { L2.push('| 6-8.' + b.s + ' ' + SQ_DLCS.standards[b.s] + ' | ' + b.skills.join(', ') + ' | ' + pctT(b.pre) + ' | ' + pctT(b.post) + ' | ' + (b.pre !== null && b.post !== null ? (b.post - b.pre >= 0 ? '+' : '') + (b.post - b.pre) : 'n/a') + ' |'); });
+    var weak = g.stds.filter(function (b) { return (b.post === null ? b.pre : b.post) < 60; });
+    L2.push('', '## Areas to improve instruction', weak.length ? weak.map(function (b) { return '- 6-8.' + b.s + ' (' + b.skills.join(', ') + '): ' + pctT(b.post === null ? b.pre : b.post) + ' correct' + (b.post === null ? ' before the unit' : ' after the unit') + '. Taught in ' + b.from.map(function (x) { return 'Quest ' + R.NODE[x].tier; }).join(', ') + '.'; }).join('\n') : '- No standard was under 60%.');
+    L2.push('', '## Questions missed most', g.items.slice().sort(function (a, b) { return (a.post === null ? a.pre : a.post) - (b.post === null ? b.pre : b.post); }).slice(0, 5).map(function (x) { return '- ' + x.k + ' (6-8.' + x.s + '): ' + pctT(x.post === null ? x.pre : x.post) + ' correct.' + (x.missN ? ' Most common wrong answer: "' + x.miss + '" (' + x.missN + ' of ' + x.missOf + ').' : ''); }).join('\n'));
+    L2.push('', '## Standards coverage', 'Not on the check-in (assessed through project rubrics): ' + gaps.untested.map(function (k) { return '6-8.' + k; }).join(', ') + '.', 'Taught in only one quest (thin coverage): ' + gaps.thin.map(function (k) { return '6-8.' + k + ' (Quest ' + R.NODE[gaps.count[k][0]].tier + ')'; }).join(', ') + '.');
+    return L2.join('\n');
+  }
+  function growthCSV() {
+    var T = S.akey.length;
+    return ['Student,Class,Pre (of ' + T + '),Post (of ' + T + '),Growth'].concat(grStudents().sort(function (a, b) { return a.name.localeCompare(b.name); }).map(function (s) { var a = s.state.assess || {}, p0 = a.pre ? a.pre.score : '', p1 = a.post ? a.post.score : '';
+      return '"' + s.name.replace(/"/g, '') + '","' + classNameOf(s.classId).replace(/"/g, '') + '",' + p0 + ',' + p1 + ',' + (p0 !== '' && p1 !== '' ? p1 - p0 : ''); })).join('\n');
+  }
+
   // ------------------------------------------------------------ class
   function viewClass() {
     return '<div class="class-page"><h1><svg class="i"><use href="#i-users"/></svg> ' + esc(S.cls.name) + '</h1><div id="goal-box"></div>' + wizardCard() + '<div id="class-box">' + (S.view ? classBody(S.view) : '<div class="loading"><div class="spinner"></div></div>') + '</div></div>';
@@ -1888,6 +2029,7 @@
     else if (page === 'classes') body = tClasses();
     else if (page === 'standards') body = tStandards();
     else if (page === 'feedback') body = tFeedback();
+    else if (page === 'growth') body = tGrowth();
     else if (page === 'classroom') body = tClassroom();
     else if (page === 'student') body = tStudent(decodeURIComponent(r[2] || ''));
     else if (page === 'projector') body = tProjector();
@@ -3219,6 +3361,25 @@
     if (act === 'card-add') { var ca = t.getAttribute('data-id'); closeModal(); SQ_SOUND.play('pop'); toast('🃏 <div>Added <b>' + esc(K.CARD[ca].title) + '</b> to your build</div>'); buildSave(function (b) { b.cards[ca] = 0; }); return; }
     if (act === 'card-done') { var cd = t.getAttribute('data-id'); closeModal(); buildSave(function (b) { b.cards[cd] = b.cards[cd] ? 0 : 1; if (b.cards[cd]) { SQ_SOUND.play('correct'); toast('✓ <div>Nice! <b>' + esc(K.CARD[cd].title) + '</b> is built.</div>'); } }); return; }
     if (act === 'card-remove') { var cr = t.getAttribute('data-id'); buildSave(function (b) { delete b.cards[cr]; }); return; }
+    if (act === 'gr-scope') { S.grAll = t.getAttribute('data-all') === '1'; render(); return; }
+    if (act === 'gr-open') {
+      var gw = t.getAttribute('data-w'), gc2 = tc();
+      if (gc2) gc2.assess = gw;
+      render();
+      bgSave(call('updateClass', { id: t.getAttribute('data-class'), patch: { assess: gw } }), gw === 'off' ? 'Check-in closed.' : (gw === 'pre' ? 'Pre-check' : 'Post-check') + ' is open. Students see a Start bar on every page.');
+      return;
+    }
+    if (act === 'gr-copy') { if (t.getAttribute('data-what') === 'csv') copyText(growthCSV(), 'Copied. Paste it into a spreadsheet.'); else copyText(growthMarkdown(), 'Copied the SLG summary (no student names).'); return; }
+    if (act === 'gr-reset') {
+      var ge = t.getAttribute('data-email'), gwh = t.getAttribute('data-w');
+      ask('Let this student take the ' + gwh + '-check again? Their answers for it are erased.', 'Yes, erase it', true).then(function (ok) {
+        if (!ok) return;
+        var gs = S.teacher.students.filter(function (x) { return x.email === ge; })[0];
+        if (gs && gs.state.assess) delete gs.state.assess[gwh];
+        render(); bgSave(call('assessReset', { email: ge, which: gwh }), 'They can take it again.');
+      });
+      return;
+    }
     if (act === 'rv-scope') { S.revAllOn = t.getAttribute('data-all') === '1'; try { localStorage.setItem('sq-rev-all', S.revAllOn ? '1' : '0'); } catch (x) { } S.revSkip = []; render(); return; }
     if (act === 'gc-grades-all') {
       var ra2 = document.getElementById('gc-return'); if (ra2) S.gcReturn = ra2.checked;
@@ -3567,6 +3728,9 @@
       }).catch(function () { dEl.value = was; if (dCls && dCls.posted[dT]) dCls.posted[dT].due = was; });
     }
     if (e.target.closest && e.target.closest('form[data-form="gc-post"]') && (e.target.type === 'date' || e.target.type === 'checkbox') && !e.target.closest('.gc-cal')) setTimeout(gcCalDraw, 0);
+    var ckf = e.target.closest && e.target.closest('form[data-form="check"]');
+    if (ckf && e.target.type === 'radio') { S.checkAns = S.checkAns || {}; S.checkAns[+e.target.name.slice(1)] = +e.target.value; }
+    if (e.target.getAttribute && e.target.getAttribute('data-act') === 'gr-goal') { S.grGoal = Math.max(5, Math.min(80, +e.target.value || 30)); render(); }
     var gpf = e.target.closest && e.target.closest('form[data-form="gc-post"]');
     if (gpf && e.target.getAttribute('data-act') === 'gc-pref' && e.target.type === 'checkbox') gcPrefSave(gpf);
     // "Same due date for all" fills every ticked quest that has no date yet
@@ -3616,6 +3780,12 @@
       p = call('flagConfusing', { node: f.getAttribute('data-node'), kind: f.getAttribute('data-kind'), idx: +f.getAttribute('data-idx'), reason: v.reason, note: v.note }).then(function (res) {
         S.me = res.student; closeModal(); SQ_SOUND.play('equip'); toast('Thanks! Your teacher will see this.'); S.keepScroll = true; var y10 = window.scrollY; render(); window.scrollTo(0, y10);
       });
+    }
+    else if (kind === 'check') {
+      var cn = S.check.items.length, ca = []; for (var ci2 = 0; ci2 < cn; ci2++) ca.push(v['q' + ci2]);
+      var left = ca.filter(function (x) { return x === undefined || x === ''; }).length;
+      if (left) { SQ_SOUND.play('buzz'); toast(left + ' question' + (left === 1 ? ' is' : 's are') + ' not answered yet. Choose “I don’t know yet” if you are not sure.'); var fq = f.querySelectorAll('.tq')[ca.findIndex(function (x) { return x === undefined || x === ''; })]; if (fq) fq.scrollIntoView({ block: 'center' }); done(); return; }
+      p = call('assessSubmit', { answers: ca.map(Number) }).then(function (res) { updateMe(res, btn); S.checkDone = res; S.check = null; S.checkAns = {}; SQ_SOUND.play('fanfare'); render(); window.scrollTo(0, 0); });
     }
     else if (kind === 'test-out') {
       var tid = f.getAttribute('data-node'), tq = L[tid].testOut.quiz, tans = tq.map(function (_, i) { return v['q' + i]; });

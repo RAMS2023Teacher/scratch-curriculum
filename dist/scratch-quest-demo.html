@@ -1768,6 +1768,20 @@ kbd { display: inline-block; padding: 0 6px; border-radius: 5px; border: 1px sol
 .rv-scope .chip-tab { border: 0; cursor: pointer; font: inherit; font-weight: 800; }
 .rv-scope .pill { margin-left: 4px; }
 
+/* unit check-ins and the Growth report */
+.check-bar { background: #2456c7; }
+.check-bar .btn { color: #173a8c; }
+.tq-c.idk { color: var(--muted); font-style: italic; }
+.grow-bars { display: grid; gap: 12px; max-width: 520px; margin: 14px auto; text-align: left; }
+.grow-bars > div { display: grid; grid-template-columns: 110px 1fr 90px; align-items: center; gap: 10px; }
+.gr-open { gap: 8px; flex-wrap: wrap; }
+.gr-table td:nth-child(2) { text-align: left !important; white-space: normal !important; }
+.gr-flag { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: .78rem; font-weight: 800; background: var(--bg); white-space: nowrap; }
+.gr-flag.bad { background: #fde2e4; color: #9b1c2a; }
+.gr-flag.mid { background: #fff3c4; color: #7a4f00; }
+.gr-flag.ok { background: #dcf5e4; color: #14693a; }
+.gr-goal input { width: 70px; display: inline-block; }
+
 </style>
 </head>
 <body>
@@ -11590,7 +11604,7 @@ var SQ_RULES = (function () {
   NODES.forEach(function (n) { NODE[n.id] = n; });
 
   // ---- XP ---------------------------------------------------------------
-  var XP = { step: 10, quiz: 20, quizFirstTry: 10, challenge: 50, lesson: 100, award: 50, rate: 10, wizard: 25 };
+  var XP = { step: 10, quiz: 20, quizFirstTry: 10, challenge: 50, lesson: 100, award: 50, rate: 10, wizard: 25, assess: 20 };
 
   function xpForLevel(level) { return 20 * (level - 1) * (level + 4); } // L2=120, L5=720, L10=2520, L13=4080
   function levelFor(xp) {
@@ -11723,6 +11737,8 @@ var SQ_RULES = (function () {
     // rating a quest (feedback for the teacher) earns a little XP, once per quest
     Object.keys(state.fb || {}).forEach(function (k) { if (state.fb[k] && state.fb[k].rating) xp += XP.rate; });
     // helping a stuck classmate as a Quest Wizard
+    // finishing a unit check-in (pre or post) earns a little XP for taking part, whatever the score
+    ['pre', 'post'].forEach(function (w) { if (state.assess && state.assess[w]) xp += XP.assess; });
     var helps = (state.wizard || {}).helped || 0;
     xp += helps * XP.wizard;
 
@@ -12298,6 +12314,79 @@ var SQ_ARCADE = (function () {
 })();
 
 
+/* Scratch Quest — unit diagnostic: a pre-check and a post-check for measuring growth (student learning goals).
+ * Server-side only (the answers never reach a student's page).
+ *
+ * The two forms are PARALLEL: item N on the pre-check and item N on the post-check test the same skill and the
+ * same MA DLCS standard with a different question, so the two scores can be compared fairly and the post-check
+ * cannot be passed by remembering the pre-check.
+ *
+ * Each item: k = skill, s = standard (code without the "6-8." prefix), from = the quest that teaches it,
+ * pre / post = { q, blocks (optional scratchblocks text), c: [four choices], a: index of the right one }.
+ * Students also get an "I don't know yet" choice on every question; it counts as not correct.
+ */
+var SQ_ASSESS = (function () {
+  var ITEMS = [
+    { k: 'Sequence', s: 'CT.d.5', from: 't2',
+      pre: { q: 'You click the green flag. Where is the sprite at the end?', blocks: 'when green flag clicked\ngo to x: (0) y: (0)\nchange x by (50)\nchange y by (-20)\nchange x by (10)', c: ['x: 60, y: -20', 'x: 50, y: -20', 'x: 60, y: 20', 'x: 10, y: -20'], a: 0 },
+      post: { q: 'You click the green flag. Where is the sprite at the end?', blocks: 'when green flag clicked\ngo to x: (0) y: (0)\nchange y by (40)\nchange x by (-30)\nchange y by (10)', c: ['x: -30, y: 40', 'x: 30, y: 50', 'x: -30, y: 50', 'x: -30, y: 10'], a: 2 } },
+    { k: 'Coordinates', s: 'CT.b.2', from: 't1',
+      pre: { q: 'A sprite is in the center of the Stage. Which block moves it toward the TOP?', c: ['change x by 50', 'change y by 50', 'change y by -50', 'change x by -50'], a: 1 },
+      post: { q: 'A sprite is in the center of the Stage. Which block moves it toward the LEFT side?', c: ['change y by -50', 'change x by 50', 'change y by 50', 'change x by -50'], a: 3 } },
+    { k: 'Events', s: 'CT.d.3', from: 't2',
+      pre: { q: 'A sprite should meow only when someone clicks ON it. Which block goes on top of the script?', c: ['when green flag clicked', 'when space key pressed', 'forever', 'when this sprite clicked'], a: 3 },
+      post: { q: 'Music should start as soon as the project starts. Which block goes on top of the script?', c: ['when this sprite clicked', 'when green flag clicked', 'wait 1 seconds', 'repeat 10'], a: 1 } },
+    { k: 'Loops: counting', s: 'CT.d.4', from: 't3',
+      pre: { q: 'How many steps does the sprite move in all?', blocks: 'repeat (4)\nmove (10) steps\nmove (5) steps\nend', c: ['15', '40', '60', '4'], a: 2 },
+      post: { q: 'How many steps does the sprite move in all?', blocks: 'repeat (3)\nmove (20) steps\nmove (10) steps\nend', c: ['30', '90', '60', '3'], a: 1 } },
+    { k: 'Loops: choosing', s: 'CT.b.1', from: 't3',
+      pre: { q: 'A cat should keep walking back and forth for as long as the project runs. Which block is the best choice?', c: ['repeat 10', 'wait 10 seconds', 'if then', 'forever'], a: 3 },
+      post: { q: 'A star should spin around exactly 5 times, then stop. Which block is the best choice?', c: ['forever', 'if then', 'repeat 5', 'wait 5 seconds'], a: 2 } },
+    { k: 'If then', s: 'CT.d.4', from: 't4',
+      pre: { q: 'The sprite is NOT touching the Wall. What does this script do?', blocks: 'when green flag clicked\nforever\nif <touching (Wall v)?> then\ngo to x: (0) y: (0)\nend\nend', c: ['It sends the sprite to the center', 'Nothing happens to the sprite until it touches the Wall', 'It stops the project', 'It deletes the Wall'], a: 1 },
+      post: { q: 'Nobody is pressing the space key. What does the sprite do?', blocks: 'when green flag clicked\nforever\nif <key (space v) pressed?> then\nchange y by (10)\nend\nend', c: ['It moves up again and again', 'It moves up one time', 'It stays where it is until space is pressed', 'The project stops'], a: 2 } },
+    { k: 'If else', s: 'CT.b.2', from: 't5',
+      pre: { q: 'The score is 3. What does the sprite say?', blocks: 'if <(score) > (5)> then\nsay [You win!]\nelse\nsay [Keep trying]\nend', c: ['Keep trying', 'You win!', 'Both, one after the other', 'Nothing'], a: 0 },
+      post: { q: 'Lives is 2. What does the sprite say?', blocks: 'if <(lives) < (1)> then\nsay [Game over]\nelse\nsay [Keep going]\nend', c: ['Game over', 'Nothing', 'Both, one after the other', 'Keep going'], a: 3 } },
+    { k: 'Edge cases', s: 'CT.b.5', from: 't5',
+      pre: { q: 'The score is exactly 10. What happens?', blocks: 'if <(score) > (10)> then\nsay [New level!]\nend', c: ['It says New level!', 'Nothing. 10 is not greater than 10.', 'The score changes to 11', 'The project stops'], a: 1 },
+      post: { q: 'The time is exactly 5. What happens?', blocks: 'if <(time) < (5)> then\nsay [Hurry!]\nend', c: ['It says Hurry!', 'The time changes to 4', 'Nothing. 5 is not less than 5.', 'The project stops'], a: 2 } },
+    { k: 'Variables', s: 'CT.d.5', from: 't5',
+      pre: { q: 'What number is score at the end?', blocks: 'set [score v] to (2)\nchange [score v] by (3)\nchange [score v] by (3)\nset [score v] to (1)\nchange [score v] by (4)', c: ['13', '9', '4', '5'], a: 3 },
+      post: { q: 'What number is coins at the end?', blocks: 'set [coins v] to (10)\nchange [coins v] by (-4)\nset [coins v] to (3)\nchange [coins v] by (2)\nchange [coins v] by (2)', c: ['7', '13', '3', '8'], a: 0 } },
+    { k: 'Messages', s: 'CT.d.4', from: 't5',
+      pre: { q: 'The Button sprite runs broadcast start. What happens?', c: ['Only the Button’s own scripts run', 'Every script that begins with when I receive start runs', 'Every script in the project runs', 'The project stops'], a: 1 },
+      post: { q: 'A Door should open when the Key sprite is clicked. What is the best way for the Key to tell the Door?', c: ['The Key broadcasts a message, and the Door has a when I receive script', 'Put the Door’s scripts inside the Key', 'Use a forever loop on the Key', 'Sprites cannot talk to each other'], a: 0 } },
+    { k: 'Finding a bug', s: 'CT.d.6', from: 'm1',
+      pre: { q: 'The score should go up by 1 for every apple you catch, but it stays at 1. What is the bug?', blocks: 'when green flag clicked\nforever\nif <touching (Apple v)?> then\nset [score v] to (1)\nend\nend', c: ['It should use change score by 1, not set score to 1', 'The forever should be a repeat', 'touching should be a key press', 'Nothing is wrong'], a: 0 },
+      post: { q: 'The timer should count down 10, 9, 8... but it stays at 10. What is the bug?', blocks: 'when green flag clicked\nset [time v] to (10)\nforever\nwait (1) seconds\nset [time v] to (10)\nend', c: ['The wait should be longer', 'Inside the loop it should use change time by -1', 'The forever should be an if', 'Nothing is wrong'], a: 1 } },
+    { k: 'Debugging steps', s: 'CS.a.7', from: 'm1',
+      pre: { q: 'Your game does something strange. What is the BEST first step?', c: ['Delete everything and start again', 'Ask the teacher to fix it', 'Test it and watch closely to find exactly where it goes wrong', 'Add more blocks until it works'], a: 2 },
+      post: { q: 'You just fixed a bug in your project. What should you do next?', c: ['Turn it in right away', 'Test it again to check the fix worked and nothing else broke', 'Delete the old scripts', 'Change the sprite'], a: 1 } },
+    { k: 'My Blocks', s: 'CT.a.2', from: 'm2',
+      pre: { q: 'Your project uses the same 6 blocks in four different places. What is the best improvement?', c: ['Make a My Block from those 6 blocks and use it four times', 'Copy the 6 blocks one more time', 'Use a different sprite', 'Delete three of the copies'], a: 0 },
+      post: { q: 'Why would a programmer make their own block called jump?', c: ['It makes the sprite bigger', 'Scratch will not run without it', 'The jump code is written once, has a clear name, and can be reused', 'To use more blocks'], a: 2 } },
+    { k: 'Breaking down a problem', s: 'CT.b.3', from: 'f2',
+      pre: { q: 'You want to build a maze game. What is the best way to start?', c: ['Build the whole game, then test it at the end', 'Break it into small parts (player moves, walls, goal) and build one part at a time', 'Start with the sounds', 'Copy a game someone else made'], a: 1 },
+      post: { q: 'Which list breaks a catch game into good small parts?', c: ['Make a game; test the game', 'Pick colors; pick more colors', 'Make it fun; make it more fun', 'Player moves; things fall; score goes up; game over'], a: 3 } },
+    { k: 'Comparing solutions', s: 'CT.b.4', from: 't3',
+      pre: { q: 'Script 1 has ten move 10 steps blocks in a row. Script 2 has one repeat 10 with move 10 steps inside. Which is true?', c: ['Only Script 1 works', 'Only Script 2 works', 'Both move the sprite 100 steps. Script 2 is shorter and easier to change.', 'They do different things'], a: 2 },
+      post: { q: 'One script draws a square with 8 blocks: move, turn, move, turn... Another uses one repeat 4 with move and turn inside. Which is true?', c: ['Both draw a square. The repeat one is shorter and easier to change.', 'Only the 8-block script draws a square', 'Only the repeat script draws a square', 'Neither one works'], a: 0 } },
+    { k: 'Sharing safely', s: 'CAS.a.3', from: 't1',
+      pre: { q: 'You share a Scratch project online. Which of these is safe to put in it?', c: ['Your full name', 'Your home address', 'A made-up character name', 'Your school and your grade'], a: 2 },
+      post: { q: 'Why should you think before you post a project or comment online?', c: ['Posts disappear after one day', 'Other people can see it, and it can stay online for a long time', 'Only your teacher can see it', 'It does not matter what you post'], a: 1 } }
+  ];
+  // what a student sees: no answers, no standards
+  function forStudent(which) { return ITEMS.map(function (it) { var x = it[which]; return { q: x.q, blocks: x.blocks || '', c: x.c }; }); }
+  function grade(which, answers) {
+    var right = [], score = 0;
+    ITEMS.forEach(function (it, i) { var ok = Number((answers || [])[i]) === it[which].a; right.push(ok ? 1 : 0); if (ok) score++; });
+    return { score: score, right: right };
+  }
+  return { ITEMS: ITEMS, forStudent: forStudent, grade: grade, total: ITEMS.length };
+})();
+
+
 /* Scratch Quest — server-side game logic.
  * The SAME code runs inside Google Apps Script (with a Google Sheets store) and in the
  * browser demo (with a localStorage store). Every rule that matters (XP, unlocks,
@@ -12326,7 +12415,9 @@ function SQ_SERVICE(store) {
       // students may start the next quest while their turned-in work waits for review
       moveOn: true,
       // testOut: students may test out of a starter quest; wizards: classmates who finished a quest may help
-      testOut: true, wizards: true };
+      testOut: true, wizards: true,
+      // the unit check-in the class can take right now: 'off', 'pre' or 'post'
+      assess: 'off' };
     for (var k in d) if (c[k] === undefined) c[k] = d[k];
     // the first version of the step timer was 20 seconds; the default is now 10
     if (c.paceV !== 2) { if (c.stepSec === 20) c.stepSec = 10; c.paceV = 2; }
@@ -12337,7 +12428,7 @@ function SQ_SERVICE(store) {
     classDefaults(c);
     return { id: c.id, name: c.name, code: c.code, openThrough: c.openThrough, requireApproval: c.requireApproval,
       requireLink: c.requireLink, showLeaderboard: c.showLeaderboard, classGoal: c.classGoal, archived: c.archived, sounds: c.sounds !== false, shop: c.shop !== false, arcade: arcadeInfo(c),
-      stepSec: c.stepSec, stepCheck: !!c.stepCheck, quizWait: c.quizWait, inOrder: c.inOrder !== false, nudgeSec: c.nudgeSec, moveOn: c.moveOn !== false, testOut: c.testOut !== false, wizards: c.wizards !== false };
+      stepSec: c.stepSec, stepCheck: !!c.stepCheck, quizWait: c.quizWait, inOrder: c.inOrder !== false, nudgeSec: c.nudgeSec, moveOn: c.moveOn !== false, testOut: c.testOut !== false, wizards: c.wizards !== false, assess: c.assess === 'pre' || c.assess === 'post' ? c.assess : 'off' };
   }
   // What students may know about the arcade: its live mode, closing time and pass rules
   function arcadeInfo(c) {
@@ -12740,6 +12831,40 @@ function SQ_SERVICE(store) {
       return { done: done, failed: failed };
     },
 
+    // ---------------------------------------------------------- unit check-ins (pre and post), for growth
+    // The questions go to the student without answers. Each check-in is taken once, while the teacher has it open.
+    assessGet: function (user) {
+      var st = requireStudent(user), which = publicClass(findClass(st.classId) || {}).assess, a = st.state.assess || {};
+      var mine = { pre: !!a.pre, post: !!a.post, total: SQ_ASSESS.total };
+      // scores are shown once both are done, so the first one is a starting point, not a grade
+      if (a.pre && a.post) { mine.preScore = a.pre.score; mine.postScore = a.post.score; }
+      return { open: which, mine: mine, items: which !== 'off' && !a[which] ? SQ_ASSESS.forStudent(which) : null };
+    },
+    assessSubmit: function (user, args) {
+      var st = requireStudent(user), which = publicClass(findClass(st.classId) || {}).assess;
+      if (which === 'off') err('The check-in is closed right now.');
+      var a = st.state.assess = st.state.assess || {};
+      if (a[which]) err('You already finished this check-in.');
+      var ans = [];
+      for (var i = 0; i < SQ_ASSESS.total; i++) { var v = Math.round(Number((args.answers || [])[i])); ans.push(v >= 0 && v <= 3 ? v : -1); }
+      var g = SQ_ASSESS.grade(which, ans);
+      a[which] = { at: now(), ans: ans, score: g.score };
+      var out = { student: persist(st), which: which, total: SQ_ASSESS.total };
+      if (a.pre && a.post) { out.preScore = a.pre.score; out.postScore = a.post.score; }
+      return out;
+    },
+    // Teacher: the questions with their answers, skills and standards, for the Growth report
+    assessKey: function (user) { requireTeacher(user); return { items: SQ_ASSESS.ITEMS }; },
+    // Teacher: let one student take a check-in again (for example after an absence mix-up)
+    assessReset: function (user, args) {
+      requireTeacher(user);
+      var st = store.getStudent(args.email);
+      if (!st) err('Student not found.');
+      if (st.state.assess) delete st.state.assess[args.which === 'post' ? 'post' : 'pre'];
+      persist(st);
+      return { ok: true };
+    },
+
     // ---------------------------------------------------------- Build Kit (Feature Cards)
     // What the student is making, which must-haves they ticked, and the feature cards they picked (0 planned, 1 built)
     saveBuild: function (user, args) {
@@ -13020,6 +13145,7 @@ function SQ_SERVICE(store) {
       if (p.openThrough !== undefined) c.openThrough = Math.max(1, Math.min(R.MAX_TIER, Number(p.openThrough) || 1));
       ['requireApproval', 'requireLink', 'showLeaderboard', 'archived', 'sounds', 'shop', 'inOrder', 'moveOn', 'stepCheck', 'testOut', 'wizards'].forEach(function (k) { if (p[k] !== undefined) c[k] = !!p[k]; });
       [['stepSec', 120], ['quizWait', 60], ['nudgeSec', 600]].forEach(function (x) { if (p[x[0]] !== undefined) c[x[0]] = Math.max(0, Math.min(x[1], Math.round(Number(p[x[0]]) || 0))); });
+      if (p.assess !== undefined) c.assess = p.assess === 'pre' || p.assess === 'post' ? p.assess : 'off';
       if (p.classGoal !== undefined) c.classGoal = Math.max(0, Number(p.classGoal) || 0);
       if (p.newCode) c.code = makeCode();
       store.saveClass(c);
@@ -14589,7 +14715,7 @@ var SQ_SOUND = (function () {
 })();
 
 
-var SQ_BUILD = "2026-12-04T15:35";
+var SQ_BUILD = "2026-12-04T15:58";
 var SQ_BLOCKS_PT = {"commands":{"MOTION_MOVESTEPS":"mova %1 passos","MOTION_TURNRIGHT":"gire @turnRight %1 graus","MOTION_TURNLEFT":"gire @turnLeft %1 graus","MOTION_POINTINDIRECTION":"aponte para a direção %1","MOTION_POINTTOWARDS":"aponte para %1","MOTION_GOTOXY":"vá para x: %1 y: %2","MOTION_GOTO":"vá para %1","MOTION_GLIDESECSTOXY":"deslize por %1 segs. até x: %2 y: %3","MOTION_GLIDETO":"deslize por %1 segs. até %2","MOTION_CHANGEXBY":"adicione %1 a x","MOTION_SETX":"mude x para %1","MOTION_CHANGEYBY":"adicione %1 a y","MOTION_SETY":"mude y para %1","MOTION_SETROTATIONSTYLE":"defina o estilo de rotação para %1","LOOKS_SAYFORSECS":"diga %1 por %2 segundos","LOOKS_SAY":"diga %1","LOOKS_THINKFORSECS":"pense %1 por %2 segundos","LOOKS_THINK":"pense %1","LOOKS_SHOW":"mostre","LOOKS_HIDE":"esconda","LOOKS_SWITCHCOSTUMETO":"mude para a fantasia %1","LOOKS_NEXTCOSTUME":"próxima fantasia","LOOKS_NEXTBACKDROP_BLOCK":"próximo cenário","LOOKS_SWITCHBACKDROPTO":"mude para o cenário %1","LOOKS_SWITCHBACKDROPTOANDWAIT":"mude para o cenário %1 e espere","LOOKS_CHANGEEFFECTBY":"mude %2 ao efeito %1","LOOKS_SETEFFECTTO":"defina o efeito %1 como %2","LOOKS_CLEARGRAPHICEFFECTS":"remova os efeitos gráficos","LOOKS_CHANGESIZEBY":"mude %1 no tamanho","LOOKS_SETSIZETO":"defina o tamanho como %1 %","LOOKS_GOTOFRONTBACK":"vá para a camada %1","LOOKS_GOFORWARDBACKWARDLAYERS":"vá para %1 %2 camadas","SOUND_PLAY":"toque o som %1","SOUND_CHANGEEFFECTBY":"mude  %2 no efeito %1","SOUND_SETEFFECTO":"mude o efeito %1 para %2","SOUND_CLEAREFFECTS":"remova os efeitos sonoros","SOUND_PLAYUNTILDONE":"toque o som %1 até o fim","SOUND_STOPALLSOUNDS":"pare todos os sons","music.playDrumForBeats":"toque instrumento %1 por %2 batidas","music.restForBeats":"pausa por %1 batidas","music.playNoteForBeats":"toque a nota %1 por %2 batidas","music.setInstrument":"mudar instrumento para %1","SOUND_CHANGEVOLUMEBY":"mude volume em %1","SOUND_SETVOLUMETO":"mude o volume para %1%","music.changeTempo":"alterar ritmo por %1","music.setTempo":"ajuste ritmo para %1","pen.clear":"apague tudo","pen.stamp":"carimbe","pen.penDown":"use a caneta","pen.penUp":"levante a caneta","pen.setColor":"mude a cor da caneta para %1","pen.changeHue":"adicione %1 a cor da caneta","pen.setColorParam":"mude %1 da caneta para %2","pen.changeColorParam":"adicione %2 %1 da caneta","pen.setHue":"mude a cor da caneta para %1","pen.changeShade":"adicione %1 a tonalidade da caneta","pen.setShade":"mude a tonalidade da caneta para %1","pen.changeSize":"adicione %1 ao tamanho da caneta","pen.setSize":"mude o tamanho da caneta para %1","EVENT_WHENFLAGCLICKED":"quando @greenFlag for clicado","EVENT_WHENKEYPRESSED":"quando a tecla %1 for pressionada","EVENT_WHENTHISSPRITECLICKED":"quando este ator for clicado","EVENT_WHENSTAGECLICKED":"quando o palco for clicado","EVENT_WHENBACKDROPSWITCHESTO":"quando o cenário mudar para %1","EVENT_WHENGREATERTHAN":"quando %1 > %2","EVENT_WHENBROADCASTRECEIVED":"quando eu receber %1","EVENT_BROADCAST":"transmita %1","EVENT_BROADCASTANDWAIT":"transmita %1 e espere","CONTROL_WAIT":"espere %1 seg","CONTROL_REPEAT":"repita %1 vezes","CONTROL_FOREVER":"sempre","CONTROL_IF":"se %1 então","CONTROL_WAITUNTIL":"espere até que %1","CONTROL_REPEATUNTIL":"repita até que %1","CONTROL_STOP":"pare %1","CONTROL_STARTASCLONE":"quando eu começar como um clone","CONTROL_CREATECLONEOF":"crie clone de %1","CONTROL_DELETETHISCLONE":"apague este clone","SENSING_ASKANDWAIT":"pergunte %1 e espere","videoSensing.videoToggle":"mude vídeo para %1","videoSensing.setVideoTransparency":"ajuste transparência do vídeo para %1","videoSensing.whenMotionGreaterThan":"quando detectar sensor de vídeo > %1","SENSING_RESETTIMER":"zere o cronômetro","DATA_SETVARIABLETO":"mude %1 para %2","DATA_CHANGEVARIABLEBY":"adicione %2 a %1","DATA_SHOWVARIABLE":"mostre a variável %1","DATA_HIDEVARIABLE":"esconda a variável %1","DATA_ADDTOLIST":"adicione %1 a %2","DATA_DELETEOFLIST":"apague %1 de %2","DATA_DELETEALLOFLIST":"apague todos os itens de %1","MOTION_IFONEDGEBOUNCE":"se tocar na borda, volte","DATA_INSERTATLIST":"insira %1 na posição %2 de %3","DATA_REPLACEITEMOFLIST":"substitua o item %1 de %2 por %3","DATA_SHOWLIST":"mostre a lista %1","DATA_HIDELIST":"esconda a lista %1","SENSING_OF_XPOSITION":"posição x","SENSING_OF_YPOSITION":"posição y","SENSING_OF_DIRECTION":"direção","SENSING_OF_COSTUMENUMBER":"n° da fantasia","LOOKS_COSTUMENUMBERNAME":"fantasia %1","SENSING_OF_SIZE":"tamanho","SENSING_OF_BACKDROPNAME":"nome do cenário","LOOKS_BACKDROPNUMBERNAME":"cenário %1","SENSING_OF_BACKDROPNUMBER":"n° do cenário","SOUND_VOLUME":"volume","music.getTempo":"ritmo","SENSING_TOUCHINGOBJECT":"tocando em %1?","SENSING_TOUCHINGCOLOR":"tocando na cor %1?","SENSING_COLORISTOUCHINGCOLOR":"a cor %1 está tocando na cor %2?","SENSING_DISTANCETO":"distância até %1","SENSING_ANSWER":"resposta","SENSING_KEYPRESSED":"tecla %1 pressionada?","SENSING_MOUSEDOWN":"mouse pressionado?","SENSING_MOUSEX":"posição x do mouse","SENSING_MOUSEY":"posição y do mouse","SENSING_SETDRAGMODE":"defina modo de arrasto para %1","SENSING_LOUDNESS":"ruído","videoSensing.videoOn":"vídeo %1 para %2","SENSING_TIMER":"cronômetro","SENSING_OF":"%1 de %2","SENSING_CURRENT":"%1 atual","SENSING_DAYSSINCE2000":"número de dias desde 2000","SENSING_USERNAME":"nome de usuário","OPERATORS_ADD":"%1 + %2","OPERATORS_SUBTRACT":"%1 - %2","OPERATORS_MULTIPLY":"%1 * %2","OPERATORS_DIVIDE":"%1 / %2","OPERATORS_RANDOM":"número aleatório entre %1 e %2","OPERATORS_LT":"%1 < %2","OPERATORS_EQUALS":"%1 = %2","OPERATORS_GT":"%1 > %2","OPERATORS_AND":"%1 e %2","OPERATORS_OR":"%1 ou %2","OPERATORS_NOT":"não %1","OPERATORS_JOIN":"junte %1 com %2","OPERATORS_LETTEROF":"letra %1 de %2","OPERATORS_LENGTH":"tamanho de %1","OPERATORS_MOD":"resto de %1 por %2","OPERATORS_ROUND":"arredondamento de %1","OPERATORS_MATHOP":"%1 de %2","OPERATORS_CONTAINS":"%1 contém %2?","DATA_ITEMOFLIST":"item %1 de %2","DATA_ITEMNUMOFLIST":"item # de %1 em %2","DATA_LENGTHOFLIST":"tamanho de %1","DATA_LISTCONTAINSITEM":"%1 contém %2?","CONTROL_ELSE":"senão","SENSING_USERID":"id do usuário","SENSING_LOUD":"alto?","text2speech.speakAndWaitBlock":"falar %1","text2speech.setVoiceBlock":"defina a voz para %1","text2speech.setLanguageBlock":"defina o idioma como %1","translate.translateBlock":"traduza %1 para %2","translate.viewerLanguage":"idioma","makeymakey.whenKeyPressed":"quando a tecla %1 for pressionada","makeymakey.whenKeysPressedInOrder":"quando %1 forem pressionados em ordem","microbit.whenButtonPressed":"quando o botão %1 for pressionado","microbit.isButtonPressed":"botão %1 pressionado?","microbit.whenGesture":"quando %1","microbit.displaySymbol":"exiba %1","microbit.displayText":"exiba o texto %1","microbit.clearDisplay":"limpe a tela","microbit.whenTilted":"quando inclinado para %1","microbit.isTilted":"inclinado para %1?","microbit.tiltAngle":"ângulo de inclinação para %1","microbit.whenPinConnected":"quando o pino %1 for conectado","ev3.motorTurnClockwise":"gire o motor %1 nesse sentido por %2 segundos","ev3.motorTurnCounterClockwise":"gire o motor %1 naquele sentido por %2 segundos","ev3.motorSetPower":"defina potência do motor %1 em %2 %","ev3.getMotorPosition":"posição do motor %1","ev3.whenButtonPressed":"quando botão %1 for pressionado","ev3.whenDistanceLessThan":"quando distância < %1","ev3.whenBrightnessLessThan":"quando brilho < %1","ev3.buttonPressed":"botão %1 pressionado?","ev3.getDistance":"distância","ev3.getBrightness":"brilho","ev3.beepNote":"som de bip %1 por %2 segundos","wedo2.motorOn":"ligue o motor %1","wedo2.motorOff":"desligue o motor %1","wedo2.startMotorPower":"defina a potência de %1 como %2","wedo2.setMotorDirection":"defina a direção de %1 como %2","wedo2.whenDistance":"quando distância %1 %2","wedo2.getDistance":"distância","wedo2.motorOnFor":"ligue o motor %1 por %2 segundos","wedo2.setLightHue":"defina a cor como %1","wedo2.playNoteFor":"toque a nota %1 por %2 segundos","wedo2.whenTilted":"quando inclinado para %1","wedo2.isTilted":"inclinado para %1?","wedo2.getTiltAngle":"ângulo de inclinação %1","gdxfor.whenGesture":"quando %1","gdxfor.whenForcePushedOrPulled":"quando o sensor de força estiver sendo %1","gdxfor.getForce":"força","gdxfor.whenTilted":"quando inclinado para %1","gdxfor.isTilted":"inclinado para %1?","gdxfor.getTilt":"ângulo de inclinação para %1","gdxfor.isFreeFalling":"caindo?","gdxfor.getSpin":"velocidade de rotação %1","gdxfor.getAcceleration":"aceleração %1","boost.motorOnFor":"ligue o motor %1 por %2 segundos","boost.motorOnForRotation":"ligue o motor %1 por %2 rotações","boost.motorOn":"ligue o motor %1","boost.motorOff":"desligue o motor %1","boost.setMotorPower":"mude a velocidade do motor %1 para %2 %","boost.setMotorDirection":"mude a direção do motor %1 para %2","boost.getMotorPosition":"posição do motor %1","boost.whenColor":"quando um bloco %1 for visto","boost.seeingColor":"vendo bloco %1?","boost.whenTilted":"quando inclinado para %1","boost.getTiltAngle":"ângulo de inclinação %1","boost.setLightHue":"defina a cor como %1"},"dropdowns":{},"ignorelt":[],"soundEffects":["tom","balanço esquerda/direita"],"microbitWhen":["mover","agitar","pular"],"osis":["outros scripts no ator"],"definePrefix":["defina"],"defineSuffix":[],"palette":{"Motion":"Movimento","Looks":"Aparência","Sound":"Som","Events":"Eventos","Control":"Controle","Sensing":"Sensores","Operators":"Operadores","Variables":"Variáveis","My Blocks":"Meus Blocos"},"math":["módulo","arredondamento para baixo de","arredondamento para cima de","raiz quadrada","sen","cos","tg","arcsen","arccos","arctg","ln","logaritmo","e elevado à","10 elevado à"],"aliases":{},"name":"Português Brasileiro","percentTranslated":100};
 
 /* Scratch Quest — page translation for students (Brazilian Portuguese).
@@ -15474,6 +15600,11 @@ var SQ_MAPART = (function () {
   function renderBlocks() {
     if (typeof scratchblocks === 'undefined') return;
     try {
+      if (SQ_I18N.lang() === 'pt' && typeof SQ_BLOCKS_PT === 'undefined' && typeof SQ_BLOCKS_PT_URL !== 'undefined' && !S.ptLoading) {
+        // fetch the Portuguese block names once, then draw again (blocks show in English until they arrive)
+        S.ptLoading = true;
+        fetch(SQ_BLOCKS_PT_URL).then(function (r) { return r.json(); }).then(function (j) { window.SQ_BLOCKS_PT = j; if (!document.querySelector('.modal-wrap, .fx-wrap')) { var y = window.scrollY; S.keepScroll = true; render(); window.scrollTo(0, y); } }).catch(function () { });
+      }
       if (SQ_I18N.lang() === 'pt' && typeof SQ_BLOCKS_PT !== 'undefined') {
         // draw the blocks in Brazilian Portuguese so they match a Scratch editor set to Portuguese
         if (!scratchblocks.allLanguages.pt_br) scratchblocks.loadLanguages({ pt_br: SQ_BLOCKS_PT });
@@ -15670,7 +15801,7 @@ var SQ_MAPART = (function () {
       var pending = S.teacher ? pendingList().length : 0;
       tabs = [['#/t/dash', '<svg class="i"><use href="#i-chart"/></svg>', 'Dashboard'], ['#/t/review', '<svg class="i"><use href="#i-inbox"/></svg>', 'Review' + (pending ? ' <span class="pill">' + pending + '</span>' : '')],
         ['#/t/lessons', '<svg class="i"><use href="#i-library"/></svg>', 'Lessons'], ['#/t/map', '<svg class="i"><use href="#i-map"/></svg>', 'Class Map']];
-      more = [['#/t/standards', '<svg class="i"><use href="#i-ruler"/></svg>', 'Standards'], ['#/t/feedback', '<svg class="i"><use href="#i-message"/></svg>', 'Feedback & bugs' + (S.teacher && S.teacher.newBugs ? ' <span class="pill">' + S.teacher.newBugs + '</span>' : '')], ['#/t/classroom', '<svg class="i"><use href="#i-school"/></svg>', 'Google Classroom setup'], ['#/t/classes', '<svg class="i"><use href="#i-sliders"/></svg>', 'All classes & data']];
+      more = [['#/t/growth', '<svg class="i"><use href="#i-chart"/></svg>', 'Growth: check-ins'], ['#/t/standards', '<svg class="i"><use href="#i-ruler"/></svg>', 'Standards'], ['#/t/feedback', '<svg class="i"><use href="#i-message"/></svg>', 'Feedback & bugs' + (S.teacher && S.teacher.newBugs ? ' <span class="pill">' + S.teacher.newBugs + '</span>' : '')], ['#/t/classroom', '<svg class="i"><use href="#i-school"/></svg>', 'Google Classroom setup'], ['#/t/classes', '<svg class="i"><use href="#i-sliders"/></svg>', 'All classes & data']];
     } else {
       tabs = [['#/map', '<svg class="i"><use href="#i-map"/></svg>', 'Quest Map'], ['#/avatar', '<svg class="i"><use href="#i-palette"/></svg>', 'My Avatar'], ['#/badges', '<svg class="i"><use href="#i-award"/></svg>', 'Badges'], ['#/cards', '<svg class="i"><use href="#i-blocks"/></svg>', 'Cards'], ['#/arcade', '<svg class="i"><use href="#i-gamepad"/></svg>', 'Arcade'], ['#/class', '<svg class="i"><use href="#i-users"/></svg>', 'My Class']];
     }
@@ -15737,11 +15868,12 @@ var SQ_MAPART = (function () {
     else if (r[0] === 'avatar') body = viewAvatar();
     else if (r[0] === 'badges') body = viewBadges();
     else if (r[0] === 'cards') body = viewCards();
+    else if (r[0] === 'check') body = viewCheck();
     else if (r[0] === 'build') body = viewBuild();
     else if (r[0] === 'class') body = viewClass();
     else if (r[0] === 'arcade') body = viewArcade();
     else body = viewMap();
-    $app.innerHTML = header() + fixBar() + '<main>' + body + '</main>';
+    $app.innerHTML = header() + fixBar() + checkBar() + '<main>' + body + '</main>';
     afterRender(r);
   }
   function afterRender(r) {
@@ -16708,8 +16840,8 @@ var SQ_MAPART = (function () {
     }
     var why = btn.getAttribute('data-why'); if (why) toast('<svg class="i"><use href="#i-lock"/></svg> ' + esc(why));
   }
-  function copyText(text) {
-    var ok = function () { toast('<svg class="i"><use href="#i-clipboard"/></svg> Copied! Paste it to Claude.'); };
+  function copyText(text, msg) {
+    var ok = function () { toast('<svg class="i"><use href="#i-clipboard"/></svg> ' + (msg || 'Copied! Paste it to Claude.')); };
     var fallback = function () {
       var ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select();
       var done = false; try { done = document.execCommand('copy'); } catch (e) { }
@@ -16943,7 +17075,17 @@ var SQ_MAPART = (function () {
     if (a.me.until > arcNow()) return '<span class="arc-chip pass"><svg class="i"><use href="#i-clock"/></svg> Your pass: <b id="arc-clock">' + arcLeft(a.me.until - arcNow()) + '</b> left</span>';
     return '<span class="arc-chip open"><svg class="i"><use href="#i-unlock"/></svg> Open · use a ticket to play</span>';
   }
+  // The two games are separate files in the Apps Script version (to keep the app small): fetch them the
+  // first time the Arcade is opened, then draw the page.
+  function gamesReady() { return typeof SQ_GAME !== 'undefined' && typeof SQ_KART !== 'undefined'; }
+  function lazyGames() {
+    if (gamesReady() || S.lazyBusy || typeof SQ_LAZY === 'undefined') return;
+    S.lazyBusy = true; S.lazyFail = false;
+    var left = SQ_LAZY.length, end = function (ok) { if (!ok) S.lazyFail = true; if (--left > 0) return; S.lazyBusy = false; var b = document.getElementById('arc-box'); if (b && S.arc) { b.innerHTML = arcHTML(); } };
+    SQ_LAZY.forEach(function (u) { var sc = document.createElement('script'); sc.src = u; sc.onload = function () { end(true); }; sc.onerror = function () { end(false); }; document.head.appendChild(sc); });
+  }
   function arcHTML() {
+    if (!gamesReady()) { lazyGames(); return '<div class="card center muted">' + (S.lazyFail && !S.lazyBusy ? 'The arcade games could not load. Check the internet connection, then reload the page.' : 'Loading the arcade…') + '</div>'; }
     var a = S.arc, me = a.me, m = arcLive(), p = prof(), shop = shopOn();
     var G = arcG(), board = G === 'kart' ? (a.kartBoard || []) : a.board, myBest = G === 'kart' ? me.kart.best : me.best, myAll = G === 'kart' ? me.kart.allBest : me.allBest;
     var h = '<div class="arc-tabs" role="tablist">' + [['rush', 'Block Rush', 'blocks'], ['kart', 'Kart Dash', 'flag']].map(function (x) {
@@ -17198,6 +17340,131 @@ var SQ_MAPART = (function () {
     return '<div class="build-box"><span class="kit-ico">🧰</span><div class="grow"><b>Your Build Kit</b><span>' + (b.kind ? 'You are making a ' + esc(K.KITS[b.kind].name.toLowerCase()) + '. Check what it must have and pick feature cards.' : 'Choose Game, Story, App or Animation. You get a must-have list and feature cards to help.') + '</span></div><a class="btn primary" href="#/build">Open my Build Kit</a></div>';
   }
 
+  // ============================================================ UNIT CHECK-INS (pre and post) AND GROWTH
+  function checkOpen() { var w = S.cls && S.cls.assess; return w === 'pre' || w === 'post' ? w : ''; }
+  function checkDue() { var w = checkOpen(); return !!(w && S.me && !(S.me.state.assess || {})[w]); }
+  // a bar on every student page while a check-in is open and not done
+  function checkBar() {
+    if (!S.me || (isTeacher() && route()[0] === 't') || !checkDue() || route()[0] === 'check') return '';
+    return '<div class="fix-bar check-bar" role="status"><span>📋 <b>' + (checkOpen() === 'pre' ? 'Unit check-in' : 'End-of-unit check-in') + '.</b> About 10 minutes. ' + (checkOpen() === 'pre' ? 'It shows what you already know. It is not graded.' : 'Show how much you have learned!') + '</span><a class="btn small" href="#/check">Start</a></div>';
+  }
+  function viewCheck() {
+    var d = S.check;
+    if (!d) { API.call('assessGet', {}).then(function (r) { S.check = r; S.checkAns = S.checkAns || {}; if (route()[0] === 'check') render(); }).catch(function () { }); return '<div class="loading"><div class="spinner"></div></div>'; }
+    var h = '<div class="check-page"><a class="back" href="#/map"><svg class="i"><use href="#i-arrow-left"/></svg> Quest Map</a>';
+    if (S.checkDone) {
+      var r = S.checkDone;
+      h += '<div class="card center"><div class="p-celebrate">' + (r.postScore !== undefined ? '📈' : '✅') + '</div>';
+      if (r.postScore !== undefined) {
+        var gain = r.postScore - r.preScore;
+        h += '<h1>Look how far you came!</h1><div class="grow-bars"><div><span>At the start</span><div class="xpbar big"><i style="width:' + Math.round(r.preScore / r.total * 100) + '%"></i></div><b>' + r.preScore + ' of ' + r.total + '</b></div>' +
+          '<div><span>Now</span><div class="xpbar big team"><i style="width:' + Math.round(r.postScore / r.total * 100) + '%"></i></div><b>' + r.postScore + ' of ' + r.total + '</b></div></div>' +
+          '<p class="big">' + (gain > 0 ? 'You grew by <b>' + gain + '</b> question' + (gain === 1 ? '' : 's') + '. That is real learning!' : 'You held steady. Your projects show what you can build!') + '</p>';
+      } else h += '<h1>Check-in done!</h1><p class="big">' + (r.which === 'pre' ? 'Thanks! This shows your starting point. You will take one like it at the end to see how much you grew.' : 'Thanks for showing what you know!') + '</p>';
+      return h + '<p><span class="chip gold">+' + R.XP.assess + ' XP</span></p><a class="btn primary big" href="#/map">Back to the map</a></div></div>';
+    }
+    if (!d.items) {
+      return h + '<div class="card center"><h1>' + (d.open === 'off' ? 'No check-in is open right now' : 'You already finished this check-in') + '</h1><p class="muted">' + (d.mine.postScore !== undefined ? 'Start: ' + d.mine.preScore + ' of ' + d.mine.total + ' · Now: ' + d.mine.postScore + ' of ' + d.mine.total : 'Your teacher will open the next one.') + '</p><a class="btn primary" href="#/map">Back to the map</a></div></div>';
+    }
+    var pre = d.open === 'pre';
+    h += '<h1>📋 ' + (pre ? 'Unit check-in' : 'End-of-unit check-in') + '</h1><div class="card"><p class="big">' + (pre ? 'This is not graded. It shows what you know BEFORE the unit, so we can see how much you grow.' : 'Same kind of questions as at the start. Take your time and show what you learned.') + '</p>' +
+      '<p>Work on your own. If you do not know one yet, choose <b>I don’t know yet</b>. That is a fine answer' + (pre ? ', and an honest one helps your teacher' : '') + '.</p></div>' +
+      '<form data-form="check" class="stack test-form">' + d.items.map(function (q, i) {
+        var cur = S.checkAns[i];
+        return '<fieldset class="tq"><legend>' + (i + 1) + '. ' + esc(q.q) + '</legend>' + (q.blocks ? '<pre class="blocks">' + esc(q.blocks) + '</pre>' : '') +
+          q.c.concat(['I don’t know yet']).map(function (ch, ci) { var v = ci === 4 ? -1 : ci; return '<label class="tq-c' + (ci === 4 ? ' idk' : '') + '"><input type="radio" name="q' + i + '" value="' + v + '"' + (cur === v ? ' checked' : '') + '><span>' + esc(ch) + '</span></label>'; }).join('') + '</fieldset>';
+      }).join('') + '<p class="muted small" id="check-left"></p><button class="btn primary big">Turn in my check-in</button></form></div>';
+    return h;
+  }
+
+  // ---- teacher: the Growth report
+  function grStudents() { var live = liveClassIds(); return (S.teacher ? S.teacher.students : []).filter(function (s) { return !s.isTeacher && (S.grAll ? live[s.classId] : s.classId === S.tClass); }); }
+  function pct(n, d) { return d ? Math.round(n / d * 100) : null; }
+  function pctT(v) { return v === null ? '–' : v + '%'; }
+  function growthData() {
+    var K = S.akey, ss = grStudents(), T = K.length;
+    var pre = ss.filter(function (s) { return (s.state.assess || {}).pre; }), post = ss.filter(function (s) { return (s.state.assess || {}).post; }), both = post.filter(function (s) { return s.state.assess.pre; });
+    var avg = function (list, w) { return list.length ? list.reduce(function (a, s) { return a + s.state.assess[w].score; }, 0) / list.length : null; };
+    var right = function (list, w, i) { return list.filter(function (s) { return s.state.assess[w].ans[i] === K[i][w].a; }).length; };
+    var items = K.map(function (it, i) {
+      // the wrong answer chosen most often on the latest check-in taken
+      var w = post.length ? 'post' : 'pre', list = post.length ? post : pre, counts = {};
+      list.forEach(function (s) { var a = s.state.assess[w].ans[i]; if (a !== it[w].a) counts[a] = (counts[a] || 0) + 1; });
+      var top = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; })[0];
+      return { i: i, k: it.k, s: it.s, from: it.from, pre: pct(right(pre, 'pre', i), pre.length), post: pct(right(post, 'post', i), post.length),
+        miss: top === undefined ? '' : (+top === -1 ? 'I don’t know yet' : it[w].c[+top]), missN: top === undefined ? 0 : counts[top], missOf: list.length, q: it[w].q };
+    });
+    var byStd = {};
+    items.forEach(function (x) { var b = byStd[x.s] = byStd[x.s] || { s: x.s, n: 0, pre: 0, post: 0, hasPre: x.pre !== null, hasPost: x.post !== null, skills: [], from: [] }; b.n++; b.pre += x.pre || 0; b.post += x.post || 0; b.skills.push(x.k); if (b.from.indexOf(x.from) < 0) b.from.push(x.from); });
+    var stds = Object.keys(byStd).map(function (k) { var b = byStd[k]; b.pre = b.hasPre ? Math.round(b.pre / b.n) : null; b.post = b.hasPost ? Math.round(b.post / b.n) : null; return b; });
+    var goalPts = S.grGoal === undefined ? 30 : S.grGoal, mastery = 80;
+    var met = both.filter(function (s) { var a = s.state.assess, p0 = a.pre.score / T * 100, p1 = a.post.score / T * 100; return p1 >= mastery || p1 - p0 >= goalPts; }).length;
+    return { n: ss.length, pre: pre, post: post, both: both, T: T, avgPre: avg(pre, 'pre'), avgPost: avg(post, 'post'), avgPreBoth: avg(both, 'pre'), avgPostBoth: avg(both, 'post'), items: items, stds: stds, goalPts: goalPts, mastery: mastery, met: met };
+  }
+  // unit standards the check-in does not test (they are judged through projects), and ones taught in only one quest
+  function stdGaps() {
+    var tested = {}; S.akey.forEach(function (it) { tested[it.s] = 1; });
+    var count = {}; Object.keys(SQ_DLCS.lessons).forEach(function (l) { SQ_DLCS.lessons[l].s.forEach(function (x) { (count[x[0]] = count[x[0]] || []).push(l); }); });
+    return { untested: Object.keys(count).filter(function (k) { return !tested[k]; }).sort(), thin: Object.keys(count).filter(function (k) { return count[k].length === 1; }).sort(), count: count };
+  }
+  function tGrowth() {
+    var c = tc(), h = '<div class="t-head"><div><h1><svg class="i"><use href="#i-chart"/></svg> Growth: unit check-ins</h1>' + (S.grAll ? '' : classPicker()) +
+      '<div class="chip-tabs rv-scope"><button class="chip-tab' + (S.grAll ? '' : ' on') + '" data-act="gr-scope" data-all="0">This class</button><button class="chip-tab' + (S.grAll ? ' on' : '') + '" data-act="gr-scope" data-all="1">All classes</button></div></div></div>';
+    if (!S.akey) { API.call('assessKey', {}).then(function (r) { S.akey = r.items; if (route()[1] === 'growth') render(); }).catch(function () { }); return h + '<div class="loading"><div class="spinner"></div></div>'; }
+    var g = growthData(), gaps = stdGaps();
+    // open / close for this class
+    if (c && !S.grAll) {
+      var st = c.assess || 'off';
+      h += '<div class="card"><h2>Check-in for ' + esc(c.name) + '</h2><p class="small muted">Open the pre-check before Quest 1 and the post-check after the last quest. Students see a bar on every page with a Start button, take it once (about 10 minutes, 16 questions), and get +' + R.XP.assess + ' XP for finishing. The two check-ins ask different questions about the same 16 skills.</p>' +
+        '<div class="row gr-open">' + [['off', 'Closed'], ['pre', 'Pre-check open'], ['post', 'Post-check open']].map(function (o) { return '<button class="btn' + (st === o[0] ? ' primary' : '') + '" data-act="gr-open" data-w="' + o[0] + '" data-class="' + c.id + '">' + (st === o[0] ? '● ' : '') + o[1] + '</button>'; }).join('') + '</div></div>';
+    }
+    var f1 = function (v) { return v === null ? '–' : (Math.round(v * 10) / 10) + ' / ' + g.T + ' (' + Math.round(v / g.T * 100) + '%)'; };
+    h += '<div class="stats"><div class="stat"><b>' + g.pre.length + ' / ' + g.n + '</b><span>took the pre-check</span></div><div class="stat"><b>' + g.post.length + ' / ' + g.n + '</b><span>took the post-check</span></div>' +
+      '<div class="stat"><b>' + (g.avgPre === null ? '–' : Math.round(g.avgPre / g.T * 100) + '%') + '</b><span>average at the start</span></div><div class="stat"><b>' + (g.avgPost === null ? '–' : Math.round(g.avgPost / g.T * 100) + '%') + '</b><span>average at the end</span></div>' +
+      '<div class="stat"><b>' + (g.both.length ? (g.avgPostBoth - g.avgPreBoth >= 0 ? '+' : '') + Math.round((g.avgPostBoth - g.avgPreBoth) / g.T * 100) + ' pts' : '–') + '</b><span>average growth (' + g.both.length + ' took both)</span></div></div>';
+    if (!g.pre.length && !g.post.length) return h + '<div class="card center"><h2>No check-ins yet</h2><p class="muted">Open the pre-check above. Results appear here as students finish.</p></div>';
+    h += '<div class="card"><h2>🎯 Growth goal (SLG)</h2><p>Target: a student meets the goal if they score <b>' + g.mastery + '% or higher</b> on the post-check, or grow by <label class="gr-goal"><input type="number" min="5" max="80" step="5" value="' + g.goalPts + '" data-act="gr-goal" class="tiny-input"> percentage points</label> or more.</p>' +
+      (g.both.length ? '<div class="xpbar big team"><i style="width:' + pct(g.met, g.both.length) + '%"></i></div><p class="big"><b>' + g.met + ' of ' + g.both.length + '</b> students (' + pct(g.met, g.both.length) + '%) met the goal.</p>' : '<p class="muted">This fills in once students have taken both check-ins.</p>') +
+      '<div class="row"><button class="btn primary" data-act="gr-copy" data-what="slg"><svg class="i"><use href="#i-clipboard"/></svg> Copy SLG summary (no student names)</button><button class="btn" data-act="gr-copy" data-what="csv"><svg class="i"><use href="#i-clipboard"/></svg> Copy student scores (for your records)</button></div></div>';
+    // by standard
+    var flag = function (b) { return b.post !== null ? (b.post < 60 ? ['bad', 'Reteach'] : b.post < 75 ? ['mid', 'Review'] : ['ok', 'Solid']) : (b.pre < 35 ? ['mid', 'New to most'] : b.pre >= 70 ? ['ok', 'Already known'] : ['', 'Some know it']); };
+    h += '<div class="card"><h2>By standard</h2><p class="small muted">' + (g.post.length ? 'Red = under 60% on the post-check: reteach. Yellow = under 75%: review.' : 'Before the unit: what students already know, and what is new to most of them.') + '</p><div class="table-wrap"><table class="gc-grade-table gr-table"><tr><th>Standard</th><th>Skills checked</th><th>Start</th><th>End</th><th>Change</th><th></th></tr>' +
+      g.stds.sort(function (a, b) { return (a.post === null ? a.pre : a.post) - (b.post === null ? b.pre : b.post); }).map(function (b) { var fl = flag(b);
+        return '<tr><td><b>6-8.' + esc(b.s) + '</b><div class="small muted">' + esc(SQ_DLCS.standards[b.s]) + '</div></td><td class="small">' + esc(b.skills.join(', ')) + '<div class="muted">taught in ' + b.from.map(function (x) { return 'Q' + R.NODE[x].tier; }).join(', ') + '</div></td><td>' + pctT(b.pre) + '</td><td>' + pctT(b.post) + '</td><td>' + (b.pre !== null && b.post !== null ? (b.post - b.pre >= 0 ? '+' : '') + (b.post - b.pre) : '–') + '</td><td><span class="gr-flag ' + fl[0] + '">' + fl[1] + '</span></td></tr>'; }).join('') + '</table></div></div>';
+    // by question
+    h += '<div class="card"><h2>By question</h2><p class="small muted">Lowest first. The answer students chose most often when they got it wrong shows what they are thinking.</p><div class="table-wrap"><table class="gc-grade-table gr-table"><tr><th>Skill</th><th>Start</th><th>End</th><th>Most common wrong answer (' + (g.post.length ? 'post' : 'pre') + '-check)</th></tr>' +
+      g.items.slice().sort(function (a, b) { return (a.post === null ? a.pre : a.post) - (b.post === null ? b.pre : b.post); }).map(function (x) {
+        return '<tr><td><b>' + esc(x.k) + '</b><div class="small muted">' + (x.i + 1) + '. ' + esc(x.q) + '</div></td><td>' + pctT(x.pre) + '</td><td>' + pctT(x.post) + '</td><td class="small">' + (x.missN ? '“' + esc(x.miss) + '” <span class="muted">(' + x.missN + ' of ' + x.missOf + ')</span>' : '<span class="muted">none</span>') + '</td></tr>'; }).join('') + '</table></div></div>';
+    // coverage
+    h += '<div class="card"><h2>Standards coverage</h2><p><b>Not on the check-in (' + gaps.untested.length + '):</b> these are shown through projects, so judge them with the project rubrics.</p><ul class="small">' + gaps.untested.map(function (k) { return '<li><b>6-8.' + esc(k) + '</b> ' + esc(SQ_DLCS.standards[k]) + ' <span class="muted">(' + gaps.count[k].map(function (l) { return 'Q' + R.NODE[l].tier; }).join(', ') + ')</span></li>'; }).join('') + '</ul>' +
+      '<p><b>Taught in only one quest (' + gaps.thin.length + '):</b> thin coverage. A student who misses or rushes that quest never meets the standard, and students on other paths may not see it at all.</p><ul class="small">' + gaps.thin.map(function (k) { var l = gaps.count[k][0]; return '<li><b>6-8.' + esc(k) + '</b> only in Quest ' + R.NODE[l].tier + ', ' + esc(title(l)) + (R.NODE[l].branch === 'games' || R.NODE[l].branch === 'stories' || R.NODE[l].branch === 'apps' ? ' <span class="gr-flag mid">one path only</span>' : '') + '</li>'; }).join('') + '</ul></div>';
+    // students
+    h += '<div class="card"><h2>Students</h2><div class="table-wrap"><table class="gc-grade-table gr-table"><tr><th>Student</th>' + (S.grAll ? '<th>Class</th>' : '') + '<th>Start</th><th>End</th><th>Growth</th><th></th></tr>' +
+      grStudents().sort(function (a, b) { return a.name.localeCompare(b.name); }).map(function (s) { var a = s.state.assess || {}, p0 = a.pre ? a.pre.score : null, p1 = a.post ? a.post.score : null;
+        return '<tr><td><a href="#/t/student/' + encodeURIComponent(s.email) + '">' + esc(s.name) + '</a></td>' + (S.grAll ? '<td class="small">' + esc(classNameOf(s.classId)) + '</td>' : '') + '<td>' + (p0 === null ? '<span class="muted">not taken</span>' : p0 + ' / ' + g.T) + '</td><td>' + (p1 === null ? '<span class="muted">not taken</span>' : p1 + ' / ' + g.T) + '</td><td>' + (p0 !== null && p1 !== null ? '<b>' + (p1 - p0 >= 0 ? '+' : '') + (p1 - p0) + '</b>' : '–') + '</td>' +
+          '<td>' + (a.pre || a.post ? '<button class="linklike small" data-act="gr-reset" data-email="' + esc(s.email) + '" data-w="' + (a.post ? 'post' : 'pre') + '">let them retake the ' + (a.post ? 'post' : 'pre') + '-check</button>' : '') + '</td></tr>'; }).join('') + '</table></div></div>';
+    return h;
+  }
+  function growthMarkdown() {
+    var g = growthData(), gaps = stdGaps(), c = tc(), L2 = [];
+    var p = function (v) { return v === null ? 'n/a' : Math.round(v / g.T * 100) + '%'; };
+    L2.push('# Scratch unit: student growth (pre-check and post-check)', '', 'Scope: ' + (S.grAll ? 'all classes' : (c ? c.name : '')) + ' · ' + g.n + ' students · ' + g.T + ' questions per check-in, matched by skill and standard (MA DLCS grades 6-8).', '');
+    L2.push('## Results', '- Took the pre-check: ' + g.pre.length + ' of ' + g.n, '- Took the post-check: ' + g.post.length + ' of ' + g.n, '- Average at the start: ' + p(g.avgPre), '- Average at the end: ' + p(g.avgPost));
+    if (g.both.length) L2.push('- Students who took both: ' + g.both.length + '. Their average went from ' + p(g.avgPreBoth) + ' to ' + p(g.avgPostBoth) + ' (' + (g.avgPostBoth - g.avgPreBoth >= 0 ? '+' : '') + Math.round((g.avgPostBoth - g.avgPreBoth) / g.T * 100) + ' percentage points).', '- Growth goal: ' + g.mastery + '% or higher on the post-check, or growth of ' + g.goalPts + ' percentage points or more. Met by ' + g.met + ' of ' + g.both.length + ' students (' + pct(g.met, g.both.length) + '%).');
+    L2.push('', '## By standard', '| Standard | Skills checked | Start | End | Change |', '|---|---|---|---|---|');
+    g.stds.forEach(function (b) { L2.push('| 6-8.' + b.s + ' ' + SQ_DLCS.standards[b.s] + ' | ' + b.skills.join(', ') + ' | ' + pctT(b.pre) + ' | ' + pctT(b.post) + ' | ' + (b.pre !== null && b.post !== null ? (b.post - b.pre >= 0 ? '+' : '') + (b.post - b.pre) : 'n/a') + ' |'); });
+    var weak = g.stds.filter(function (b) { return (b.post === null ? b.pre : b.post) < 60; });
+    L2.push('', '## Areas to improve instruction', weak.length ? weak.map(function (b) { return '- 6-8.' + b.s + ' (' + b.skills.join(', ') + '): ' + pctT(b.post === null ? b.pre : b.post) + ' correct' + (b.post === null ? ' before the unit' : ' after the unit') + '. Taught in ' + b.from.map(function (x) { return 'Quest ' + R.NODE[x].tier; }).join(', ') + '.'; }).join('\n') : '- No standard was under 60%.');
+    L2.push('', '## Questions missed most', g.items.slice().sort(function (a, b) { return (a.post === null ? a.pre : a.post) - (b.post === null ? b.pre : b.post); }).slice(0, 5).map(function (x) { return '- ' + x.k + ' (6-8.' + x.s + '): ' + pctT(x.post === null ? x.pre : x.post) + ' correct.' + (x.missN ? ' Most common wrong answer: "' + x.miss + '" (' + x.missN + ' of ' + x.missOf + ').' : ''); }).join('\n'));
+    L2.push('', '## Standards coverage', 'Not on the check-in (assessed through project rubrics): ' + gaps.untested.map(function (k) { return '6-8.' + k; }).join(', ') + '.', 'Taught in only one quest (thin coverage): ' + gaps.thin.map(function (k) { return '6-8.' + k + ' (Quest ' + R.NODE[gaps.count[k][0]].tier + ')'; }).join(', ') + '.');
+    return L2.join('\n');
+  }
+  function growthCSV() {
+    var T = S.akey.length;
+    return ['Student,Class,Pre (of ' + T + '),Post (of ' + T + '),Growth'].concat(grStudents().sort(function (a, b) { return a.name.localeCompare(b.name); }).map(function (s) { var a = s.state.assess || {}, p0 = a.pre ? a.pre.score : '', p1 = a.post ? a.post.score : '';
+      return '"' + s.name.replace(/"/g, '') + '","' + classNameOf(s.classId).replace(/"/g, '') + '",' + p0 + ',' + p1 + ',' + (p0 !== '' && p1 !== '' ? p1 - p0 : ''); })).join('\n');
+  }
+
   // ------------------------------------------------------------ class
   function viewClass() {
     return '<div class="class-page"><h1><svg class="i"><use href="#i-users"/></svg> ' + esc(S.cls.name) + '</h1><div id="goal-box"></div>' + wizardCard() + '<div id="class-box">' + (S.view ? classBody(S.view) : '<div class="loading"><div class="spinner"></div></div>') + '</div></div>';
@@ -17278,6 +17545,7 @@ var SQ_MAPART = (function () {
     else if (page === 'classes') body = tClasses();
     else if (page === 'standards') body = tStandards();
     else if (page === 'feedback') body = tFeedback();
+    else if (page === 'growth') body = tGrowth();
     else if (page === 'classroom') body = tClassroom();
     else if (page === 'student') body = tStudent(decodeURIComponent(r[2] || ''));
     else if (page === 'projector') body = tProjector();
@@ -18609,6 +18877,25 @@ var SQ_MAPART = (function () {
     if (act === 'card-add') { var ca = t.getAttribute('data-id'); closeModal(); SQ_SOUND.play('pop'); toast('🃏 <div>Added <b>' + esc(K.CARD[ca].title) + '</b> to your build</div>'); buildSave(function (b) { b.cards[ca] = 0; }); return; }
     if (act === 'card-done') { var cd = t.getAttribute('data-id'); closeModal(); buildSave(function (b) { b.cards[cd] = b.cards[cd] ? 0 : 1; if (b.cards[cd]) { SQ_SOUND.play('correct'); toast('✓ <div>Nice! <b>' + esc(K.CARD[cd].title) + '</b> is built.</div>'); } }); return; }
     if (act === 'card-remove') { var cr = t.getAttribute('data-id'); buildSave(function (b) { delete b.cards[cr]; }); return; }
+    if (act === 'gr-scope') { S.grAll = t.getAttribute('data-all') === '1'; render(); return; }
+    if (act === 'gr-open') {
+      var gw = t.getAttribute('data-w'), gc2 = tc();
+      if (gc2) gc2.assess = gw;
+      render();
+      bgSave(call('updateClass', { id: t.getAttribute('data-class'), patch: { assess: gw } }), gw === 'off' ? 'Check-in closed.' : (gw === 'pre' ? 'Pre-check' : 'Post-check') + ' is open. Students see a Start bar on every page.');
+      return;
+    }
+    if (act === 'gr-copy') { if (t.getAttribute('data-what') === 'csv') copyText(growthCSV(), 'Copied. Paste it into a spreadsheet.'); else copyText(growthMarkdown(), 'Copied the SLG summary (no student names).'); return; }
+    if (act === 'gr-reset') {
+      var ge = t.getAttribute('data-email'), gwh = t.getAttribute('data-w');
+      ask('Let this student take the ' + gwh + '-check again? Their answers for it are erased.', 'Yes, erase it', true).then(function (ok) {
+        if (!ok) return;
+        var gs = S.teacher.students.filter(function (x) { return x.email === ge; })[0];
+        if (gs && gs.state.assess) delete gs.state.assess[gwh];
+        render(); bgSave(call('assessReset', { email: ge, which: gwh }), 'They can take it again.');
+      });
+      return;
+    }
     if (act === 'rv-scope') { S.revAllOn = t.getAttribute('data-all') === '1'; try { localStorage.setItem('sq-rev-all', S.revAllOn ? '1' : '0'); } catch (x) { } S.revSkip = []; render(); return; }
     if (act === 'gc-grades-all') {
       var ra2 = document.getElementById('gc-return'); if (ra2) S.gcReturn = ra2.checked;
@@ -18957,6 +19244,9 @@ var SQ_MAPART = (function () {
       }).catch(function () { dEl.value = was; if (dCls && dCls.posted[dT]) dCls.posted[dT].due = was; });
     }
     if (e.target.closest && e.target.closest('form[data-form="gc-post"]') && (e.target.type === 'date' || e.target.type === 'checkbox') && !e.target.closest('.gc-cal')) setTimeout(gcCalDraw, 0);
+    var ckf = e.target.closest && e.target.closest('form[data-form="check"]');
+    if (ckf && e.target.type === 'radio') { S.checkAns = S.checkAns || {}; S.checkAns[+e.target.name.slice(1)] = +e.target.value; }
+    if (e.target.getAttribute && e.target.getAttribute('data-act') === 'gr-goal') { S.grGoal = Math.max(5, Math.min(80, +e.target.value || 30)); render(); }
     var gpf = e.target.closest && e.target.closest('form[data-form="gc-post"]');
     if (gpf && e.target.getAttribute('data-act') === 'gc-pref' && e.target.type === 'checkbox') gcPrefSave(gpf);
     // "Same due date for all" fills every ticked quest that has no date yet
@@ -19006,6 +19296,12 @@ var SQ_MAPART = (function () {
       p = call('flagConfusing', { node: f.getAttribute('data-node'), kind: f.getAttribute('data-kind'), idx: +f.getAttribute('data-idx'), reason: v.reason, note: v.note }).then(function (res) {
         S.me = res.student; closeModal(); SQ_SOUND.play('equip'); toast('Thanks! Your teacher will see this.'); S.keepScroll = true; var y10 = window.scrollY; render(); window.scrollTo(0, y10);
       });
+    }
+    else if (kind === 'check') {
+      var cn = S.check.items.length, ca = []; for (var ci2 = 0; ci2 < cn; ci2++) ca.push(v['q' + ci2]);
+      var left = ca.filter(function (x) { return x === undefined || x === ''; }).length;
+      if (left) { SQ_SOUND.play('buzz'); toast(left + ' question' + (left === 1 ? ' is' : 's are') + ' not answered yet. Choose “I don’t know yet” if you are not sure.'); var fq = f.querySelectorAll('.tq')[ca.findIndex(function (x) { return x === undefined || x === ''; })]; if (fq) fq.scrollIntoView({ block: 'center' }); done(); return; }
+      p = call('assessSubmit', { answers: ca.map(Number) }).then(function (res) { updateMe(res, btn); S.checkDone = res; S.check = null; S.checkAns = {}; SQ_SOUND.play('fanfare'); render(); window.scrollTo(0, 0); });
     }
     else if (kind === 'test-out') {
       var tid = f.getAttribute('data-node'), tq = L[tid].testOut.quiz, tans = tq.map(function (_, i) { return v['q' + i]; });

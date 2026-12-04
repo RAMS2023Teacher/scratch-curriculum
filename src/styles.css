@@ -1758,3 +1758,18 @@ kbd { display: inline-block; padding: 0 6px; border-radius: 5px; border: 1px sol
 .rv-scope { margin: 8px 0 0; }
 .rv-scope .chip-tab { border: 0; cursor: pointer; font: inherit; font-weight: 800; }
 .rv-scope .pill { margin-left: 4px; }
+
+/* unit check-ins and the Growth report */
+.check-bar { background: #2456c7; }
+.check-bar .btn { color: #173a8c; }
+.tq-c.idk { color: var(--muted); font-style: italic; }
+.grow-bars { display: grid; gap: 12px; max-width: 520px; margin: 14px auto; text-align: left; }
+.grow-bars > div { display: grid; grid-template-columns: 110px 1fr 90px; align-items: center; gap: 10px; }
+.gr-open { gap: 8px; flex-wrap: wrap; }
+.gr-table td:nth-child(2) { text-align: left !important; white-space: normal !important; }
+.gr-flag { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: .78rem; font-weight: 800; background: var(--bg); white-space: nowrap; }
+.gr-flag.bad { background: #fde2e4; color: #9b1c2a; }
+.gr-flag.mid { background: #fff3c4; color: #7a4f00; }
+.gr-flag.ok { background: #dcf5e4; color: #14693a; }
+.gr-goal input { width: 70px; display: inline-block; }
+label.gr-goal { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-weight: inherit; }

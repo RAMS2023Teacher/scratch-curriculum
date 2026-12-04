@@ -13,8 +13,21 @@ const lessonFiles = fs.readdirSync(path.join(root, 'src/lessons')).filter(f => f
 const lessonsJs = 'var SQ_LESSONS = {};\n' + lessonFiles.map(f => rd('src/lessons/' + f)).join('\n');
 // build date (shown in bug reports) and the Brazilian Portuguese names of Scratch blocks
 const BUILD = new Date().toISOString().slice(0, 16);
+// In the Apps Script build the Portuguese block names load on demand from the public repo (jsDelivr) to save space
+// The two arcade games also load on demand (only on the Arcade page), pinned to the commit that last changed
+// each file, so the copy a student gets always matches this build. Commit and push before deploying.
+const { execSync } = require('child_process');
+const pinned = (file) => {
+  let ref = 'main';
+  try {
+    if (execSync('git status --porcelain -- ' + file, { cwd: root }).toString().trim()) console.warn('WARNING: ' + file + ' has uncommitted changes; the Apps Script build points at main for it.');
+    else ref = execSync('git log -1 --format=%H -- ' + file, { cwd: root }).toString().trim() || 'main';
+  } catch (e) { }
+  return 'https://cdn.jsdelivr.net/gh/RAMS2023Teacher/scratch-curriculum@' + ref + '/' + file.replace(/\.js$/, '.min.js');
+};
+const EXTRA_GAS = 'var SQ_BUILD = ' + JSON.stringify(BUILD) + ';\nvar SQ_BLOCKS_PT_URL = "https://cdn.jsdelivr.net/gh/RAMS2023Teacher/scratch-curriculum@main/src/blocks-pt-br.json";\nvar SQ_LAZY = ' + JSON.stringify([pinned('src/game.js'), pinned('src/kart.js')]) + ';';
 const EXTRA = 'var SQ_BUILD = ' + JSON.stringify(BUILD) + ';\nvar SQ_BLOCKS_PT = ' + JSON.stringify(JSON.parse(rd('src/blocks-pt-br.json'))) + ';';
-const shared = [lessonsJs, rd('src/rules.js'), rd('src/avatar.js'), rd('src/arcade.js'), rd('src/service.js'), rd('src/classroom.js')].join('\n\n');
+const shared = [lessonsJs, rd('src/rules.js'), rd('src/avatar.js'), rd('src/arcade.js'), rd('src/assess.js'), rd('src/service.js'), rd('src/classroom.js')].join('\n\n');
 // "Where to look" screenshots, embedded as data URIs (client only)
 const shotDir = path.join(root, 'shots');
 const shots = {};
@@ -54,7 +67,7 @@ const gasBuild = (async () => {
   const shotUrls = {};
   Object.keys(shots).forEach(k => { shotUrls[k] = SHOT_CDN + k + '.webp?v=' + require('crypto').createHash('md5').update(shots[k]).digest('hex').slice(0, 8); });
   addPart('Shots', '<script>\nvar SQ_SHOTS = ' + JSON.stringify(shotUrls) + ';\n</script>');
-  const engine = [rd('src/rules.js'), rd('src/avatar.js'), rd('src/arcade.js'), rd('src/game.js'), rd('src/kart.js'), EXTRA, rd('src/i18n.js'), rd('src/fx.js'), rd('src/standards.js'), rd('src/understandings.js'), rd('src/cards.js'), rd('src/primers.js'), rd('src/shotmap.js'), rd('src/api.js'), rd('src/icons.js'), rd('src/sounds.js'), rd('src/mapart.js'), rd('src/app.js')].join('\n;\n');
+  const engine = [rd('src/rules.js'), rd('src/avatar.js'), rd('src/arcade.js'), EXTRA_GAS, rd('src/i18n.js'), rd('src/fx.js'), rd('src/standards.js'), rd('src/understandings.js'), rd('src/cards.js'), rd('src/primers.js'), rd('src/shotmap.js'), rd('src/api.js'), rd('src/icons.js'), rd('src/sounds.js'), rd('src/mapart.js'), rd('src/app.js')].join('\n;\n');
   addPart('Engine', '<script>\n' + safe(await mini(engine)) + '\n</script>');
   const order = parts.map(x => x.name);
   const shell = rd('src/index.template.html')

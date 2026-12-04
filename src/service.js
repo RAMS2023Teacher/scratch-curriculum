@@ -26,7 +26,9 @@ function SQ_SERVICE(store) {
       // students may start the next quest while their turned-in work waits for review
       moveOn: true,
       // testOut: students may test out of a starter quest; wizards: classmates who finished a quest may help
-      testOut: true, wizards: true };
+      testOut: true, wizards: true,
+      // the unit check-in the class can take right now: 'off', 'pre' or 'post'
+      assess: 'off' };
     for (var k in d) if (c[k] === undefined) c[k] = d[k];
     // the first version of the step timer was 20 seconds; the default is now 10
     if (c.paceV !== 2) { if (c.stepSec === 20) c.stepSec = 10; c.paceV = 2; }
@@ -37,7 +39,7 @@ function SQ_SERVICE(store) {
     classDefaults(c);
     return { id: c.id, name: c.name, code: c.code, openThrough: c.openThrough, requireApproval: c.requireApproval,
       requireLink: c.requireLink, showLeaderboard: c.showLeaderboard, classGoal: c.classGoal, archived: c.archived, sounds: c.sounds !== false, shop: c.shop !== false, arcade: arcadeInfo(c),
-      stepSec: c.stepSec, stepCheck: !!c.stepCheck, quizWait: c.quizWait, inOrder: c.inOrder !== false, nudgeSec: c.nudgeSec, moveOn: c.moveOn !== false, testOut: c.testOut !== false, wizards: c.wizards !== false };
+      stepSec: c.stepSec, stepCheck: !!c.stepCheck, quizWait: c.quizWait, inOrder: c.inOrder !== false, nudgeSec: c.nudgeSec, moveOn: c.moveOn !== false, testOut: c.testOut !== false, wizards: c.wizards !== false, assess: c.assess === 'pre' || c.assess === 'post' ? c.assess : 'off' };
   }
   // What students may know about the arcade: its live mode, closing time and pass rules
   function arcadeInfo(c) {
@@ -440,6 +442,40 @@ function SQ_SERVICE(store) {
       return { done: done, failed: failed };
     },
 
+    // ---------------------------------------------------------- unit check-ins (pre and post), for growth
+    // The questions go to the student without answers. Each check-in is taken once, while the teacher has it open.
+    assessGet: function (user) {
+      var st = requireStudent(user), which = publicClass(findClass(st.classId) || {}).assess, a = st.state.assess || {};
+      var mine = { pre: !!a.pre, post: !!a.post, total: SQ_ASSESS.total };
+      // scores are shown once both are done, so the first one is a starting point, not a grade
+      if (a.pre && a.post) { mine.preScore = a.pre.score; mine.postScore = a.post.score; }
+      return { open: which, mine: mine, items: which !== 'off' && !a[which] ? SQ_ASSESS.forStudent(which) : null };
+    },
+    assessSubmit: function (user, args) {
+      var st = requireStudent(user), which = publicClass(findClass(st.classId) || {}).assess;
+      if (which === 'off') err('The check-in is closed right now.');
+      var a = st.state.assess = st.state.assess || {};
+      if (a[which]) err('You already finished this check-in.');
+      var ans = [];
+      for (var i = 0; i < SQ_ASSESS.total; i++) { var v = Math.round(Number((args.answers || [])[i])); ans.push(v >= 0 && v <= 3 ? v : -1); }
+      var g = SQ_ASSESS.grade(which, ans);
+      a[which] = { at: now(), ans: ans, score: g.score };
+      var out = { student: persist(st), which: which, total: SQ_ASSESS.total };
+      if (a.pre && a.post) { out.preScore = a.pre.score; out.postScore = a.post.score; }
+      return out;
+    },
+    // Teacher: the questions with their answers, skills and standards, for the Growth report
+    assessKey: function (user) { requireTeacher(user); return { items: SQ_ASSESS.ITEMS }; },
+    // Teacher: let one student take a check-in again (for example after an absence mix-up)
+    assessReset: function (user, args) {
+      requireTeacher(user);
+      var st = store.getStudent(args.email);
+      if (!st) err('Student not found.');
+      if (st.state.assess) delete st.state.assess[args.which === 'post' ? 'post' : 'pre'];
+      persist(st);
+      return { ok: true };
+    },
+
     // ---------------------------------------------------------- Build Kit (Feature Cards)
     // What the student is making, which must-haves they ticked, and the feature cards they picked (0 planned, 1 built)
     saveBuild: function (user, args) {
@@ -720,6 +756,7 @@ function SQ_SERVICE(store) {
       if (p.openThrough !== undefined) c.openThrough = Math.max(1, Math.min(R.MAX_TIER, Number(p.openThrough) || 1));
       ['requireApproval', 'requireLink', 'showLeaderboard', 'archived', 'sounds', 'shop', 'inOrder', 'moveOn', 'stepCheck', 'testOut', 'wizards'].forEach(function (k) { if (p[k] !== undefined) c[k] = !!p[k]; });
       [['stepSec', 120], ['quizWait', 60], ['nudgeSec', 600]].forEach(function (x) { if (p[x[0]] !== undefined) c[x[0]] = Math.max(0, Math.min(x[1], Math.round(Number(p[x[0]]) || 0))); });
+      if (p.assess !== undefined) c.assess = p.assess === 'pre' || p.assess === 'post' ? p.assess : 'off';
       if (p.classGoal !== undefined) c.classGoal = Math.max(0, Number(p.classGoal) || 0);
       if (p.newCode) c.code = makeCode();
       store.saveClass(c);

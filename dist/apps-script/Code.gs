@@ -23,7 +23,7 @@ var TEACHER_EMAILS = [
 // The page is split into several HTML files (filled in by build.js). The server checks they exist;
 // the page itself checks each one loaded to the end (see the end of Index).
 var PAGE_PARTS_ = ["Styles","Shots","Engine"];
-var BUILD_ = '2026-12-04T15:35'; // the same stamp is inside the page; a page with an older one asks the student to refresh
+var BUILD_ = '2026-12-04T15:58'; // the same stamp is inside the page; a page with an older one asks the student to refresh
 var PART_CACHE_ = {};
 function part_(name) {
   if (!(name in PART_CACHE_)) {
@@ -71,7 +71,7 @@ function setup() {
 
 var CLASSROOM_ACTIONS_ = { classroomCourses: 1, classroomImport: 1, classroomPost: 1, classroomUnlink: 1, classroomRestore: 1, classroomGrades: 1, classroomPrefs: 1, classroomCheck: 1, classroomSetDue: 1, classroomUpdate: 1, classroomReplace: 1 };
 var NO_LOCK_ = { translate: 1, reportBug: 1, askHelp: 0, classroomGrades: 1, classroomPost: 1, classroomUpdate: 1, classroomReplace: 1, classroomCheck: 1, classroomSetDue: 1, classroomPrefs: 1 };
-var READ_ONLY_ = { bootstrap: 1, classView: 1, teacherData: 1, classroomCourses: 1, lessons: 1, classScreen: 1, arcade: 1, arcadeBoardFor: 1, myReviews: 1, myHelp: 1, helpList: 1, bugList: 1, pendingReviews: 1 };
+var READ_ONLY_ = { bootstrap: 1, classView: 1, teacherData: 1, classroomCourses: 1, lessons: 1, classScreen: 1, arcade: 1, arcadeBoardFor: 1, assessGet: 1, assessKey: 1, myReviews: 1, myHelp: 1, helpList: 1, bugList: 1, pendingReviews: 1 };
 
 /** Single entry point used by the web page: google.script.run.api(action, args). */
 function api(action, args) {

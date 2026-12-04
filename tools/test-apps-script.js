@@ -788,6 +788,38 @@ test('sent-back work stays unseen until the student answers it, and a new send-b
   assert.ok(!as(C, 'bootstrap').student.state.nodes.t1.ackAt);
   as(T, 'reopen', { email: C, node: 't1' }); // leave Cy's quest open for the next test
 });
+test('unit check-ins: questions without answers, taken once, graded on the server, growth after both', () => {
+  const cid = as('ben@school.org', 'bootstrap').cls.id, B = 'ben@school.org', A = ctx.SQ_ASSESS;
+  // closed: nothing to take
+  assert.strictEqual(as(B, 'assessGet').open, 'off'); assert.strictEqual(as(B, 'assessGet').items, null);
+  assert.throws(() => as(B, 'assessSubmit', { answers: [] }), /closed/);
+  as(T, 'updateClass', { id: cid, patch: { assess: 'pre' } });
+  assert.strictEqual(as(B, 'bootstrap').cls.assess, 'pre');
+  const g = as(B, 'assessGet');
+  assert.strictEqual(g.items.length, 16);
+  assert.ok(!/"a":|"s":|"from":/.test(JSON.stringify(g)), 'no answers, standards or quest ids reach the student');
+  // Ben gets 4 right, says "I don't know yet" to the rest
+  const xp0 = as(B, 'bootstrap').student.profile.xp;
+  let r = as(B, 'assessSubmit', { answers: A.ITEMS.map((it, i) => i < 4 ? it.pre.a : -1) });
+  assert.strictEqual(r.student.state.assess.pre.score, 4); assert.strictEqual(r.preScore, undefined, 'no score shown after the first one');
+  assert.strictEqual(r.student.profile.xp, xp0 + ctx.SQ_RULES.XP.assess, 'XP for finishing, not for the score');
+  assert.throws(() => as(B, 'assessSubmit', { answers: [] }), /already finished/);
+  assert.strictEqual(as(B, 'assessGet').items, null);
+  assert.throws(() => as(B, 'assessKey'), /Teachers only/);
+  // post-check: different questions, same skills; growth shown after both
+  as(T, 'updateClass', { id: cid, patch: { assess: 'post' } });
+  const g2 = as(B, 'assessGet');
+  assert.ok(g2.items && g2.items[0].blocks !== g.items[0].blocks, 'the post-check asks different questions');
+  r = as(B, 'assessSubmit', { answers: A.ITEMS.map((it, i) => i < 12 ? it.post.a : (it.post.a + 1) % 4) });
+  assert.deepStrictEqual([r.preScore, r.postScore, r.total], [4, 12, 16]);
+  // the teacher gets the key and every answer, and can let a student retake one
+  assert.strictEqual(as(T, 'assessKey').items.length, 16);
+  const ben = as(T, 'teacherData').students.find(x => x.email === B);
+  assert.strictEqual(ben.state.assess.post.ans.length, 16);
+  as(T, 'assessReset', { email: B, which: 'post' });
+  assert.ok(as(B, 'assessGet').items, 'Ben can take the post-check again');
+  as(T, 'updateClass', { id: cid, patch: { assess: 'off' } });
+});
 test('Build Kit: the plan is saved and cleaned on the server', () => {
   const r = as('ada@school.org', 'saveBuild', { build: { kind: 'game', must: [true, false, 'x', true], cards: { 'arrow-move': 1, score: 0, '<bad>': 1, timer: 'yes' }, junk: 1 } });
   assert.deepStrictEqual(JSON.parse(JSON.stringify(r.student.state.build)), { kind: 'game', must: [true, false, true, true], cards: { 'arrow-move': 1, score: 0, timer: 1 } });

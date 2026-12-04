@@ -75,6 +75,26 @@ for (const id of ids) {
   if (c.answer) scripts.push([id + ' challenge answer', c.answer]);
 }
 
+// Unit check-ins (src/assess.js): parallel forms, four choices, real standards, real blocks
+if (process.argv.length <= 2) {
+  const A = new Function(fs.readFileSync(path.join(root, 'src/assess.js'), 'utf8') + '\nreturn SQ_ASSESS;')();
+  const D = new Function(fs.readFileSync(path.join(root, 'src/standards.js'), 'utf8') + '\nreturn SQ_DLCS;')();
+  A.ITEMS.forEach((it, i) => {
+    const E = m => errors.push('check-in item ' + (i + 1) + ' (' + it.k + '): ' + m);
+    if (!D.standards[it.s]) E('unknown standard ' + it.s);
+    if (!SQ_LESSONS[it.from]) E('unknown quest ' + it.from);
+    ['pre', 'post'].forEach(w => {
+      const x = it[w];
+      if (!x || !x.q || !Array.isArray(x.c) || x.c.length !== 4 || !(x.a >= 0 && x.a <= 3)) return E(w + ' malformed');
+      if (new Set(x.c).size !== 4) E(w + ' has repeated choices');
+      if (x.blocks) scripts.push(['check-in ' + w + ' ' + (i + 1), x.blocks]);
+    });
+    if (it.pre.q === it.post.q && it.pre.blocks === it.post.blocks) E('pre and post are the same question');
+  });
+  const spread = w => [0, 1, 2, 3].map(n => A.ITEMS.filter(it => it[w].a === n).length);
+  console.log(A.ITEMS.length + ' check-in items; right answers by position: pre ' + spread('pre').join('/') + ', post ' + spread('post').join('/'));
+}
+
 // Feature Cards (src/cards.js): every card complete, every kit points at real cards, every script real
 if (process.argv.length <= 2) {
   const SQ_CARDS = new Function(fs.readFileSync(path.join(root, 'src/cards.js'), 'utf8') + '\nreturn SQ_CARDS;')();

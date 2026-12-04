@@ -55,7 +55,7 @@ var SQ_RULES = (function () {
   NODES.forEach(function (n) { NODE[n.id] = n; });
 
   // ---- XP ---------------------------------------------------------------
-  var XP = { step: 10, quiz: 20, quizFirstTry: 10, challenge: 50, lesson: 100, award: 50, rate: 10, wizard: 25 };
+  var XP = { step: 10, quiz: 20, quizFirstTry: 10, challenge: 50, lesson: 100, award: 50, rate: 10, wizard: 25, assess: 20 };
 
   function xpForLevel(level) { return 20 * (level - 1) * (level + 4); } // L2=120, L5=720, L10=2520, L13=4080
   function levelFor(xp) {
@@ -188,6 +188,8 @@ var SQ_RULES = (function () {
     // rating a quest (feedback for the teacher) earns a little XP, once per quest
     Object.keys(state.fb || {}).forEach(function (k) { if (state.fb[k] && state.fb[k].rating) xp += XP.rate; });
     // helping a stuck classmate as a Quest Wizard
+    // finishing a unit check-in (pre or post) earns a little XP for taking part, whatever the score
+    ['pre', 'post'].forEach(function (w) { if (state.assess && state.assess[w]) xp += XP.assess; });
     var helps = (state.wizard || {}).helped || 0;
     xp += helps * XP.wizard;
 
