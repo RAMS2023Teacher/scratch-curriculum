@@ -795,6 +795,9 @@ test('unit check-ins: questions without answers, taken once, graded on the serve
   assert.throws(() => as(B, 'assessSubmit', { answers: [] }), /closed/);
   as(T, 'updateClass', { id: cid, patch: { assess: 'pre' } });
   assert.strictEqual(as(B, 'bootstrap').cls.assess, 'pre');
+  // until the check-in is turned in, quest work is refused (the page keeps the student on the check-in)
+  assert.throws(() => as(B, 'toggleStep', { node: 't1', idx: 0, value: true }), /check-in first/);
+  assert.strictEqual(as(B, 'myReviews', { sig: 'old' }).cls.assess, 'pre', 'students already on the page learn that it opened');
   const g = as(B, 'assessGet');
   assert.strictEqual(g.items.length, 16);
   assert.ok(!/"a":|"s":|"from":/.test(JSON.stringify(g)), 'no answers, standards or quest ids reach the student');
@@ -804,6 +807,7 @@ test('unit check-ins: questions without answers, taken once, graded on the serve
   assert.strictEqual(r.student.state.assess.pre.score, 4); assert.strictEqual(r.preScore, undefined, 'no score shown after the first one');
   assert.strictEqual(r.student.profile.xp, xp0 + ctx.SQ_RULES.XP.assess, 'XP for finishing, not for the score');
   assert.throws(() => as(B, 'assessSubmit', { answers: [] }), /already finished/);
+  as(B, 'toggleStep', { node: 't1', idx: 0, value: true }); // quests work again once it is turned in
   assert.strictEqual(as(B, 'assessGet').items, null);
   assert.throws(() => as(B, 'assessKey'), /Teachers only/);
   // post-check: different questions, same skills; growth shown after both

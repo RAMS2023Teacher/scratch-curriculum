@@ -7,6 +7,7 @@ Two 16-question multiple-choice check-ins for measuring student growth across th
 - **Parallel forms.** Question N on the pre-check and question N on the post-check test the same skill and the same MA DLCS standard, with a different question. Scores can be compared fairly, and the post-check cannot be passed by remembering the pre-check.
 - **"I don’t know yet"** is a choice on every question and counts as not correct. It cuts down on lucky guesses, so the starting score is more honest.
 - **Graded on the server.** The answers never reach a student’s page. Students see no score after the pre-check; after the post-check they see both scores and their growth.
+- **Required while open.** A student who has not taken the open check-in is taken to it as soon as they sign in (after making their character if they are brand new) and cannot open quests, the arcade or anything else until they turn it in. Close the check-in on the Growth page to let absent students move on without it.
 - **Taken once each**, while you have that check-in open for the class (Growth page). Finishing one earns +20 XP whatever the score, and it is not a grade.
 
 ## Blueprint

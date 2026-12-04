@@ -109,6 +109,7 @@ function SQ_SERVICE(store) {
   function workable(st, id) {
     if (!R.NODE[id]) err('Unknown quest.');
     var c = classDefaults(findClass(st.classId) || {});
+    if ((c.assess === 'pre' || c.assess === 'post') && !st.isTeacher && !(st.state.assess || {})[c.assess]) err('Take the unit check-in first. It is on your screen.');
     var status = R.nodeStatus(st.state, id, c);
     if (status === 'locked') err('That quest is still locked. Finish the quests before it first!');
     if (status === 'gated') err('Your teacher has not opened that quest yet.');
@@ -361,7 +362,9 @@ function SQ_SERVICE(store) {
     myReviews: function (user, args) {
       var st = requireStudent(user);
       var sig = Object.keys(st.state.nodes || {}).sort().map(function (id) { return id + ':' + st.state.nodes[id].status + ':' + (st.state.nodes[id].reviewedAt || 0); }).join(',');
-      return sig === String((args || {}).sig || '') ? { same: true } : { sig: sig, student: selfView(st) };
+      var pc = publicClass(findClass(st.classId));
+      sig += '|' + (pc ? pc.assess : '');
+      return sig === String((args || {}).sig || '') ? { same: true } : { sig: sig, student: selfView(st), cls: pc };
     },
     myHelp: function (user) {
       var st = requireStudent(user), h = store.helpAll()[memberId(st.email)];

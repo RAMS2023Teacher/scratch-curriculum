@@ -132,7 +132,7 @@
     var n = (S.me && S.me.state.nodes) || {};
     return Object.keys(n).filter(function (id) { return n[id].status === 'returned' && L[id]; }).sort(function (a, b) { return (n[a].reviewedAt || 0) - (n[b].reviewedAt || 0); });
   }
-  function revSig() { var n = (S.me && S.me.state.nodes) || {}; return Object.keys(n).sort().map(function (id) { return id + ':' + n[id].status + ':' + (n[id].reviewedAt || 0); }).join(','); }
+  function revSig() { var n = (S.me && S.me.state.nodes) || {}; return Object.keys(n).sort().map(function (id) { return id + ':' + n[id].status + ':' + (n[id].reviewedAt || 0); }).join(',') + '|' + ((S.cls && S.cls.assess) || 'off'); }
   // The interrupt. A sent-back quest shows until the student presses the button (that is saved with their
   // work on the server, so it follows them to any Chromebook and can't be missed by a timing accident).
   function revNoticeCheck() {
@@ -163,6 +163,7 @@
       S.revAsking = false;
       if (!res || res.same || !res.student) return;
       var before = prof(); S.me = res.student;
+      if (res.cls) S.cls = res.cls;
       celebrate(before, S.me.profile, null, true);
       if (!document.querySelector('.modal-wrap') && !S.arcRun) { var y = window.scrollY; S.keepScroll = true; render(); window.scrollTo(0, y); }
       revNoticeCheck();
@@ -290,6 +291,7 @@
       tabs = [['#/map', '<svg class="i"><use href="#i-map"/></svg>', 'Quest Map'], ['#/avatar', '<svg class="i"><use href="#i-palette"/></svg>', 'My Avatar'], ['#/badges', '<svg class="i"><use href="#i-award"/></svg>', 'Badges'], ['#/cards', '<svg class="i"><use href="#i-blocks"/></svg>', 'Cards'], ['#/arcade', '<svg class="i"><use href="#i-gamepad"/></svg>', 'Arcade'], ['#/class', '<svg class="i"><use href="#i-users"/></svg>', 'My Class']];
     }
     var cur = location.hash || '#/map';
+    if (S.me && checkDue() && !isTeacher()) tabs = []; // the check-in is the only thing on screen until it is turned in
     var html = '<header class="top"><a class="logo" href="' + (isTeacher() && r === 't' ? '#/t/dash' : '#/map') + '"><span class="logo-ico"><svg class="i"><use href="#i-compass"/></svg></span><span>Scratch<b>Quest</b></span></a><nav class="tabs">';
     tabs.forEach(function (t) {
       var active = cur.indexOf(t[0]) === 0 || (t[0] === '#/map' && cur.indexOf('#/quest') === 0);
@@ -347,6 +349,8 @@
       return renderJoin();
     }
     if (!S.me.state.avatarSet && r[0] !== 'avatar' && !S.skipAvatarPrompt) { S.skipAvatarPrompt = true; return go('#/avatar'); }
+    // an open check-in comes before everything else (after making a character): no other page opens until it is turned in
+    if (checkDue() && !isTeacher() && r[0] !== 'check' && !(r[0] === 'avatar' && !S.me.state.avatarSet)) return go('#/check');
     var body = '';
     if (r[0] === 'quest' && L[r[1]]) body = viewPlayer(r[1]);
     else if (r[0] === 'avatar') body = viewAvatar();
@@ -1835,7 +1839,7 @@
   function viewCheck() {
     var d = S.check;
     if (!d) { API.call('assessGet', {}).then(function (r) { S.check = r; S.checkAns = S.checkAns || {}; if (route()[0] === 'check') render(); }).catch(function () { }); return '<div class="loading"><div class="spinner"></div></div>'; }
-    var h = '<div class="check-page"><a class="back" href="#/map"><svg class="i"><use href="#i-arrow-left"/></svg> Quest Map</a>';
+    var h = '<div class="check-page">' + (checkDue() && !isTeacher() ? '' : '<a class="back" href="#/map"><svg class="i"><use href="#i-arrow-left"/></svg> Quest Map</a>');
     if (S.checkDone) {
       var r = S.checkDone;
       h += '<div class="card center"><div class="p-celebrate">' + (r.postScore !== undefined ? '📈' : '✅') + '</div>';
