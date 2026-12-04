@@ -27,9 +27,12 @@ function SQ_SERVICE(store) {
       moveOn: true,
       // testOut: students may test out of a starter quest; wizards: classmates who finished a quest may help
       testOut: true, wizards: true,
-      // the unit check-in the class can take right now: 'off', 'pre' or 'post'
-      assess: 'off' };
+      // the unit check-in the class must take right now: 'pre', 'post' or 'off'.
+      // The pre-check is open from the start, so every student takes it at first sign-in; the teacher can close it.
+      assess: 'pre' };
     for (var k in d) if (c[k] === undefined) c[k] = d[k];
+    // classes made before the pre-check was automatic had it closed without anyone choosing that
+    if (c.assessV !== 2) { if (c.assess !== 'post') c.assess = 'pre'; c.assessV = 2; }
     // the first version of the step timer was 20 seconds; the default is now 10
     if (c.paceV !== 2) { if (c.stepSec === 20) c.stepSec = 10; c.paceV = 2; }
     return c;

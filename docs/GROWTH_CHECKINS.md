@@ -33,7 +33,7 @@ Two 16-question multiple-choice check-ins for measuring student growth across th
 
 ## Using it for an SLG
 
-1. Open the **pre-check** for each class before Quest 1 (More → Growth: check-ins). Give about 10 minutes.
+1. The **pre-check** is already open for every class: students are taken to it at first sign-in. Give about 10 minutes. (More → Growth: check-ins shows who has taken it and lets you close it.)
 2. Teach the unit.
 3. Open the **post-check** after the last quest.
 4. On the Growth page, set the growth target, then **Copy SLG summary**. It has class results, results by standard, the questions missed most, and standards coverage, with no student names.

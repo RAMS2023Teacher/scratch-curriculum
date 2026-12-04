@@ -1903,7 +1903,7 @@
     // open / close for this class
     if (c && !S.grAll) {
       var st = c.assess || 'off';
-      h += '<div class="card"><h2>Check-in for ' + esc(c.name) + '</h2><p class="small muted">Open the pre-check before Quest 1 and the post-check after the last quest. Students see a bar on every page with a Start button, take it once (about 10 minutes, 16 questions), and get +' + R.XP.assess + ' XP for finishing. The two check-ins ask different questions about the same 16 skills.</p>' +
+      h += '<div class="card"><h2>Check-in for ' + esc(c.name) + '</h2><p class="small muted">The pre-check is open automatically for every class, so each student is taken to it the first time they sign in and cannot move on until they turn it in. Open the post-check after the last quest. Choose Closed to let students skip it. Students take each one once (about 10 minutes, 16 questions), and get +' + R.XP.assess + ' XP for finishing. The two check-ins ask different questions about the same 16 skills.</p>' +
         '<div class="row gr-open">' + [['off', 'Closed'], ['pre', 'Pre-check open'], ['post', 'Post-check open']].map(function (o) { return '<button class="btn' + (st === o[0] ? ' primary' : '') + '" data-act="gr-open" data-w="' + o[0] + '" data-class="' + c.id + '">' + (st === o[0] ? '● ' : '') + o[1] + '</button>'; }).join('') + '</div></div>';
     }
     var f1 = function (v) { return v === null ? '–' : (Math.round(v * 10) / 10) + ' / ' + g.T + ' (' + Math.round(v / g.T * 100) + '%)'; };

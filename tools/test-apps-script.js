@@ -7,7 +7,16 @@ const assert = require('assert');
 const { makeEnv } = require('./fake-gas');
 const env = makeEnv();
 const { ctx, props, sheetsById, created, ROSTER, flags, counters } = env;
-const as = env.api;
+// New classes start with the pre-check open (students must take it first). These tests are about other
+// things, so the check-in is closed straight after a class is made; the check-in test opens it itself.
+const as = (who, action, args) => {
+  const r = env.api(who, action, args);
+  if ((action === 'createClass' || action === 'classroomImport') && r && !as.keepCheck) {
+    const id = (r.cls || r.class || {}).id || r.classId;
+    if (id) env.api(who, 'updateClass', { id: id, patch: { assess: 'off' } });
+  }
+  return r;
+};
 const T = 'teacher@school.org';
 let passed = 0;
 function test(name, fn) { fn(); passed++; console.log('  ✔ ' + name); }
@@ -791,6 +800,8 @@ test('sent-back work stays unseen until the student answers it, and a new send-b
 test('unit check-ins: questions without answers, taken once, graded on the server, growth after both', () => {
   const cid = as('ben@school.org', 'bootstrap').cls.id, B = 'ben@school.org', A = ctx.SQ_ASSESS;
   // closed: nothing to take
+  as.keepCheck = true; const fresh = as(T, 'createClass', { name: 'Fresh' }).cls; as.keepCheck = false;
+  assert.strictEqual(fresh.assess, 'pre', 'a new class starts with the pre-check open, so students take it at first sign-in');
   assert.strictEqual(as(B, 'assessGet').open, 'off'); assert.strictEqual(as(B, 'assessGet').items, null);
   assert.throws(() => as(B, 'assessSubmit', { answers: [] }), /closed/);
   as(T, 'updateClass', { id: cid, patch: { assess: 'pre' } });

@@ -95,10 +95,10 @@ var SQ_API = (function () {
   function seed() {
     var R = SQ_RULES;
     var d = { classes: [], students: [], settings: { videos: {} }, role: 'student' };
-    var cls = { id: 'demo1', name: 'Period 3 · Demo Class', code: 'DEMO1', teacher: 'teacher@demo', openThrough: 14,
+    var cls = { id: 'demo1', name: 'Period 3 · Demo Class', code: 'DEMO1', teacher: 'teacher@demo', assess: 'off', assessV: 2, openThrough: 14,
       requireApproval: true, requireLink: false, showLeaderboard: false, classGoal: 25000, archived: false,
       arcade: { mode: 'free', closes: Date.now() + 8 * 3600e3, passMin: 5, ticketPrice: 100, questsPerTicket: 2, season: 1 } };
-    d.classes.push(cls, { id: 'demo2', name: 'Period 5 · Demo Class', code: 'PIXEL', teacher: 'teacher@demo', openThrough: 7,
+    d.classes.push(cls, { id: 'demo2', name: 'Period 5 · Demo Class', code: 'PIXEL', teacher: 'teacher@demo', assess: 'off', assessV: 2, openThrough: 7,
       requireApproval: true, requireLink: false, showLeaderboard: true, classGoal: 15000, archived: false });
     var names = ['Ava', 'Liam', 'Maya', 'Noah', 'Zoe', 'Ethan', 'Priya', 'Lucas', 'Chloe', 'Mateo', 'Isla', 'Owen', 'Sofia', 'Jayden'];
     var paths = [

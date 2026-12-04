@@ -23,7 +23,7 @@ var TEACHER_EMAILS = [
 // The page is split into several HTML files (filled in by build.js). The server checks they exist;
 // the page itself checks each one loaded to the end (see the end of Index).
 var PAGE_PARTS_ = ["Styles","Shots","Engine"];
-var BUILD_ = '2026-12-04T16:43'; // the same stamp is inside the page; a page with an older one asks the student to refresh
+var BUILD_ = '2026-12-04T16:51'; // the same stamp is inside the page; a page with an older one asks the student to refresh
 var PART_CACHE_ = {};
 function part_(name) {
   if (!(name in PART_CACHE_)) {
