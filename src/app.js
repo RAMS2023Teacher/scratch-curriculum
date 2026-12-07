@@ -290,6 +290,7 @@
     } else {
       tabs = [['#/map', '<svg class="i"><use href="#i-map"/></svg>', 'Quest Map'], ['#/avatar', '<svg class="i"><use href="#i-palette"/></svg>', 'My Avatar'], ['#/badges', '<svg class="i"><use href="#i-award"/></svg>', 'Badges'], ['#/cards', '<svg class="i"><use href="#i-blocks"/></svg>', 'Cards'], ['#/arcade', '<svg class="i"><use href="#i-gamepad"/></svg>', 'Arcade'], ['#/class', '<svg class="i"><use href="#i-users"/></svg>', 'My Class']];
     }
+    if (simple()) tabs = tabs.slice(0, 3); // Quest Map, My Avatar, Badges
     var cur = location.hash || '#/map';
     if (S.me && checkDue() && !isTeacher()) tabs = []; // the check-in is the only thing on screen until it is turned in
     var html = '<header class="top"><a class="logo" href="' + (isTeacher() && r === 't' ? '#/t/dash' : '#/map') + '"><span class="logo-ico"><svg class="i"><use href="#i-compass"/></svg></span><span>Scratch<b>Quest</b></span></a><nav class="tabs">';
@@ -350,6 +351,7 @@
     }
     if (!S.me.state.avatarSet && r[0] !== 'avatar' && !S.skipAvatarPrompt) { S.skipAvatarPrompt = true; return go('#/avatar'); }
     // an open check-in comes before everything else (after making a character): no other page opens until it is turned in
+    if (simple() && /^(cards|arcade|class|build)$/.test(r[0])) return go('#/map'); // not part of Simple mode
     if (checkDue() && !isTeacher() && r[0] !== 'check' && !(r[0] === 'avatar' && !S.me.state.avatarSet)) return go('#/check');
     var body = '';
     if (r[0] === 'quest' && L[r[1]]) body = viewPlayer(r[1]);
@@ -694,12 +696,17 @@
     return (L[id].needs || []).filter(function (k) { return SQ_PRIMERS[k] && SQ_PRIMERS[k].taughtIn.indexOf(id) < 0 && (all || !learned(k)); });
   }
   function accom() { return (S.me && S.me.state.accom) || {}; }
+  // Simple mode: the ultra-simple version a teacher switches on for one student. Fewer cards, the whole
+  // script always shown, no quick checks or timers, a shorter checklist, a calmer screen with bigger text.
+  function simple() { return !!accom().simple && !(isTeacher() && route()[0] === 't'); }
+  function coreOnly() { return !!accom().coreOnly || simple(); }
+  var SIMPLE_MAX = 3; // checklist lines a Simple mode student is asked for (the teacher's rubric matches)
   function questCards(id) {
     var Ls = L[id], cards = [{ type: 'intro' }];
     primerKeys(id).forEach(function (k) { cards.push({ type: 'primer', key: k }); });
-    Ls.steps.forEach(function (st, i) { if (!st.wrap && !(st.stretch && accom().coreOnly)) cards.push({ type: 'step', i: i }); });
-    Ls.quiz.forEach(function (_, i) { cards.push({ type: 'quiz', i: i }); });
-    if (Ls.challenge && !accom().coreOnly) cards.push({ type: 'challenge' });
+    Ls.steps.forEach(function (st, i) { if (!st.wrap && !(st.stretch && coreOnly())) cards.push({ type: 'step', i: i }); });
+    if (!simple()) Ls.quiz.forEach(function (_, i) { cards.push({ type: 'quiz', i: i }); });
+    if (Ls.challenge && !coreOnly()) cards.push({ type: 'challenge' });
     // "name it, save it, share it" comes last, right before turning in
     Ls.steps.forEach(function (st, i) { if (st.wrap) cards.push({ type: 'step', i: i }); });
     cards.push({ type: 'turnin' });
@@ -741,6 +748,7 @@
   // The code part of a step: full script, a block puzzle, or build-it-yourself
   function codeFor(scaffold, blocks, seed, teacher) {
     if (!blocks) return '';
+    if (simple() && !teacher) scaffold = 'full'; // no puzzles or build-it-yourself: always show the whole script
     if (scaffold === 'parsons' && !teacher) {
       var parts = blocks.split('\n').map(function (x) { return x.trim(); }).filter(function (x) { return x && x !== 'end' && x !== 'else'; });
       return '<div class="scaf scaf-parsons"><div class="scaf-label"><svg class="i"><use href="#i-blocks"/></svg> Puzzle: put these blocks together in the right order</div><div class="parsons">' +
@@ -851,14 +859,14 @@
         '<span class="sg-blocks" aria-hidden="true"><i></i><i></i><i></i></span><span class="sg-t"><b>Open Scratch</b><small>build it here</small></span><svg class="i"><use href="#i-external"/></svg></a>' +
       (readOnly ? '' : '<button class="help-big help-btn' + (S.help && S.help.open ? ' on' : '') + '" data-act="ask-help" data-node="' + id + '" data-step="' + (helpWhere(c) == null ? '' : helpWhere(c)) + '"><span class="hb-hand" aria-hidden="true">✋</span><span class="sg-t"><b>I’m stuck</b><small>' + (S.help && S.help.open ? 'help is on the way' : 'ask for help') + '</small></span></button>') +
       '<button class="side-btn" data-act="words" data-node="' + id + '"><svg class="i"><use href="#i-book"/></svg><span class="sg-t"><b>Words</b><small>word bank</small></span></button>' +
-      (n.tier >= 6 ? '<a class="side-btn" href="#/cards/' + (K.KIT_FOR_BRANCH[n.branch] || (myBuild().kind || 'all')) + '"><svg class="i"><use href="#i-blocks"/></svg><span class="sg-t"><b>Cards</b><small>feature ideas</small></span></a>' : '') +
+      (n.tier >= 6 && !simple() ? '<a class="side-btn" href="#/cards/' + (K.KIT_FOR_BRANCH[n.branch] || (myBuild().kind || 'all')) + '"><svg class="i"><use href="#i-blocks"/></svg><span class="sg-t"><b>Cards</b><small>feature ideas</small></span></a>' : '') +
       (function () {
         // a small "how am I doing" card: this quest's progress, and the student's level
         var core = R.coreSteps(Ls), sd = core.filter(function (i) { return ns.steps[i]; }).length, qd = Ls.quiz.filter(function (_, i) { return ns.quiz[i] && ns.quiz[i].correct; }).length, pp = prof();
         var lv = Math.min(100, Math.round((pp.xp - pp.levelStart) / (pp.levelNext - pp.levelStart) * 100));
         return '<div class="side-card"><div class="sc-h">This quest</div>' +
           '<div class="sc-row"><span>Steps</span><b>' + sd + ' of ' + core.length + '</b></div><div class="xpbar"><i style="width:' + Math.round(sd / Math.max(1, core.length) * 100) + '%"></i></div>' +
-          '<div class="sc-row"><span>Quick checks</span><b>' + qd + ' of ' + Ls.quiz.length + '</b></div>' +
+          (simple() ? '' : '<div class="sc-row"><span>Quick checks</span><b>' + qd + ' of ' + Ls.quiz.length + '</b></div>') +
           '<div class="sc-h sc-h2">Level ' + pp.level + ' <span class="notr">· ' + esc(pp.rank) + '</span></div><div class="xpbar lvl"><i style="width:' + lv + '%"></i></div>' +
           '<div class="sc-row"><span>' + fmtN(pp.xp) + ' XP</span><b>' + fmtN(Math.max(0, pp.levelNext - pp.xp)) + ' to next level</b></div></div>';
       })() +
@@ -886,13 +894,13 @@
         '<h1 class="p-h say">' + esc(Ls.title) + '</h1><p class="p-big say">' + esc(Ls.tagline) + '</p>' +
         (video ? videoEmbed(video) : '') +
         '<div class="p-goal"><b><svg class="i"><use href="#i-target"/></svg> Your mission</b><p class="say">' + esc(Ls.mission || Ls.goal) + '</p></div>' +
-        (SQ_UBD.lessons[id] ? '<div class="p-bigq"><b><svg class="i"><use href="#i-help"/></svg> Big question</b><p class="say">' + esc(SQ_UBD.lessons[id].eq) + '</p></div>' : '') +
-        '<div class="p-meta"><span><svg class="i"><use href="#i-clock"/></svg> ' + esc(Ls.minutes) + ' min</span><span><svg class="i"><use href="#i-list"/></svg> ' + core + ' steps' + (Ls.steps.length > core && !accom().coreOnly ? ' + ' + (Ls.steps.length - core) + ' stretch' : '') + '</span></div>' +
-        testOutBox(id, Ls, ns, readOnly || frozen || status === 'returned') +
+        (SQ_UBD.lessons[id] && !simple() ? '<div class="p-bigq"><b><svg class="i"><use href="#i-help"/></svg> Big question</b><p class="say">' + esc(SQ_UBD.lessons[id].eq) + '</p></div>' : '') +
+        '<div class="p-meta"><span><svg class="i"><use href="#i-clock"/></svg> ' + esc(Ls.minutes) + ' min</span><span><svg class="i"><use href="#i-list"/></svg> ' + core + ' steps' + (Ls.steps.length > core && !coreOnly() ? ' + ' + (Ls.steps.length - core) + ' stretch' : '') + '</span></div>' +
+        (simple() ? '' : testOutBox(id, Ls, ns, readOnly || frozen || status === 'returned')) +
         (n.branch === 'finale' ? buildBox(id) : '') +
         (Ls.starter && starter ? '<div class="starter"><svg class="i"><use href="#i-briefcase"/></svg> <b>Missed the last quest, or lost your project?</b> <a href="' + esc(starter) + '" target="_blank" rel="noopener">Open the starter project <svg class="i"><use href="#i-external"/></svg></a>, click <b>Remix</b>, and start from here.</div>' : '') +
-        (Ls.warmup ? '<details class="p-more"><summary><svg class="i"><use href="#i-flame"/></svg> Warm-up question</summary><p class="say">' + esc(Ls.warmup) + '</p></details>' : '') +
-        (stdOf(id).s.length ? '<details class="p-more std-mini"><summary><svg class="i"><use href="#i-ruler"/></svg> Standards</summary><ul>' + stdOf(id).s.map(function (x) { return '<li><b>6-8.' + esc(x[0]) + '</b> ' + esc(SQ_DLCS.standards[x[0]]) + '</li>'; }).join('') + '</ul></details>' : '') +
+        (Ls.warmup && !simple() ? '<details class="p-more"><summary><svg class="i"><use href="#i-flame"/></svg> Warm-up question</summary><p class="say">' + esc(Ls.warmup) + '</p></details>' : '') +
+        (stdOf(id).s.length && !simple() ? '<details class="p-more std-mini"><summary><svg class="i"><use href="#i-ruler"/></svg> Standards</summary><ul>' + stdOf(id).s.map(function (x) { return '<li><b>6-8.' + esc(x[0]) + '</b> ' + esc(SQ_DLCS.standards[x[0]]) + '</li>'; }).join('') + '</ul></details>' : '') +
         '<div class="p-nav"><span></span><button class="btn primary big" data-act="card" data-node="' + id + '" data-to="1">' + (ns.touched ? 'Keep going <svg class="i"><use href="#i-arrow-right"/></svg>' : 'Let\'s go! <svg class="i"><use href="#i-arrow-right"/></svg>') + '</button></div>';
     } else if (c.type === 'primer') {
       h += primerCard(c.key) + '<div class="p-nav">' + backBtn + nextBtn.replace('btn big', 'btn primary big').replace('Next <svg class="i"><use href="#i-arrow-right"/></svg>', 'Got it <svg class="i"><use href="#i-arrow-right"/></svg>') + '</div>';
@@ -903,15 +911,15 @@
         '<p class="p-say say">' + (s.short || s.text) + '</p>' + stepBody(id, c.i) +
         '<div class="p-extras">' + (s.short ? '<details class="p-more"><summary><svg class="i"><use href="#i-book"/></svg> Tell me more</summary><div class="p-text say">' + s.text + '</div></details>' : '') +
         (s.tip ? '<details class="p-more hint"><summary><svg class="i"><use href="#i-bulb"/></svg> Need a hint?</summary><p class="say">' + s.tip + '</p></details>' : '') +
-        (s.boost ? '<details class="p-more boost"><summary><svg class="i"><use href="#i-zap"/></svg> Too easy? Level up</summary><p class="say">' + s.boost + '</p></details>' : '') +
-        (s.solo ? '<details class="p-more solo"><summary><svg class="i"><use href="#i-user"/></svg> No partner free right now?</summary><p class="say">' + s.solo + '</p></details>' : '') + (readOnly ? '' : confBtn(id, 'step', c.i)) + '</div>';
+        (s.boost && !simple() ? '<details class="p-more boost"><summary><svg class="i"><use href="#i-zap"/></svg> Too easy? Level up</summary><p class="say">' + s.boost + '</p></details>' : '') +
+        (s.solo ? '<details class="p-more solo"><summary><svg class="i"><use href="#i-user"/></svg> No partner free right now?</summary><p class="say">' + s.solo + '</p></details>' : '') + (readOnly || simple() ? '' : confBtn(id, 'step', c.i)) + '</div>';
       if (readOnly || frozen) h += '<div class="p-nav">' + backBtn + (nextBtn || '<span></span>') + '</div>';
       else if (on) h += '<div class="p-done"><svg class="i"><use href="#i-check-circle"/></svg> Done! <button class="linklike" data-act="undo-step" data-node="' + id + '" data-idx="' + c.i + '">undo</button></div><div class="p-nav">' + backBtn + nextBtn + '</div>';
-      else h += (pace && S.cls.stepCheck ? '<div class="lockzone step-zone"><label class="check step-check"><input type="checkbox" data-need="tick the box when you have done this step in Scratch"><span class="box"></span><span class="say">I did this step in Scratch, and it works.</span></label><p class="lock-note" hidden></p>' : '<div class="step-zone">') +
+      else h += (pace && S.cls.stepCheck && !simple() ? '<div class="lockzone step-zone"><label class="check step-check"><input type="checkbox" data-need="tick the box when you have done this step in Scratch"><span class="box"></span><span class="say">I did this step in Scratch, and it works.</span></label><p class="lock-note" hidden></p>' : '<div class="step-zone">') +
         '<div class="p-nav">' + backBtn + '<span class="row">' + (s.stretch ? '<button class="btn ghost" data-act="card" data-node="' + id + '" data-to="' + (k + 1) + '">Skip</button>' : '') +
         (function () {
           // "I did it!" stays grey until the student has had time to actually do the step
-          var readyAt = pace && S.cls.stepSec ? Math.max(S.cardAt, S.lastStepAt || 0) + S.cls.stepSec * 1000 : 0, wait = readyAt > Date.now();
+          var readyAt = pace && S.cls.stepSec && !simple() ? Math.max(S.cardAt, S.lastStepAt || 0) + S.cls.stepSec * 1000 : 0, wait = readyAt > Date.now();
           return '<button data-lock-btn class="btn primary big' + (wait ? ' locked' : '') + '"' + (wait ? ' aria-disabled="true" data-ready-at="' + readyAt + '" data-why="Do this step in Scratch first. The button turns green when you have had time to try it."' : '') +
             ' data-act="did-step" data-node="' + id + '" data-idx="' + c.i + '"><svg class="i"><use href="#i-check-circle"/></svg> I did it! <small data-label="+' + R.XP.step + ' XP">' + (wait ? 'do the step first' : '+' + R.XP.step + ' XP') + '</small></button>';
         })() + '</span></div></div>';
@@ -935,10 +943,10 @@
     } else {
       var coreIdx = R.coreSteps(Ls);
       var stepsLeft = coreIdx.filter(function (i) { return !ns.steps[i]; }).length;
-      var quizLeft = Ls.quiz.filter(function (_, i) { return !(ns.quiz[i] && ns.quiz[i].correct); }).length;
+      var quizLeft = simple() ? 0 : Ls.quiz.filter(function (_, i) { return !(ns.quiz[i] && ns.quiz[i].correct); }).length;
       if (status === 'done') {
         h += '<div class="p-celebrate">🏆</div><h2 class="p-h center say">Quest complete!</h2>' + (ns.grade ? '<p class="center"><span class="chip gold big-chip">Score: ' + ns.grade.points + ' / ' + ns.grade.max + '</span></p>' : '') + (ns.feedback ? '<div class="p-goal"><b>Teacher says:</b><p>' + esc(ns.feedback) + '</p></div>' : '') +
-          (S.cls.wizards !== false && !wizOn() && !(S.me.state.wizard || {}).asked ? '<div class="wiz-ask"><span class="wz-ico">🧙</span><div class="grow"><b>Want to be a Quest Wizard?</b><span>You finished this quest. Ask your teacher, and help classmates who get stuck on it.</span></div><button class="btn" data-act="wizard" data-on="1">Ask my teacher</button></div>' : '') +
+          (S.cls.wizards !== false && !simple() && !wizOn() && !(S.me.state.wizard || {}).asked ? '<div class="wiz-ask"><span class="wz-ico">🧙</span><div class="grow"><b>Want to be a Quest Wizard?</b><span>You finished this quest. Ask your teacher, and help classmates who get stuck on it.</span></div><button class="btn" data-act="wizard" data-on="1">Ask my teacher</button></div>' : '') +
           rateBox(id) + '<div class="p-nav center"><a class="btn primary big" href="#/map">Back to the map <svg class="i"><use href="#i-arrow-right"/></svg></a></div>';
       } else if (status === 'submitted') {
         h += rateBox(id);
@@ -952,10 +960,10 @@
         h += '<div class="lockzone"><div class="p-kicker">Last step!</div><h2 class="p-h say"><svg class="i"><use href="#i-send"/></svg> ' + (status === 'returned' ? 'Fix it and turn it in again' : 'Turn in your quest') + '</h2>' +
           (status === 'returned' ? '<div class="rv-fb"><b>Your teacher says:</b><p class="say">' + esc(ns.feedback || 'Something needs fixing. Check the checklist.') + '</p>' + (ns.link ? '<a class="btn small" href="' + esc(ns.link) + '" target="scratchwin" rel="noopener"><svg class="i"><use href="#i-external"/></svg> Open my project</a>' : '') + '</div>' : '') +
           (tested(ns) ? '<div class="p-goal proof"><b>🎓 You tested out. Now prove it!</b><p class="say">' + esc(Ls.testOut.goal) + '</p></div>' : '') +
-          ((tested(ns) ? Ls.testOut.spec : Ls.checklist) ? '<div class="checklist"><b class="say">Check your project has:</b>' + (tested(ns) ? Ls.testOut.spec : Ls.checklist).map(function (x, j) { return '<label class="check small-check"><input type="checkbox" data-need="checklist"' + (ns.link ? ' checked' : '') + '><span class="box"></span><span class="say">' + esc(x) + '</span></label>'; }).join('') + '</div>' : '') +
+          ((tested(ns) ? Ls.testOut.spec : Ls.checklist) ? '<div class="checklist"><b class="say">Check your project has:</b>' + (tested(ns) ? Ls.testOut.spec : simple() ? Ls.checklist.slice(0, SIMPLE_MAX) : Ls.checklist).map(function (x, j) { return '<label class="check small-check"><input type="checkbox" data-need="checklist"' + (ns.link ? ' checked' : '') + '><span class="box"></span><span class="say">' + esc(x) + '</span></label>'; }).join('') + '</div>' : '') +
           '<p class="p-text say">' + esc(Ls.submit) + '</p>' +
           '<form data-form="submit" data-node="' + id + '"><label>Paste your Scratch link ' + (S.cls.requireLink || tested(ns) ? '' : '<span class="muted">(or just show your teacher)</span>') + '<input name="link" type="url" placeholder="https://scratch.mit.edu/projects/…" value="' + esc(ns.link || '') + '"' + (S.cls.requireLink || tested(ns) ? ' data-need="paste your Scratch link"' : '') + '></label>' +
-          '<label>One thing you\'re proud of <span class="muted">(optional)</span><input name="reflection" maxlength="300" value="' + esc(ns.reflection || '') + '"></label>' +
+          (simple() ? '' : '<label>One thing you\'re proud of <span class="muted">(optional)</span><input name="reflection" maxlength="300" value="' + esc(ns.reflection || '') + '"></label>') +
           '<p class="lock-note" hidden></p><div class="p-nav">' + backBtn + '<button class="btn primary big" data-lock-btn>' + (status === 'returned' ? 'Turn in again' : 'Turn it in!') + ' <small>+' + R.XP.lesson + ' XP</small></button></div></form></div>' + rateBox(id);
       }
     }
@@ -1434,7 +1442,9 @@
   function disp() { return (S.me && S.me.state.display) || {}; }
   function applyDisplay() {
     var d = route()[0] === 't' ? {} : disp(), h = document.documentElement;
+    if (simple() && (!d.size || d.size === 'm')) d = Object.assign({}, d, { size: 'l' });
     applyLook(d);
+    h.classList.toggle('simple', simple());
     SQ_I18N.set(d.lang === 'pt' ? 'pt' : 'en', function (lang, items) { return API.call('translate', { lang: lang, items: items }).then(function (r) { return r.out; }); });
   }
   // Everything about how the page looks (not the language): sizes, fonts, spacing, colors, movement
@@ -2212,7 +2222,8 @@
   function gradeCard(it, waiting) {
     var s = it.s, ns = it.ns, B = br(it.id), Ls = L[it.id] || {}, tested = !!(ns.test && ns.test.pass);
     var proj = scratchId(ns.link);
-    var crit = (tested && Ls.testOut ? Ls.testOut.spec : Ls.checklist) || [];
+    var simp = !!(s.state.accom || {}).simple;
+    var crit = (tested && Ls.testOut ? Ls.testOut.spec : simp ? (Ls.checklist || []).slice(0, SIMPLE_MAX) : Ls.checklist) || [];
     var bk = s.state.build, kitR = bk && bk.kind && R.NODE[it.id].branch === 'finale' && K.KITS[bk.kind];
     if (kitR) crit = kitR.must.concat(crit);
     var feats = kitR ? Object.keys(bk.cards || {}).filter(function (cid) { return K.CARD[cid]; }) : [];
@@ -2225,7 +2236,7 @@
       '<div class="gr-side"><div class="rv-who">' + A.svg(s.state.avatar, 48) + '<div><b>' + esc(s.name) + '</b>' + (revAll() ? ' <span class="chip">' + esc(classNameOf(s.classId)) + '</span>' : '') + '<div class="muted small">Turned in ' + ago(ns.submittedAt) + '</div></div></div>' +
       '<div class="eyebrow">' + SQ_ICONS.branch(R.NODE[it.id].branch) + ' Quest ' + R.NODE[it.id].tier + '</div><h3>' + esc(title(it.id)) + '</h3>' +
       (kitR ? '<p class="small gr-kit">' + kitR.icon + ' <b>' + esc(kitR.name) + '</b> · features: ' + (feats.length ? feats.map(function (cid) { return '<span class="chip' + (bk.cards[cid] ? ' gold' : '') + '">' + (bk.cards[cid] ? '✓ ' : '') + esc(K.CARD[cid].title) + '</span>'; }).join(' ') : '<span class="muted">none picked</span>') + '</p>' : '') +
-      '<p class="gr-chips">' + (tested ? '<span class="chip gold">🎓 tested out: proof project</span>' : '') + (ns.challenge ? '<span class="chip gold"><svg class="i"><use href="#i-zap"/></svg> did the challenge</span>' : '') + '</p>' +
+      '<p class="gr-chips">' + (simp ? '<span class="chip" title="Core steps only, no quick checks or challenge, shorter checklist">Simple mode</span>' : '') + (tested ? '<span class="chip gold">🎓 tested out: proof project</span>' : '') + (ns.challenge ? '<span class="chip gold"><svg class="i"><use href="#i-zap"/></svg> did the challenge</span>' : '') + '</p>' +
       (ns.reflection ? '<blockquote>' + esc(ns.reflection) + '</blockquote>' : '') +
       '<form class="rv-act" data-form="review" data-email="' + esc(s.email) + '" data-node="' + it.id + '">' +
       (crit.length ? '<div class="gr-rubric"><b class="small">Rubric</b>' + crit.map(function (c, i) {
@@ -3128,6 +3139,7 @@
       '<h2><svg class="i"><use href="#i-pencil"/></svg> Student</h2><form data-form="stu-edit" data-email="' + esc(email) + '" class="stack"><input name="name" value="' + esc(s.name) + '" maxlength="24"><select name="classId">' +
       S.teacher.classes.map(function (k) { return '<option value="' + k.id + '"' + (k.id === s.classId ? ' selected' : '') + '>' + esc(k.name) + '</option>'; }).join('') + '</select><button class="btn">Save</button></form>' +
       '<h2><svg class="i"><use href="#i-blocks"/></svg> Accommodations</h2><form data-form="accom" data-email="' + esc(email) + '" class="stack accom-form">' +
+      '<label class="switch"><input type="checkbox" name="simple"' + ((s.state.accom || {}).simple ? ' checked' : '') + '> <span><b>Simple mode</b> (ultra-simple version): core steps only with the whole script always shown, no quick checks, puzzles, challenge or timers, a ' + SIMPLE_MAX + '-line checklist, bigger text, and only Quest Map, My Avatar and Badges in the menu. Same points. Classmates cannot see it.</span></label>' +
       '<label class="switch"><input type="checkbox" name="coreOnly"' + ((s.state.accom || {}).coreOnly ? ' checked' : '') + '> Core steps only (hide stretch steps and the expert challenge)</label>' +
       '<label class="switch"><input type="checkbox" name="autoRead"' + ((s.state.accom || {}).autoRead ? ' checked' : '') + '> Read each card aloud automatically</label>' +
       '<input name="note" maxlength="300" placeholder="Private note (e.g. IEP: extended time, chunked tasks)" value="' + esc(s.accomNote || '') + '">' +
@@ -3857,7 +3869,7 @@
       toast('<svg class="i"><use href="#i-trash"/></svg> Deleted the class and ' + r.removed + ' student records.'); S.tClass = null; return loadTeacher().then(render);
     });
     else if (kind === 'starter') p = call('setStarter', { node: f.getAttribute('data-node'), url: v.url }).then(function (res) { S.boot.settings = res.settings; toast('<svg class="i"><use href="#i-briefcase"/></svg> Starter link saved'); });
-    else if (kind === 'accom') p = bgSave(call('updateStudent', { email: f.getAttribute('data-email'), accom: { coreOnly: !!v.coreOnly, autoRead: !!v.autoRead, note: v.note } }), '<svg class="i"><use href="#i-blocks"/></svg> Accommodations saved');
+    else if (kind === 'accom') p = bgSave(call('updateStudent', { email: f.getAttribute('data-email'), accom: { simple: !!v.simple, coreOnly: !!v.coreOnly, autoRead: !!v.autoRead, note: v.note } }), '<svg class="i"><use href="#i-blocks"/></svg> Accommodations saved');
     else if (kind === 'video') p = call('setVideo', { node: f.getAttribute('data-node'), url: v.url }).then(function (res) { S.boot.settings = res.settings; toast('<svg class="i"><use href="#i-video"/></svg> Video saved'); });
     else if (kind === 'award') {
       if (!v.badge) { toast('Pick a badge first.'); done(); return; }

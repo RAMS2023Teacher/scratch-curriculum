@@ -1773,3 +1773,8 @@ kbd { display: inline-block; padding: 0 6px; border-radius: 5px; border: 1px sol
 .gr-flag.ok { background: #dcf5e4; color: #14693a; }
 .gr-goal input { width: 70px; display: inline-block; }
 label.gr-goal { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-weight: inherit; }
+
+/* Simple mode: a calmer page for one student */
+html.simple .map-side .card:not(.hello):not(.next) { display: none; }
+html.simple .p-say { font-size: 1.35em; line-height: 1.5; }
+html.simple .p-tools { display: none; }

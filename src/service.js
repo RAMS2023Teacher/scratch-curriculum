@@ -108,6 +108,8 @@ function SQ_SERVICE(store) {
   function requireTeacher(user) { if (!user.isTeacher) err('Teachers only.'); }
   function lesson(id) { var L = SQ_LESSONS[id]; if (!L) err('Unknown quest.'); return L; }
 
+  // Simple mode (a teacher-set accommodation): no quick checks, no waiting timers, core steps only
+  function simple(st) { return !!(st && st.state && st.state.accom && st.state.accom.simple); }
   // Can this student work on this node right now?
   function workable(st, id) {
     if (!R.NODE[id]) err('Unknown quest.');
@@ -273,9 +275,9 @@ function SQ_SERVICE(store) {
           var earlier = R.coreSteps(L).filter(function (j) { return j < i && !ns.steps[j]; });
           if (earlier.length) err('Do the steps in order. Go back to step ' + (R.coreSteps(L).indexOf(earlier[0]) + 1) + ' first.');
         }
-        if (w.cls.inOrder !== false && L.steps[i].wrap && L.quiz.some(function (_, q) { return !(ns.quiz[q] && ns.quiz[q].correct); })) err('Do the quick check first. Saving and sharing comes right before you turn in.');
+        if (!simple(st) && w.cls.inOrder !== false && L.steps[i].wrap && L.quiz.some(function (_, q) { return !(ns.quiz[q] && ns.quiz[q].correct); })) err('Do the quick check first. Saving and sharing comes right before you turn in.');
         if (w.cls.stepCheck && !args.confirmed) err('Tick the box to say you did this step in Scratch first.');
-        var wait = (w.cls.stepSec || 0) * 1000 - (now() - (st.state.paceAt || 0));
+        var wait = simple(st) ? 0 : (w.cls.stepSec || 0) * 1000 - (now() - (st.state.paceAt || 0));
         if (wait > 0) err('Slow down! Do the step in Scratch first. You can tap "I did it!" in ' + Math.ceil(wait / 1000) + ' seconds.');
         st.state.paceAt = now();
       }
@@ -323,7 +325,7 @@ function SQ_SERVICE(store) {
       if (w.status === 'done') err('You already finished this quest!');
       var ns = R.nodeState(st.state, id);
       R.coreSteps(L).forEach(function (i) { if (!ns.steps[i]) err('Finish every core step first (step ' + (i + 1) + ' is not done).'); });
-      for (var q = 0; q < L.quiz.length; q++) if (!(ns.quiz[q] && ns.quiz[q].correct)) err('Answer the Quick Check questions first.');
+      if (!simple(st)) for (var q = 0; q < L.quiz.length; q++) if (!(ns.quiz[q] && ns.quiz[q].correct)) err('Answer the Quick Check questions first.');
       var link = clean(args.link, 300);
       if (link && !/^https?:\/\//i.test(link)) err('That link should start with https://');
       if ((w.cls.requireLink || (ns.test && ns.test.pass)) && !link) err('Paste the link to your Scratch project.');
@@ -832,8 +834,10 @@ function SQ_SERVICE(store) {
       if (args.name !== undefined) st.name = clean(args.name, 24) || st.name;
       if (args.classId !== undefined && findClass(args.classId)) st.classId = args.classId;
       if (args.accom) {
-        // Teacher-set accommodations: coreOnly hides stretch steps; autoRead reads each card aloud; note is private to teachers
+        // Teacher-set accommodations: coreOnly hides stretch steps; autoRead reads each card aloud; simple is the
+        // ultra-simple version of everything; note is private to teachers
         st.state.accom = { coreOnly: !!args.accom.coreOnly, autoRead: !!args.accom.autoRead };
+        if (args.accom.simple) st.state.accom.simple = true;
         st.accomNote = clean(args.accom.note, 300); // kept outside state so students never receive it
       }
       if (args.display) st.state.display = cleanDisplay(args.display);
@@ -895,7 +899,7 @@ function SQ_SERVICE(store) {
           if (ns && ns.touched) {
             var next = build.filter(function (i) { return !ns.steps[i]; })[0], nextWrap = wraps.filter(function (i) { return !ns.steps[i]; })[0];
             if (next !== undefined) stage = core.indexOf(next) === 0 && !core.some(function (i) { return ns.steps[i]; }) && !Object.keys(ns.quiz || {}).length ? 'start' : 's' + core.indexOf(next);
-            else if (RL.quiz.some(function (q, qi) { return !(ns.quiz[qi] && ns.quiz[qi].correct); })) stage = 'check';
+            else if (!simple(s) && RL.quiz.some(function (q, qi) { return !(ns.quiz[qi] && ns.quiz[qi].correct); })) stage = 'check';
             else if (nextWrap !== undefined) stage = 's' + core.indexOf(nextWrap);
             else stage = 'turnin';
           }

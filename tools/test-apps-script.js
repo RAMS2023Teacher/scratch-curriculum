@@ -800,6 +800,20 @@ test('sent-back work stays unseen until the student answers it, and a new send-b
 test('unit check-ins: questions without answers, taken once, graded on the server, growth after both', () => {
   const cid = as('ben@school.org', 'bootstrap').cls.id, B = 'ben@school.org', A = ctx.SQ_ASSESS;
   // closed: nothing to take
+  // Simple mode: a teacher-set accommodation. No quick checks or timers are needed to turn in.
+  {
+    const sc = as(T, 'createClass', { name: 'Simple' }).cls, E = 'eli.simple@school.org';
+    as(T, 'updateClass', { id: sc.id, patch: { requireLink: false } });
+    as(E, 'joinClass', { code: sc.code, name: 'Eli' }); as(E, 'saveAvatar', { avatar: {} });
+    as(T, 'updateStudent', { email: E, accom: { simple: true, note: 'IEP' } });
+    const me = as(E, 'bootstrap').student;
+    assert.strictEqual(me.state.accom.simple, true); assert.strictEqual(me.accomNote, undefined, 'the note never reaches the student');
+    const core = ctx.SQ_RULES.coreSteps(ctx.SQ_LESSONS.t1);
+    core.forEach(i => as(E, 'toggleStep', { node: 't1', idx: i, value: true })); // no waiting between steps, wrap step with no quiz
+    assert.strictEqual(as(E, 'submitLesson', { node: 't1', link: '' }).student.state.nodes.t1.status, 'submitted', 'turned in without the quick checks');
+    as(T, 'updateStudent', { email: E, accom: { simple: false } });
+    assert.strictEqual(as(E, 'bootstrap').student.state.accom.simple, undefined);
+  }
   as.keepCheck = true; const fresh = as(T, 'createClass', { name: 'Fresh' }).cls; as.keepCheck = false;
   assert.strictEqual(fresh.assess, 'pre', 'a new class starts with the pre-check open, so students take it at first sign-in');
   assert.strictEqual(as(B, 'assessGet').open, 'off'); assert.strictEqual(as(B, 'assessGet').items, null);
