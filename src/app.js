@@ -695,6 +695,34 @@
   function primerKeys(id, all) {
     return (L[id].needs || []).filter(function (k) { return SQ_PRIMERS[k] && SQ_PRIMERS[k].taughtIn.indexOf(id) < 0 && (all || !learned(k)); });
   }
+  // Which Scratch project does this quest use? Said in plain words at the top of every quest.
+  function projectBox(id) {
+    var Ls = L[id], p = Ls.project, cont = !!Ls.starter;
+    var t = cont ? (p ? 'Keep going in your <b>' + esc(p.name) + '</b> project. Open it from <b>My Stuff</b>. Do <b>not</b> start a new one.' : 'This quest uses a project you already made. Open it from <b>My Stuff</b>. The first steps tell you which one.')
+      : 'Start a <b>new</b> Scratch project for this quest. Every step goes in that <b>one</b> project.' + (p ? ' You will keep building it in the next quest.' : '');
+    return '<div class="p-proj ' + (cont ? 'old' : 'new') + '"><b>' + (cont ? '📂 Open your project' : '✨ New project') + '</b><p class="say">' + t + '</p></div>';
+  }
+  // What is this step for? One line under the step number.
+  function stepWhy(s) {
+    var sc = simple() ? 'full' : s.scaffold, w;
+    if (s.wrap) w = ['💾', 'Save and share', 'This is how your teacher sees your work.'];
+    else if (!s.blocks && !s.options) w = ['👀', 'Read and do', 'There are no new blocks to build in this step.'];
+    else if (sc === 'parsons') w = ['🧩', 'Practice', 'The blocks are mixed up. Work out the order. It goes in the same project.'];
+    else if (sc === 'goal') w = ['💪', 'Your turn', 'Build it yourself with blocks you already know. It goes in the same project.'];
+    else w = ['🧱', 'Build and learn', 'Build this script and run it to see what the blocks do. Keep it in your project.'];
+    return '<p class="p-why"><span aria-hidden="true">' + w[0] + '</span> <b>' + w[1] + ':</b> ' + w[2] + '</p>';
+  }
+  // How to turn in, drawn as four small pictures of the Scratch buttons (not photos)
+  function shareHow() {
+    var bar = function (inner) { return '<div class="sh-bar"><i class="sh-logo"></i>' + inner + '</div>'; };
+    var step = function (n, t, pic, note) { return '<li><div class="sh-n">' + n + '</div><div class="sh-pic" aria-hidden="true">' + pic + '</div><b class="say">' + t + '</b><span class="say">' + note + '</span></li>'; };
+    return '<ol class="share-how">' +
+      step(1, 'Name it', bar('<i class="sh-title hot">My Project</i><i class="sh-share">Share</i>'), 'Click the name box at the top of Scratch. Type a name.') +
+      step(2, 'Click Share', bar('<i class="sh-title">My Project</i><i class="sh-share hot">Share</i>'), 'Click the orange Share button at the top.') +
+      step(3, 'Copy Link', '<div class="sh-page"><i class="sh-stage"></i><i class="sh-copy hot">Copy Link</i></div>', 'Click See Project Page. Then click Copy Link under the project.') +
+      step(4, 'Paste it here', '<div class="sh-paste"><i class="sh-field hot">https://scratch.mit.edu/projects/…</i></div>', 'Come back to this tab. Click the link box and press Ctrl and V.') +
+      '</ol>';
+  }
   function accom() { return (S.me && S.me.state.accom) || {}; }
   // Simple mode: the ultra-simple version a teacher switches on for one student. Fewer cards, the whole
   // script always shown, no quick checks or timers, a shorter checklist, a calmer screen with bigger text.
@@ -858,6 +886,7 @@
     h += '<aside class="p-side"><a class="scratch-go" href="https://scratch.mit.edu/projects/editor/" target="scratchwin" rel="noopener" title="Opens Scratch in its own window">' +
         '<span class="sg-blocks" aria-hidden="true"><i></i><i></i><i></i></span><span class="sg-t"><b>Open Scratch</b><small>build it here</small></span><svg class="i"><use href="#i-external"/></svg></a>' +
       (readOnly ? '' : '<button class="help-big help-btn' + (S.help && S.help.open ? ' on' : '') + '" data-act="ask-help" data-node="' + id + '" data-step="' + (helpWhere(c) == null ? '' : helpWhere(c)) + '"><span class="hb-hand" aria-hidden="true">✋</span><span class="sg-t"><b>I’m stuck</b><small>' + (S.help && S.help.open ? 'help is on the way' : 'ask for help') + '</small></span></button>') +
+      ((S.boot.settings.videos || {})[id] ? '<button class="side-btn" data-act="quest-video" data-node="' + id + '"><svg class="i"><use href="#i-eye"/></svg><span class="sg-t"><b>Video</b><small>watch it again</small></span></button>' : '') +
       '<button class="side-btn" data-act="words" data-node="' + id + '"><svg class="i"><use href="#i-book"/></svg><span class="sg-t"><b>Words</b><small>word bank</small></span></button>' +
       (n.tier >= 6 && !simple() ? '<a class="side-btn" href="#/cards/' + (K.KIT_FOR_BRANCH[n.branch] || (myBuild().kind || 'all')) + '"><svg class="i"><use href="#i-blocks"/></svg><span class="sg-t"><b>Cards</b><small>feature ideas</small></span></a>' : '') +
       (function () {
@@ -894,6 +923,7 @@
         '<h1 class="p-h say">' + esc(Ls.title) + '</h1><p class="p-big say">' + esc(Ls.tagline) + '</p>' +
         (video ? videoEmbed(video) : '') +
         '<div class="p-goal"><b><svg class="i"><use href="#i-target"/></svg> Your mission</b><p class="say">' + esc(Ls.mission || Ls.goal) + '</p></div>' +
+        projectBox(id) +
         (SQ_UBD.lessons[id] && !simple() ? '<div class="p-bigq"><b><svg class="i"><use href="#i-help"/></svg> Big question</b><p class="say">' + esc(SQ_UBD.lessons[id].eq) + '</p></div>' : '') +
         '<div class="p-meta"><span><svg class="i"><use href="#i-clock"/></svg> ' + esc(Ls.minutes) + ' min</span><span><svg class="i"><use href="#i-list"/></svg> ' + core + ' steps' + (Ls.steps.length > core && !coreOnly() ? ' + ' + (Ls.steps.length - core) + ' stretch' : '') + '</span></div>' +
         (simple() ? '' : testOutBox(id, Ls, ns, readOnly || frozen || status === 'returned')) +
@@ -907,8 +937,8 @@
     } else if (c.type === 'step') {
       var s = Ls.steps[c.i], on = !!ns.steps[c.i];
       var coreList = R.coreSteps(Ls), num = s.stretch ? 'Stretch step' : 'Step ' + (coreList.indexOf(c.i) + 1) + ' of ' + coreList.length;
-      h += '<div class="p-kicker">' + num + (s.stretch ? ' <span class="stretch-tag"><svg class="i"><use href="#i-star"/></svg> If you have time</span>' : '') + '</div><h2 class="p-h say">' + esc(s.title) + '</h2>' +
-        '<p class="p-say say">' + (s.short || s.text) + '</p>' + stepBody(id, c.i) +
+      h += '<div class="p-kicker">' + num + (s.stretch ? ' <span class="stretch-tag"><svg class="i"><use href="#i-star"/></svg> If you have time</span>' : '') + '</div><h2 class="p-h say">' + esc(s.title) + '</h2>' + stepWhy(s) +
+        '<p class="p-say say">' + (s.short || s.text) + '</p>' + stepBody(id, c.i) + (s.wrap ? shareHow() : '') +
         '<div class="p-extras">' + (s.short ? '<details class="p-more"><summary><svg class="i"><use href="#i-book"/></svg> Tell me more</summary><div class="p-text say">' + s.text + '</div></details>' : '') +
         (s.tip ? '<details class="p-more hint"><summary><svg class="i"><use href="#i-bulb"/></svg> Need a hint?</summary><p class="say">' + s.tip + '</p></details>' : '') +
         (s.boost && !simple() ? '<details class="p-more boost"><summary><svg class="i"><use href="#i-zap"/></svg> Too easy? Level up</summary><p class="say">' + s.boost + '</p></details>' : '') +
@@ -962,6 +992,7 @@
           (tested(ns) ? '<div class="p-goal proof"><b>🎓 You tested out. Now prove it!</b><p class="say">' + esc(Ls.testOut.goal) + '</p></div>' : '') +
           ((tested(ns) ? Ls.testOut.spec : Ls.checklist) ? '<div class="checklist"><b class="say">Check your project has:</b>' + (tested(ns) ? Ls.testOut.spec : simple() ? Ls.checklist.slice(0, SIMPLE_MAX) : Ls.checklist).map(function (x, j) { return '<label class="check small-check"><input type="checkbox" data-need="checklist"' + (ns.link ? ' checked' : '') + '><span class="box"></span><span class="say">' + esc(x) + '</span></label>'; }).join('') + '</div>' : '') +
           '<p class="p-text say">' + esc(Ls.submit) + '</p>' +
+          '<details class="p-more share-det"' + (ns.link ? '' : ' open') + '><summary><svg class="i"><use href="#i-help"/></svg> How do I get my link?</summary>' + shareHow() + '</details>' +
           '<form data-form="submit" data-node="' + id + '"><label>Paste your Scratch link ' + (S.cls.requireLink || tested(ns) ? '' : '<span class="muted">(or just show your teacher)</span>') + '<input name="link" type="url" placeholder="https://scratch.mit.edu/projects/…" value="' + esc(ns.link || '') + '"' + (S.cls.requireLink || tested(ns) ? ' data-need="paste your Scratch link"' : '') + '></label>' +
           (simple() ? '' : '<label>One thing you\'re proud of <span class="muted">(optional)</span><input name="reflection" maxlength="300" value="' + esc(ns.reflection || '') + '"></label>') +
           '<p class="lock-note" hidden></p><div class="p-nav">' + backBtn + '<button class="btn primary big" data-lock-btn>' + (status === 'returned' ? 'Turn in again' : 'Turn it in!') + ' <small>+' + R.XP.lesson + ' XP</small></button></div></form></div>' + rateBox(id);
@@ -2416,7 +2447,7 @@
   }
   function tLessons() {
     var vids = S.boot.settings.videos || {};
-    var h = '<div class="t-head"><div><h1><svg class="i"><use href="#i-library"/></svg> Lessons & videos</h1><p class="muted">Every student path is 14 quests (40–45 min each). Paste a YouTube, Google Drive, Vimeo or Loom link to show your video overview at the top of a quest.</p></div></div>';
+    var h = '<div class="t-head"><div><h1><svg class="i"><use href="#i-library"/></svg> Lessons & videos</h1><p class="muted">Every student path is 14 quests (40–45 min each). Paste a YouTube, Google Drive, Vimeo or Loom link for a quest. It plays inside Scratch Quest at the top of the quest, and students get a Video button beside every step. <b>Find a video</b> opens a YouTube search for that quest’s skill: watch it first, then paste its link.</p></div></div>';
     var groups = {};
     R.NODES.forEach(function (n) { (groups[n.tier] = groups[n.tier] || []).push(n); });
     h += '<div class="lesson-list">';
@@ -2426,7 +2457,7 @@
         var Ls = L[n.id], B = R.BRANCHES[n.branch];
         h += '<div class="card lesson-item" style="--c:' + B.color + '"><div class="eyebrow">' + SQ_ICONS.branch(n.branch) + ' ' + esc(B.name) + (Ls.project ? ' · ' + esc(Ls.project.name) + ' ' + esc(Ls.project.part) : '') + '</div><h3>' + esc(Ls.title) + '</h3>' +
           '<p class="small">' + esc(Ls.skill) + ' · ' + esc(Ls.minutes) + ' min</p>' + (SQ_UBD.lessons[n.id] ? '<p class="ubd-mini"><b>EQ:</b> ' + esc(SQ_UBD.lessons[n.id].eq) + '</p>' : '') + '<p class="muted small">' + notesHTML(Ls.teacherNotes) + '</p>' +
-          '<form class="row" data-form="video" data-node="' + n.id + '"><input name="url" placeholder="Video link (optional)" value="' + esc(vids[n.id] || '') + '"><button class="btn small">Save</button></form>' +
+          '<form class="row" data-form="video" data-node="' + n.id + '"><input name="url" placeholder="Video link (optional)" value="' + esc(vids[n.id] || '') + '"><button class="btn small">Save</button><a class="btn small ghost" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=' + encodeURIComponent('Scratch 3 tutorial for kids ' + Ls.skill) + '">Find a video</a></form>' +
           (Ls.starter ? '<form class="row" data-form="starter" data-node="' + n.id + '"><input name="url" placeholder="Starter project link (for absent students)" value="' + esc((S.boot.settings.starters || {})[n.id] || '') + '"><button class="btn small">Save</button></form><p class="muted small"><svg class="i"><use href="#i-briefcase"/></svg> Starter should contain: ' + esc(Ls.starter.contains) + '</p>' : '') +
           stdChips(n.id) + '<a class="btn small ghost" href="#/t/lesson/' + n.id + '"><svg class="i"><use href="#i-eye"/></svg> Preview</a></div>';
       });
@@ -3206,6 +3237,7 @@
     }
     if (act === 'zoom-shot') { var k2 = t.getAttribute('data-shot'); modal('<figure class="shot-big"><img src="' + SQ_SHOTS[k2] + '" alt="' + esc(SQ_SHOT_INFO[k2] || '') + '"><figcaption>' + esc(SQ_SHOT_INFO[k2] || '') + '</figcaption></figure>', 'wide'); return; }
     if (act === 'words') { wordsModal(t.getAttribute('data-node')); return; }
+    if (act === 'quest-video') { modal('<h2>' + esc(title(t.getAttribute('data-node'))) + '</h2>' + videoEmbed((S.boot.settings.videos || {})[t.getAttribute('data-node')]) + '<div class="row"><button class="btn primary" data-act="close-modal">Close</button></div>', 'wide'); return; }
     if (act === 'split-help') { splitHelp(); return; }
     if (act === 'did-step' || act === 'undo-step' || act === 'did-chal' || act === 'undo-chal') {
       var nd = t.getAttribute('data-node'), isStep = act.indexOf('step') > 0, did = act.indexOf('did') === 0;

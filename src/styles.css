@@ -1778,3 +1778,26 @@ label.gr-goal { display: inline-flex; align-items: center; gap: 6px; margin: 0; 
 html.simple .map-side .card:not(.hello):not(.next) { display: none; }
 html.simple .p-say { font-size: 1.35em; line-height: 1.5; }
 html.simple .p-tools { display: none; }
+
+/* which project, what the step is for, how to turn in */
+.p-proj { border-radius: 12px; padding: 10px 14px; margin: 10px 0; border: 2px solid #2f9e5b; background: #e9f9ef; color: #0f4a26; }
+.p-proj.old { border-color: #c9860a; background: #fff4d6; color: #5b3c00; }
+.p-proj p { margin: 2px 0 0; }
+.p-why { margin: 2px 0 8px; padding: 6px 10px; border-radius: 10px; background: #eef0ff; color: #2b2a6b; font-size: .95em; }
+.share-how { list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; padding: 0; margin: 14px 0; }
+.share-how li { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 10px; border-radius: 12px; background: #fff; border: 2px solid #d9d4f2; color: #241a45; font-size: .9em; }
+.share-how .sh-n { position: absolute; top: -10px; left: -8px; width: 26px; height: 26px; border-radius: 50%; background: #ff7a00; color: #fff; font-weight: 800; display: grid; place-items: center; }
+.sh-pic { height: 58px; border-radius: 8px; background: #f3f1fb; display: grid; place-items: center; overflow: hidden; }
+.sh-pic i { font-style: normal; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.sh-bar { width: 100%; height: 30px; background: #855cd6; display: flex; align-items: center; gap: 6px; padding: 0 6px; }
+.sh-logo { width: 14px; height: 14px; border-radius: 4px; background: #ffab19; }
+.sh-title { background: #9d7be0; color: #fff; padding: 3px 8px; border-radius: 4px; border: 1px dashed #d8c9f7; }
+.sh-share { background: #ff8c1a; color: #fff; padding: 3px 8px; border-radius: 4px; }
+.sh-page { width: 100%; display: flex; align-items: flex-end; justify-content: space-between; gap: 6px; padding: 6px; }
+.sh-stage { width: 56px; height: 42px; border-radius: 4px; background: #fff; border: 2px solid #c9c2e8; }
+.sh-copy { background: #4c97ff; color: #fff; padding: 4px 8px; border-radius: 4px; }
+.sh-field { background: #fff; color: #555; border: 2px solid #c9c2e8; padding: 5px 8px; border-radius: 6px; max-width: 92%; overflow: hidden; text-overflow: ellipsis; }
+.share-how .hot { outline: 3px solid #ff7a00; outline-offset: 2px; box-shadow: 0 0 0 5px #fff; }
+[data-theme="dark"] .p-proj { background: #123a22; color: #d7f7e2; } [data-theme="dark"] .p-proj.old { background: #3d2e08; color: #ffe9b0; }
+[data-theme="dark"] .p-why { background: #262652; color: #e3e4ff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .p-proj { background: #123a22; color: #d7f7e2; } :root:not([data-theme="light"]) .p-proj.old { background: #3d2e08; color: #ffe9b0; } :root:not([data-theme="light"]) .p-why { background: #262652; color: #e3e4ff; } }
