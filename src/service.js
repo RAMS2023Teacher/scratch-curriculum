@@ -123,6 +123,20 @@ function SQ_SERVICE(store) {
   function touch(ns) { ns.touched = now(); }
 
   function settings() { var s = store.getSettings() || {}; s.videos = s.videos || {}; s.starters = s.starters || {}; return s; }
+  // Suggested YouTube video for each quest (the teacher approved this list). A teacher's own link replaces
+  // one; saving an empty box turns that quest's video off (stored as '').
+  var YT = 'https://www.youtube.com/watch?v=';
+  var VIDEO_DEFAULTS = { t1: '9jTPZfhuVro', t2: 'YQU4XMjdXHE', t3: '4HUToB-DeS4', t4: 'Ux16AWWQuj0', t5: 'S366IjGSuAI', g1: '7NN5v2wSL4U', g2: 'wK4cIXF99-o', g3: '9zn9t48cCug', g4: 'Oaf5fvXRAWw',
+    s1: 'MtSLr5twIZw', s2: 'yTeBzdzU5zY', s3: 'vQt4EhX0Bbo', s4: 'UrRiQVcxCUM', a1: 'Fl6mATyM5s8', a2: 'EdahTCrAvfU', a4: 'JqUUaT-lwKc', m2: 'rfklBqvDl-s' };
+  // What the page gets: the teacher's links on top of the suggested ones
+  function settingsOut(s) {
+    var o = {}, v = {}, d = {}, k;
+    for (k in s) o[k] = s[k];
+    for (k in VIDEO_DEFAULTS) { d[k] = YT + VIDEO_DEFAULTS[k]; v[k] = d[k]; }
+    for (k in s.videos) { if (s.videos[k]) v[k] = s.videos[k]; else delete v[k]; }
+    o.videos = v; o.videoDefaults = d;
+    return o;
+  }
 
   function classMembers(classId) {
     return store.getStudents().filter(function (s) { return s.classId === classId; }).map(function (s) {
@@ -191,7 +205,7 @@ function SQ_SERVICE(store) {
     // ---------------------------------------------------------- everyone
     bootstrap: function (user) {
       var st = store.getStudent(user.email);
-      var out = { user: { email: user.email, name: user.name, isTeacher: !!user.isTeacher }, settings: settings() };
+      var out = { user: { email: user.email, name: user.name, isTeacher: !!user.isTeacher }, settings: settingsOut(settings()) };
       if (st) {
         out.student = selfView(st);
         out.cls = publicClass(findClass(st.classId));
@@ -742,7 +756,7 @@ function SQ_SERVICE(store) {
         students: store.getStudents().map(function (s) {
           return { email: s.email, name: s.name, classId: s.classId, isTeacher: !!s.isTeacher, state: s.state, profile: R.profile(s.state), updated: s.updated, accomNote: s.accomNote || '' };
         }),
-        settings: settings(),
+        settings: settingsOut(settings()),
         newBugs: store.bugAll().filter(function (b) { return b.status === 'new'; }).length
       };
     },
@@ -968,7 +982,7 @@ function SQ_SERVICE(store) {
       if (url && !/^https:\/\//i.test(url)) err('Starter links must start with https://');
       if (url) s.starters[args.node] = url; else delete s.starters[args.node];
       store.saveSettings(s);
-      return { settings: s };
+      return { settings: settingsOut(s) };
     },
     setVideo: function (user, args) {
       requireTeacher(user);
@@ -976,9 +990,10 @@ function SQ_SERVICE(store) {
       var s = settings();
       var url = clean(args.url, 400);
       if (url && !/^https:\/\//i.test(url)) err('Video links must start with https://');
-      if (url) s.videos[args.node] = url; else delete s.videos[args.node];
+      if (args.useDefault) delete s.videos[args.node]; // back to the suggested video
+      else s.videos[args.node] = url; // '' means: no video for this quest
       store.saveSettings(s);
-      return { settings: s };
+      return { settings: settingsOut(s) };
     }
   };
   return api;

@@ -814,6 +814,16 @@ test('unit check-ins: questions without answers, taken once, graded on the serve
     as(T, 'updateStudent', { email: E, accom: { simple: false } });
     assert.strictEqual(as(E, 'bootstrap').student.state.accom.simple, undefined);
   }
+  // suggested videos: every quest with one shows it until the teacher replaces it or turns it off
+  {
+    const B0 = as(T, 'bootstrap').settings;
+    assert.ok(/youtube\.com\/watch\?v=9jTPZfhuVro$/.test(B0.videos.t1)); assert.strictEqual(B0.videos.t1, B0.videoDefaults.t1);
+    assert.strictEqual(as(T, 'setVideo', { node: 't1', url: 'https://youtu.be/abcdefghijk' }).settings.videos.t1, 'https://youtu.be/abcdefghijk');
+    assert.strictEqual(as(T, 'setVideo', { node: 't1', url: '' }).settings.videos.t1, undefined, 'an empty box means no video');
+    assert.strictEqual(as(T, 'bootstrap').settings.videos.t1, undefined, 'and it stays off');
+    assert.strictEqual(as(T, 'setVideo', { node: 't1', useDefault: true }).settings.videos.t1, B0.videoDefaults.t1);
+    assert.strictEqual(as(T, 'bootstrap').settings.videos.m1, undefined, 'quests with no suggestion have none');
+  }
   as.keepCheck = true; const fresh = as(T, 'createClass', { name: 'Fresh' }).cls; as.keepCheck = false;
   assert.strictEqual(fresh.assess, 'pre', 'a new class starts with the pre-check open, so students take it at first sign-in');
   assert.strictEqual(as(B, 'assessGet').open, 'off'); assert.strictEqual(as(B, 'assessGet').items, null);

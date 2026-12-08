@@ -2447,7 +2447,7 @@
   }
   function tLessons() {
     var vids = S.boot.settings.videos || {};
-    var h = '<div class="t-head"><div><h1><svg class="i"><use href="#i-library"/></svg> Lessons & videos</h1><p class="muted">Every student path is 14 quests (40–45 min each). Paste a YouTube, Google Drive, Vimeo or Loom link for a quest. It plays inside Scratch Quest at the top of the quest, and students get a Video button beside every step. <b>Find a video</b> opens a YouTube search for that quest’s skill: watch it first, then paste its link.</p></div></div>';
+    var h = '<div class="t-head"><div><h1><svg class="i"><use href="#i-library"/></svg> Lessons & videos</h1><p class="muted">Every student path is 14 quests (40–45 min each). Paste a YouTube, Google Drive, Vimeo or Loom link for a quest. Most quests start with a suggested video. It plays inside Scratch Quest at the top of the quest, and students get a Video button beside every step. <b>Find a video</b> opens a YouTube search for that quest’s skill: watch it first, then paste its link.</p></div></div>';
     var groups = {};
     R.NODES.forEach(function (n) { (groups[n.tier] = groups[n.tier] || []).push(n); });
     h += '<div class="lesson-list">';
@@ -2458,6 +2458,7 @@
         h += '<div class="card lesson-item" style="--c:' + B.color + '"><div class="eyebrow">' + SQ_ICONS.branch(n.branch) + ' ' + esc(B.name) + (Ls.project ? ' · ' + esc(Ls.project.name) + ' ' + esc(Ls.project.part) : '') + '</div><h3>' + esc(Ls.title) + '</h3>' +
           '<p class="small">' + esc(Ls.skill) + ' · ' + esc(Ls.minutes) + ' min</p>' + (SQ_UBD.lessons[n.id] ? '<p class="ubd-mini"><b>EQ:</b> ' + esc(SQ_UBD.lessons[n.id].eq) + '</p>' : '') + '<p class="muted small">' + notesHTML(Ls.teacherNotes) + '</p>' +
           '<form class="row" data-form="video" data-node="' + n.id + '"><input name="url" placeholder="Video link (optional)" value="' + esc(vids[n.id] || '') + '"><button class="btn small">Save</button><a class="btn small ghost" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=' + encodeURIComponent('Scratch 3 tutorial for kids ' + Ls.skill) + '">Find a video</a></form>' +
+          (function () { var dv = (S.boot.settings.videoDefaults || {})[n.id]; return !dv ? '' : vids[n.id] === dv ? '<p class="muted small">▶ Suggested video (same for every class). Paste a different link to replace it, or clear the box and Save to show no video.</p>' : '<p class="muted small"><button class="linklike" data-act="video-default" data-node="' + n.id + '">Use the suggested video</button></p>'; })() +
           (Ls.starter ? '<form class="row" data-form="starter" data-node="' + n.id + '"><input name="url" placeholder="Starter project link (for absent students)" value="' + esc((S.boot.settings.starters || {})[n.id] || '') + '"><button class="btn small">Save</button></form><p class="muted small"><svg class="i"><use href="#i-briefcase"/></svg> Starter should contain: ' + esc(Ls.starter.contains) + '</p>' : '') +
           stdChips(n.id) + '<a class="btn small ghost" href="#/t/lesson/' + n.id + '"><svg class="i"><use href="#i-eye"/></svg> Preview</a></div>';
       });
@@ -3236,6 +3237,7 @@
       return;
     }
     if (act === 'zoom-shot') { var k2 = t.getAttribute('data-shot'); modal('<figure class="shot-big"><img src="' + SQ_SHOTS[k2] + '" alt="' + esc(SQ_SHOT_INFO[k2] || '') + '"><figcaption>' + esc(SQ_SHOT_INFO[k2] || '') + '</figcaption></figure>', 'wide'); return; }
+    if (act === 'video-default') { bgSave(call('setVideo', { node: t.getAttribute('data-node'), useDefault: true }).then(function (res) { S.boot.settings = res.settings; render(); }), 'Suggested video is back.'); return; }
     if (act === 'words') { wordsModal(t.getAttribute('data-node')); return; }
     if (act === 'quest-video') { modal('<h2>' + esc(title(t.getAttribute('data-node'))) + '</h2>' + videoEmbed((S.boot.settings.videos || {})[t.getAttribute('data-node')]) + '<div class="row"><button class="btn primary" data-act="close-modal">Close</button></div>', 'wide'); return; }
     if (act === 'split-help') { splitHelp(); return; }
