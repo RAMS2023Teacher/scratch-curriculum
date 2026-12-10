@@ -1619,7 +1619,7 @@
     var G = arcG(), board = G === 'kart' ? (a.kartBoard || []) : a.board, myBest = G === 'kart' ? me.kart.best : me.best, myAll = G === 'kart' ? me.kart.allBest : me.allBest;
     var h = '<div class="arc-tabs" role="tablist">' + [['rush', 'Block Rush', 'blocks'], ['kart', 'Kart Dash', 'flag']].map(function (x) {
       return '<button role="tab" class="' + (G === x[0] ? 'on' : '') + '" data-act="arc-game" data-game="' + x[0] + '"><svg class="i"><use href="#i-' + x[2] + '"/></svg> ' + x[1] + '</button>'; }).join('') + '</div>' +
-      '<section class="arc-hero' + (G === 'kart' ? ' kart' : '') + '"><div><div class="eyebrow">Scratch Quest Arcade</div><h1>' + AR.GAMES[G] + '</h1><p>' + (G === 'kart' ? 'Race your kart for 60 seconds. Pass rivals, grab coins, hit the boost pads, and stay on the road.' : 'Catch falling code blocks, dodge the bugs, and climb the class leaderboard.') + '</p></div>' +
+      '<section class="arc-hero' + (G === 'kart' ? ' kart' : '') + '"><div><div class="eyebrow">Scratch Quest Arcade</div><h1>' + AR.GAMES[G] + '</h1><p>' + (G === 'kart' ? 'Race your kart for 60 seconds. Clean passes in a row are worth more. Crashes and oil cost points, and the grass scores nothing.' : 'Catch falling code blocks and dodge the bugs. It gets fast, and later bugs weave and chase you.') + '</p></div>' +
       '<div class="arc-hero-side">' + arcStatusChip() + '<div class="arc-wallet"><span>' + puIcon('ticket') + '<b>' + me.tickets + '</b> ticket' + (me.tickets === 1 ? '' : 's') + '</span>' + (shop ? '<span>' + coinTag(Math.max(0, p.coins), 'big') + '</span>' : '') + '</div></div></section>';
     h += '<div class="arc-grid"><section class="card arc-play" id="arc-play">' + arcPlayPanel() + '</section>';
     // leaderboard

@@ -21,7 +21,7 @@ var SQ_ARCADE = (function () {
   // Rewards. Coins per run: 1 for every 100 points (up to RUN_COINS a run and DAY_COINS a day).
   var RUN_COINS = 25, DAY_COINS = 100;
   // One-time score goals: [score, coin prize]
-  var GOALS = [[300, 20], [600, 40], [1000, 60], [1500, 80], [2000, 100], [3000, 150], [4000, 250]];
+  var GOALS = [[300, 20], [600, 40], [1000, 60], [1500, 80], [2000, 100], [3000, 150], [4000, 250], [6000, 350], [8000, 500]];
   // Coins for 1st, 2nd and 3rd place when the teacher starts a new leaderboard round
   var ROUND_PRIZES = [100, 60, 30];
   // ---- Kart Dash: karts are bought with coins, and each kart can be upgraded (3 levels per part).
