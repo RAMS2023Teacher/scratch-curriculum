@@ -74,14 +74,16 @@ var SQ_GAME = (function () {
     var t = -2.4, spawnIn = 0, inv = 0, over = false, overT = 0, raf = 0, last = 0, stopped = false;
     var bg = []; for (var i = 0; i < 40; i++) bg.push({ x: Math.random() * W, y: Math.random() * H, s: Math.random() * 1.6 + 0.4, v: Math.random() * 20 + 10 });
 
-    function mult() { return Math.min(5, 1 + Math.floor(combo / 5)); }
+    function mult() { return Math.min(6, 1 + Math.floor(combo / 5)); }
     function active(p) { return has[p] && POWER_TIME[p] && t >= 0 && t < POWER_TIME[p]; }
     function spawn() {
-      var r = Math.random(), bugP = Math.min(0.42, 0.18 + t * 0.004), kind = 'block';
+      var r = Math.random(), bugP = Math.min(0.5, 0.2 + t * 0.006), kind = 'block';
       if (r < bugP) kind = 'bug'; else if (r < bugP + 0.05) kind = 'star'; else if (r < bugP + 0.062 && hearts < maxHearts) kind = 'heart';
       var w = kind === 'block' ? 64 : 44;
       items.push({ kind: kind, x: w / 2 + 8 + Math.random() * (W - w - 16), y: -30, w: w, h: kind === 'block' ? 34 : 40,
-        v: (0.85 + Math.random() * 0.3) * Math.min(430, 150 + t * 3.2), color: BLOCK_COLORS[Math.floor(Math.random() * BLOCK_COLORS.length)], seed: Math.random() * 9 });
+        // later bugs do not fall straight: some weave from side to side (after 15 s), some drift toward you (after 40 s)
+        move: kind !== 'bug' ? 0 : t > 40 && Math.random() < 0.3 ? 2 : t > 15 && Math.random() < 0.45 ? 1 : 0,
+        v: (0.85 + Math.random() * 0.3) * Math.min(600, 170 + t * 5.2), color: BLOCK_COLORS[Math.floor(Math.random() * BLOCK_COLORS.length)], seed: Math.random() * 9 });
     }
     function pop(x, y, text, color) { pops.push({ x: x, y: y, text: text, color: color || '#fff', life: 0.9 }); }
     function sound(n) { if (typeof SQ_SOUND !== 'undefined') SQ_SOUND.play(n); }
@@ -98,11 +100,14 @@ var SQ_GAME = (function () {
       if (t < 0) return; // countdown
       inv = Math.max(0, inv - dt);
       spawnIn -= dt;
-      if (spawnIn <= 0) { spawn(); spawnIn = Math.max(0.32, 0.95 - t * 0.008) * (0.8 + Math.random() * 0.4); }
+      if (spawnIn <= 0) { spawn(); spawnIn = Math.max(0.22, 0.85 - t * 0.012) * (0.8 + Math.random() * 0.4); }
       var slow = active('slow') ? 0.55 : 1, magnet = active('magnet'), dbl = active('double') ? 2 : 1;
       for (var i = items.length - 1; i >= 0; i--) {
         var o = items[i];
         o.y += o.v * slow * dt;
+        if (o.move === 1) o.x += Math.cos(t * 3.2 + o.seed) * 150 * slow * dt;
+        else if (o.move === 2 && o.y < PY - 60) o.x += Math.max(-75, Math.min(75, (px - o.x) * 2)) * slow * dt;
+        if (o.move) o.x = Math.max(o.w / 2 + 4, Math.min(W - o.w / 2 - 4, o.x));
         if (magnet && (o.kind === 'block' || o.kind === 'star') && o.y > H * 0.35) o.x += (px - o.x) * Math.min(1, dt * 2.6);
         var hit = Math.abs(o.x - px) < (o.w / 2 + PS / 2 - 12) && o.y + o.h / 2 > PY - PS / 2 + 8 && o.y - o.h / 2 < PY + PS / 2 - 8;
         if (hit) {

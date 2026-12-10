@@ -1,7 +1,7 @@
 /* Scratch Quest — Kart Dash, the second arcade game.
  * A 60-second top-down race on a winding road. Steer your kart (with your own avatar driving),
  * pass rival karts, grab coins, hit boost pads, and stay out of the grass and the oil.
- * Score = distance + passes + coins. Draws on a <canvas>; no images or sound files.
+ * Score = distance on the road + clean passes (worth more in a row) + coins - crashes. Draws on a <canvas>; no images or sound files.
  *
  * SQ_KART.create(canvas, { avatar: Image|null, kart: { color, accent, speed, handling, boost, offroad },
  *                          power: ['shield', 'magnet', 'double'], onEnd: function (score, stats) {} }) -> { stop }
@@ -45,15 +45,22 @@ var SQ_KART = (function () {
     var over = false, overT = 0, stopped = false, finished = false, raf = 0, last = 0;
     function sound(n) { if (typeof SQ_SOUND !== 'undefined') SQ_SOUND.play(n); }
     function pop(px, py, text, color) { pops.push({ x: px, y: py, text: text, color: color || '#fff', life: 0.9 }); }
-    function score() { return Math.floor(d / 10) + bonus; }
+    // only distance driven ON the road scores; crashes take points away; clean passes in a row are worth more
+    var sd = 0, streak = 0;
+    function score() { return Math.max(0, Math.floor(sd / 10) + bonus); }
+    function lose(n) { bonus -= n; streak = 0; pop(x, PY - 76, '-' + n, '#ff8fa3'); }
+    function swayOf(o) { return Math.sin(t * 1.3 + o.sway) * (14 + Math.min(30, t * 0.7)); } // rivals weave wider as the race goes on
     function dbl() { return has.double && t >= 0 && t < 30 ? 2 : 1; }
     function spawn() {
       var at = d + H + 40, r = Math.random(), off = (Math.random() - 0.5) * (ROAD - 70);
-      if (r < 0.34) things.push({ kind: 'rival', d: at, off: off, v: MAXV / kSpeed * (0.5 + Math.random() * 0.22), c: RIVAL_COLORS[Math.floor(Math.random() * RIVAL_COLORS.length)], sway: Math.random() * 6, passed: false });
-      else if (r < 0.74) { for (var i = 0; i < 4; i++) things.push({ kind: 'coin', d: at + i * 46, off: off }); }
-      else if (r < 0.88) things.push({ kind: 'boost', d: at, off: off });
+      // the race gets busier as the clock runs: more rivals and oil, fewer boosts, and pairs of rivals after 25 s
+      var rp = 0.34 + Math.min(0.14, t * 0.003), op = 0.12 + Math.min(0.1, t * 0.002);
+      if (r < rp && t > 25 && Math.random() < 0.45) things.push({ kind: 'rival', d: at + 90, off: -off * 0.9, v: MAXV / kSpeed * (0.45 + Math.random() * 0.3), c: RIVAL_COLORS[Math.floor(Math.random() * RIVAL_COLORS.length)], sway: Math.random() * 6, passed: false });
+      if (r < rp) things.push({ kind: 'rival', d: at, off: off, v: MAXV / kSpeed * (0.45 + Math.random() * 0.32), c: RIVAL_COLORS[Math.floor(Math.random() * RIVAL_COLORS.length)], sway: Math.random() * 6, passed: false });
+      else if (r < 0.92 - op) { for (var i = 0; i < 4; i++) things.push({ kind: 'coin', d: at + i * 46, off: off }); }
+      else if (r < 1 - op) things.push({ kind: 'boost', d: at, off: off });
       else things.push({ kind: 'oil', d: at, off: off });
-      nextThing = d + 210 + Math.random() * 190 - Math.min(90, t * 1.5);
+      nextThing = d + 175 + Math.random() * 170 - Math.min(110, t * 2.5);
     }
     function update(dt) {
       if (over) { overT += dt; return; }
@@ -61,9 +68,9 @@ var SQ_KART = (function () {
       if (t < 0) return;
       boost = Math.max(0, boost - dt); spin = Math.max(0, spin - dt); bump = Math.max(0, bump - dt);
       var c = center(d + 0), offroad = Math.abs(x - c) > ROAD / 2 - 8;
-      var top = MAXV * (boost > 0 ? 1.55 : 1) * (offroad ? 0.45 + 0.4 * kOff : 1) * (spin > 0 ? 0.55 : 1);
+      var top = MAXV * (1 + Math.min(0.25, t * 0.005)) * (boost > 0 ? 1.55 : 1) * (offroad ? 0.45 + 0.4 * kOff : 1) * (spin > 0 ? 0.55 : 1);
       v += (top - v) * Math.min(1, dt * (v < top ? 1.6 : 3.5));
-      d += v * dt;
+      d += v * dt; if (!offroad) sd += v * dt;
       var steer = spin > 0 ? 0 : (keyR ? 1 : 0) - (keyL ? 1 : 0);
       if (steer) { x += steer * 250 * kHandle * dt; tx = null; }
       else if (tx != null && spin <= 0) { var dx = tx - x, m = 330 * kHandle * dt; x += Math.max(-m, Math.min(m, dx)); steer = Math.abs(dx) > 4 ? (dx > 0 ? 1 : -1) : 0; }
@@ -75,22 +82,22 @@ var SQ_KART = (function () {
       for (var i = things.length - 1; i >= 0; i--) {
         var o = things[i];
         if (o.kind === 'rival') { o.d += o.v * dt; }
-        var oy = PY - (o.d - d), ox = center(o.d) + o.off + (o.kind === 'rival' ? Math.sin(t * 1.3 + o.sway) * 14 : 0);
+        var oy = PY - (o.d - d), ox = center(o.d) + o.off + (o.kind === 'rival' ? swayOf(o) : 0);
         if (o.kind === 'coin' && magnet && oy > 80) { o.off += (x - ox) * Math.min(1, dt * 4); ox = center(o.d) + o.off; }
         if (oy > H + 60) { things.splice(i, 1); continue; }
         var hit = Math.abs(ox - x) < (o.kind === 'rival' ? 32 : 28) && Math.abs(oy - PY) < (o.kind === 'rival' ? 46 : 30);
         if (o.kind === 'rival') {
           if (hit && bump <= 0) {
             if (shield) { shield = false; pop(x, PY - 50, 'Shield!', '#8ecae6'); sound('locked'); bump = 0.8; }
-            else { v *= 0.45; bump = 0.9; sound('wrong'); pop(x, PY - 50, 'Bump!', '#ff8fa3'); x += (x < ox ? -1 : 1) * 16; }
-          } else if (!o.passed && oy > PY + 40) { o.passed = true; passes++; bonus += 30 * dbl(); pop(x, PY - 56, 'Pass! +' + 30 * dbl(), '#ffd60a'); sound('step'); }
+            else { v *= 0.35; bump = 0.9; sound('wrong'); pop(x, PY - 50, 'Bump!', '#ff8fa3'); lose(40); x += (x < ox ? -1 : 1) * 16; }
+          } else if (!o.passed && oy > PY + 40) { o.passed = true; passes++; streak = Math.min(5, streak + 1); var pp = 12 * streak * dbl(); bonus += pp; pop(x, PY - 56, (streak > 1 ? 'Clean x' + streak + ' +' : 'Pass! +') + pp, '#ffd60a'); sound('step'); }
         } else if (hit) {
           things.splice(i, 1);
           if (o.kind === 'coin') { coins++; bonus += 10 * dbl(); pop(ox, oy, '+' + 10 * dbl(), '#ffd60a'); sound('coin'); }
           else if (o.kind === 'boost') { boost = 1.5 * kBoost; pop(x, PY - 56, 'Boost!', '#7dd3fc'); sound('whoosh'); }
           else if (spin <= 0 && bump <= 0) {
             if (shield) { shield = false; pop(x, PY - 50, 'Shield!', '#8ecae6'); sound('locked'); }
-            else { spin = 0.8; sound('wrong'); pop(x, PY - 50, 'Slip!', '#ff8fa3'); }
+            else { spin = 1.1; sound('wrong'); pop(x, PY - 50, 'Slip!', '#ff8fa3'); lose(25); }
           }
         }
       }
@@ -113,7 +120,7 @@ var SQ_KART = (function () {
         if (Math.floor(wd / 44) % 2) { g.fillStyle = '#fde047'; g.fillRect(cx - 3, sy, 6, step + 1); }
       }
       things.forEach(function (o) {
-        var oy = PY - (o.d - d), ox = center(o.d) + o.off + (o.kind === 'rival' ? Math.sin(t * 1.3 + o.sway) * 14 : 0);
+        var oy = PY - (o.d - d), ox = center(o.d) + o.off + (o.kind === 'rival' ? swayOf(o) : 0);
         if (oy < -60) return;
         if (o.kind === 'coin') { g.fillStyle = '#ffd60a'; g.strokeStyle = '#e85d04'; g.lineWidth = 3; g.beginPath(); g.arc(ox, oy, 11, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#e85d04'; g.fillRect(ox - 2, oy - 6, 4, 12); }
         else if (o.kind === 'boost') {
@@ -157,7 +164,7 @@ var SQ_KART = (function () {
       update(dt); draw();
       raf = requestAnimationFrame(frame);
     }
-    function finish() { if (finished || stopped) return; finished = true; if (opts.onEnd) opts.onEnd(score(), { passes: passes, coins: coins, distance: Math.round(d / 10) }); }
+    function finish() { if (finished || stopped) return; finished = true; if (opts.onEnd) opts.onEnd(score(), { passes: passes, coins: coins, distance: Math.round(sd / 10) }); }
     function toX(e) { var r = canvas.getBoundingClientRect(); return (e.clientX - r.left) / r.width * W; }
     function onMove(e) { tx = toX(e); }
     function onDown(e) { tx = toX(e); try { canvas.setPointerCapture(e.pointerId); } catch (x2) { } }
