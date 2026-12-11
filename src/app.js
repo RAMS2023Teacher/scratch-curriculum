@@ -695,9 +695,27 @@
   function primerKeys(id, all) {
     return (L[id].needs || []).filter(function (k) { return SQ_PRIMERS[k] && SQ_PRIMERS[k].taughtIn.indexOf(id) < 0 && (all || !learned(k)); });
   }
+  // The build steps a student ticks (saving and sharing is part of the Turn in card, not its own step)
+  function coreUI(Ls) { return R.coreSteps(Ls).filter(function (i) { return !Ls.steps[i].wrap; }); }
+  // One short line, on every card: which Scratch project this quest is about
+  function projLine(id) {
+    var Ls = L[id], p = Ls.project, ns = (S.me && S.me.state.nodes[id]) || {};
+    if (tested(ns)) return ['🎓', 'your <b>proof project</b> (a new project)'];
+    if (Ls.starter) return ['📂', p ? 'your <b>' + esc(p.name) + '</b> project (the same one as last quest)' : 'a project you <b>already made</b>'];
+    return ['✨', '<b>one new project</b> for this quest'];
+  }
+  // The Turn in card says exactly which project to hand in
+  function turninWhich(id, ns) {
+    var Ls = L[id], p = Ls.project;
+    if (tested(ns)) return '<div class="p-proj must"><b>🎓 You skipped the steps, so you are not done yet.</b><p class="say">Make a <b>new</b> Scratch project and build this. This is the project you turn in:</p><p class="say proof-goal">' + esc(Ls.testOut.goal) + '</p></div>';
+    return '<div class="p-proj ' + (Ls.starter ? 'old' : 'new') + '"><b>📌 Which project do I turn in?</b><p class="say">' +
+      (Ls.starter ? (p ? 'Your <b>' + esc(p.name) + '</b> project: the same one you have been building. Not a new one.' : 'The project you worked on in this quest.')
+        : 'The <b>one</b> project you built in this quest’s steps. Do not make another one.' + (p ? ' Keep it: you will open it again next quest.' : '')) + '</p></div>';
+  }
   // Which Scratch project does this quest use? Said in plain words at the top of every quest.
   function projectBox(id) {
     var Ls = L[id], p = Ls.project, cont = !!Ls.starter;
+    if (tested((S.me && S.me.state.nodes[id]) || {})) return turninWhich(id, S.me.state.nodes[id]);
     var t = cont ? (p ? 'Keep going in your <b>' + esc(p.name) + '</b> project. Open it from <b>My Stuff</b>. Do <b>not</b> start a new one.' : 'This quest uses a project you already made. Open it from <b>My Stuff</b>. The first steps tell you which one.')
       : 'Start a <b>new</b> Scratch project for this quest. Every step goes in that <b>one</b> project.' + (p ? ' You will keep building it in the next quest.' : '');
     return '<div class="p-proj ' + (cont ? 'old' : 'new') + '"><b>' + (cont ? '📂 Open your project' : '✨ New project') + '</b><p class="say">' + t + '</p></div>';
@@ -735,8 +753,6 @@
     Ls.steps.forEach(function (st, i) { if (!st.wrap && !(st.stretch && coreOnly())) cards.push({ type: 'step', i: i }); });
     if (!simple()) Ls.quiz.forEach(function (_, i) { cards.push({ type: 'quiz', i: i }); });
     if (Ls.challenge && !coreOnly()) cards.push({ type: 'challenge' });
-    // "name it, save it, share it" comes last, right before turning in
-    Ls.steps.forEach(function (st, i) { if (st.wrap) cards.push({ type: 'step', i: i }); });
     cards.push({ type: 'turnin' });
     return cards;
   }
@@ -887,11 +903,12 @@
         '<span class="sg-blocks" aria-hidden="true"><i></i><i></i><i></i></span><span class="sg-t"><b>Open Scratch</b><small>build it here</small></span><svg class="i"><use href="#i-external"/></svg></a>' +
       (readOnly ? '' : '<button class="help-big help-btn' + (S.help && S.help.open ? ' on' : '') + '" data-act="ask-help" data-node="' + id + '" data-step="' + (helpWhere(c) == null ? '' : helpWhere(c)) + '"><span class="hb-hand" aria-hidden="true">✋</span><span class="sg-t"><b>I’m stuck</b><small>' + (S.help && S.help.open ? 'help is on the way' : 'ask for help') + '</small></span></button>') +
       ((S.boot.settings.videos || {})[id] ? '<button class="side-btn" data-act="quest-video" data-node="' + id + '"><svg class="i"><use href="#i-eye"/></svg><span class="sg-t"><b>Video</b><small>watch it again</small></span></button>' : '') +
+      '<div class="side-proj"><span aria-hidden="true">' + projLine(id)[0] + '</span><span><small>This quest’s project</small>' + projLine(id)[1] + '</span></div>' +
       '<button class="side-btn" data-act="words" data-node="' + id + '"><svg class="i"><use href="#i-book"/></svg><span class="sg-t"><b>Words</b><small>word bank</small></span></button>' +
       (n.tier >= 6 && !simple() ? '<a class="side-btn" href="#/cards/' + (K.KIT_FOR_BRANCH[n.branch] || (myBuild().kind || 'all')) + '"><svg class="i"><use href="#i-blocks"/></svg><span class="sg-t"><b>Cards</b><small>feature ideas</small></span></a>' : '') +
       (function () {
         // a small "how am I doing" card: this quest's progress, and the student's level
-        var core = R.coreSteps(Ls), sd = core.filter(function (i) { return ns.steps[i]; }).length, qd = Ls.quiz.filter(function (_, i) { return ns.quiz[i] && ns.quiz[i].correct; }).length, pp = prof();
+        var core = coreUI(Ls), sd = core.filter(function (i) { return ns.steps[i]; }).length, qd = Ls.quiz.filter(function (_, i) { return ns.quiz[i] && ns.quiz[i].correct; }).length, pp = prof();
         var lv = Math.min(100, Math.round((pp.xp - pp.levelStart) / (pp.levelNext - pp.levelStart) * 100));
         return '<div class="side-card"><div class="sc-h">This quest</div>' +
           '<div class="sc-row"><span>Steps</span><b>' + sd + ' of ' + core.length + '</b></div><div class="xpbar"><i style="width:' + Math.round(sd / Math.max(1, core.length) * 100) + '%"></i></div>' +
@@ -918,7 +935,7 @@
     if (c.type === 'intro') {
       var video = (S.boot.settings.videos || {})[id];
       var starter = (S.boot.settings.starters || {})[id];
-      var core = R.coreSteps(Ls).length;
+      var core = coreUI(Ls).length;
       h += '<div class="p-kicker">' + esc(B.name) + ' · Quest ' + n.tier + (Ls.project ? ' · ' + esc(Ls.project.name) + ' ' + esc(Ls.project.part) : '') + '</div>' +
         '<h1 class="p-h say">' + esc(Ls.title) + '</h1><p class="p-big say">' + esc(Ls.tagline) + '</p>' +
         (video ? videoEmbed(video) : '') +
@@ -936,7 +953,7 @@
       h += primerCard(c.key) + '<div class="p-nav">' + backBtn + nextBtn.replace('btn big', 'btn primary big').replace('Next <svg class="i"><use href="#i-arrow-right"/></svg>', 'Got it <svg class="i"><use href="#i-arrow-right"/></svg>') + '</div>';
     } else if (c.type === 'step') {
       var s = Ls.steps[c.i], on = !!ns.steps[c.i];
-      var coreList = R.coreSteps(Ls), num = s.stretch ? 'Stretch step' : 'Step ' + (coreList.indexOf(c.i) + 1) + ' of ' + coreList.length;
+      var coreList = coreUI(Ls), num = s.stretch ? 'Stretch step' : 'Step ' + (coreList.indexOf(c.i) + 1) + ' of ' + coreList.length;
       h += '<div class="p-kicker">' + num + (s.stretch ? ' <span class="stretch-tag"><svg class="i"><use href="#i-star"/></svg> If you have time</span>' : '') + '</div><h2 class="p-h say">' + esc(s.title) + '</h2>' + stepWhy(s) +
         '<p class="p-say say">' + (s.short || s.text) + '</p>' + stepBody(id, c.i) + (s.wrap ? shareHow() : '') +
         '<div class="p-extras">' + (s.short ? '<details class="p-more"><summary><svg class="i"><use href="#i-book"/></svg> Tell me more</summary><div class="p-text say">' + s.text + '</div></details>' : '') +
@@ -971,7 +988,7 @@
       else if (ns.challenge) h += '<div class="p-done"><svg class="i"><use href="#i-zap"/></svg> Challenge complete! <button class="linklike" data-act="undo-chal" data-node="' + id + '">undo</button></div><div class="p-nav">' + backBtn + nextBtn + '</div>';
       else h += '<div class="p-nav">' + backBtn + '<span class="row"><button class="btn ghost" data-act="card" data-node="' + id + '" data-to="' + (k + 1) + '">Skip</button><button class="btn primary big" data-act="did-chal" data-node="' + id + '"><svg class="i"><use href="#i-zap"/></svg> I did it! <small>+' + R.XP.challenge + ' XP</small></button></span></div>';
     } else {
-      var coreIdx = R.coreSteps(Ls);
+      var coreIdx = coreUI(Ls);
       var stepsLeft = coreIdx.filter(function (i) { return !ns.steps[i]; }).length;
       var quizLeft = simple() ? 0 : Ls.quiz.filter(function (_, i) { return !(ns.quiz[i] && ns.quiz[i].correct); }).length;
       if (status === 'done') {
@@ -987,12 +1004,12 @@
         h += '<h2 class="p-h say">Almost there!</h2><p class="p-big say">Finish ' + (stepsLeft ? stepsLeft + ' more step' + (stepsLeft > 1 ? 's' : '') : '') + (stepsLeft && quizLeft ? ' and ' : '') + (quizLeft ? quizLeft + ' quick check' + (quizLeft > 1 ? 's' : '') : '') + ' first.</p>' +
           '<div class="p-nav">' + backBtn + '<button class="btn primary big" data-act="card" data-node="' + id + '" data-to="' + firstOpenCard(id) + '">Show me <svg class="i"><use href="#i-arrow-right"/></svg></button></div>';
       } else {
-        h += '<div class="lockzone"><div class="p-kicker">Last step!</div><h2 class="p-h say"><svg class="i"><use href="#i-send"/></svg> ' + (status === 'returned' ? 'Fix it and turn it in again' : 'Turn in your quest') + '</h2>' +
+        h += '<div class="lockzone"><div class="p-kicker">Last step!</div><h2 class="p-h say"><svg class="i"><use href="#i-send"/></svg> ' + (status === 'returned' ? 'Fix it and turn it in again' : 'Name it, share it, turn it in') + '</h2>' +
           (status === 'returned' ? '<div class="rv-fb"><b>Your teacher says:</b><p class="say">' + esc(ns.feedback || 'Something needs fixing. Check the checklist.') + '</p>' + (ns.link ? '<a class="btn small" href="' + esc(ns.link) + '" target="scratchwin" rel="noopener"><svg class="i"><use href="#i-external"/></svg> Open my project</a>' : '') + '</div>' : '') +
-          (tested(ns) ? '<div class="p-goal proof"><b>🎓 You tested out. Now prove it!</b><p class="say">' + esc(Ls.testOut.goal) + '</p></div>' : '') +
+          turninWhich(id, ns) + shareHow() +
+          (function () { var ws = Ls.steps.filter(function (x) { return x.wrap; })[0]; return ws ? '<details class="p-more"><summary><svg class="i"><use href="#i-book"/></svg> Tell me more</summary><div class="p-text say">' + ws.text + '</div></details>' : ''; })() +
           ((tested(ns) ? Ls.testOut.spec : Ls.checklist) ? '<div class="checklist"><b class="say">Check your project has:</b>' + (tested(ns) ? Ls.testOut.spec : simple() ? Ls.checklist.slice(0, SIMPLE_MAX) : Ls.checklist).map(function (x, j) { return '<label class="check small-check"><input type="checkbox" data-need="checklist"' + (ns.link ? ' checked' : '') + '><span class="box"></span><span class="say">' + esc(x) + '</span></label>'; }).join('') + '</div>' : '') +
           '<p class="p-text say">' + esc(Ls.submit) + '</p>' +
-          '<details class="p-more share-det"' + (ns.link ? '' : ' open') + '><summary><svg class="i"><use href="#i-help"/></svg> How do I get my link?</summary>' + shareHow() + '</details>' +
           '<form data-form="submit" data-node="' + id + '"><label>Paste your Scratch link ' + (S.cls.requireLink || tested(ns) ? '' : '<span class="muted">(or just show your teacher)</span>') + '<input name="link" type="url" placeholder="https://scratch.mit.edu/projects/…" value="' + esc(ns.link || '') + '"' + (S.cls.requireLink || tested(ns) ? ' data-need="paste your Scratch link"' : '') + '></label>' +
           (simple() ? '' : '<label>One thing you\'re proud of <span class="muted">(optional)</span><input name="reflection" maxlength="300" value="' + esc(ns.reflection || '') + '"></label>') +
           '<p class="lock-note" hidden></p><div class="p-nav">' + backBtn + '<button class="btn primary big" data-lock-btn>' + (status === 'returned' ? 'Turn in again' : 'Turn it in!') + ' <small>+' + R.XP.lesson + ' XP</small></button></div></form></div>' + rateBox(id);
@@ -1254,10 +1271,10 @@
   // "Already know this? Prove it": the door to testing out of a starter quest
   function testOutBox(id, Ls, ns, closed) {
     if (!Ls.testOut || S.cls.testOut === false) return '';
-    if (tested(ns)) return '<div class="test-box got"><span class="tb-ico">🎓</span><div class="grow"><b>You tested out of the steps!</b><span>Build your proof project and turn it in.</span></div></div>';
+    if (tested(ns)) return '<div class="test-box got"><span class="tb-ico">🎓</span><div class="grow"><b>You tested out of the steps!</b><span>You still owe a project. Build the proof project below and turn it in.</span></div></div>';
     if (ns.test) return '<div class="test-box"><span class="tb-ico">💪</span><div class="grow"><b>You tried the test: ' + ns.test.score + ' of ' + Ls.testOut.quiz.length + '.</b><span>This quest has something new for you. Work through the steps.</span></div></div>';
     if (closed) return '';
-    return '<div class="test-box"><span class="tb-ico">🎓</span><div class="grow"><b>Already know this?</b><span>Pass a 5-question test to skip the steps. Then build a project to prove it.</span></div><button class="btn" data-act="test-out" data-node="' + id + '">Prove it</button></div>';
+    return '<div class="test-box"><span class="tb-ico">🎓</span><div class="grow"><b>Already know this?</b><span>Pass a 5-question test to skip the steps. You still build and turn in a project to prove it.</span></div><button class="btn" data-act="test-out" data-node="' + id + '">Prove it</button></div>';
   }
   function testOutModal(id) {
     var T = L[id].testOut;
@@ -3846,7 +3863,7 @@
         render(); // (render closes any open window, so the result window opens after it)
         if (res.pass) {
           SQ_SOUND.play('fanfare');
-          modal('<div class="center"><div class="p-celebrate">🎓</div><h2>You passed! ' + res.score + ' of ' + res.total + '</h2><p>The steps are checked off. One thing left: build your proof project and turn it in.</p><button class="btn primary big" data-act="close-modal">Show me what to build</button></div>');
+          modal('<div class="center"><div class="p-celebrate">🎓</div><h2>You passed! ' + res.score + ' of ' + res.total + '</h2><p>The steps are checked off. <b>You are not done yet.</b> Make a <b>new</b> Scratch project, build this, and turn it in:</p><div class="p-proj must"><p class="proof-goal">' + esc(L[tid].testOut.goal) + '</p></div><button class="btn primary big" data-act="close-modal">OK, I will build it</button></div>', 'must');
         } else {
           SQ_SOUND.play('pop');
           modal('<div class="center"><div class="p-celebrate">💪</div><h2>' + res.score + ' of ' + res.total + '</h2><p>Not this time, and that is fine. This quest has something new for you. Work through the steps and you will have it.</p><button class="btn primary big" data-act="close-modal">Start the quest</button></div>');

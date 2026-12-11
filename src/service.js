@@ -338,6 +338,7 @@ function SQ_SERVICE(store) {
       var w = workable(st, id);
       if (w.status === 'done') err('You already finished this quest!');
       var ns = R.nodeState(st.state, id);
+      L.steps.forEach(function (s, i) { if (s.wrap) ns.steps[i] = true; }); // saving and sharing is part of turning in
       R.coreSteps(L).forEach(function (i) { if (!ns.steps[i]) err('Finish every core step first (step ' + (i + 1) + ' is not done).'); });
       if (!simple(st)) for (var q = 0; q < L.quiz.length; q++) if (!(ns.quiz[q] && ns.quiz[q].correct)) err('Answer the Quick Check questions first.');
       var link = clean(args.link, 300);

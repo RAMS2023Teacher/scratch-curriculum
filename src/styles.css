@@ -1801,3 +1801,10 @@ html.simple .p-tools { display: none; }
 [data-theme="dark"] .p-proj { background: #123a22; color: #d7f7e2; } [data-theme="dark"] .p-proj.old { background: #3d2e08; color: #ffe9b0; }
 [data-theme="dark"] .p-why { background: #262652; color: #e3e4ff; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .p-proj { background: #123a22; color: #d7f7e2; } :root:not([data-theme="light"]) .p-proj.old { background: #3d2e08; color: #ffe9b0; } :root:not([data-theme="light"]) .p-why { background: #262652; color: #e3e4ff; } }
+
+.p-proj.must { border-color: #d9480f; background: #fff1e6; color: #5c2400; }
+.proof-goal { font-weight: 700; font-size: 1.05em; }
+.side-proj { display: flex; gap: 8px; align-items: center; padding: 8px 12px; border-radius: 14px; background: #fff; border: 2px solid #d9d4f2; color: #241a45; font-size: .9em; line-height: 1.25; }
+.side-proj small { display: block; font-size: .78em; text-transform: uppercase; letter-spacing: .04em; opacity: .7; }
+[data-theme="dark"] .p-proj.must { background: #40200a; color: #ffe0c7; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .p-proj.must { background: #40200a; color: #ffe0c7; } }

@@ -73,7 +73,7 @@ SQ_LESSONS.g1 = {
   shots: ["make-variable"],         // OPTIONAL screenshot keys (list below) for "where to click" steps
   tip: "...",                       // hint: anticipate the #1 confusion at this step (most code steps should have one)
   boost: "...",                     // OPTIONAL "Too easy? Level up": a harder twist on THIS step for fast finishers, using only blocks taught so far. Not required, earns no XP.
-  wrap: true,                       // OPTIONAL: a "name it, save it, share it" step. Still a core step, but its card comes AFTER the quick checks and the challenge, right before Turn in. Put it last in the steps list.
+  wrap: true,                       // OPTIONAL: a "name it, save it, share it" step. It has no card of its own: its `text` shows under Tell me more on the Turn in card, and it is ticked when the quest is turned in. Put it last in the steps list.
   stretch: true,                    // OPTIONAL: step is "if you have time". Max 2 per lesson; never needed for the checklist.
   solo: "...",                      // REQUIRED if the step involves a partner/neighbor/friend: what to do if nobody is free
   frame: "..."                      // OPTIONAL writing template / sentence frames for any writing task (use \n for lines)
