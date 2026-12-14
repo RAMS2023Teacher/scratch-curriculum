@@ -46,9 +46,10 @@ SQ_LESSONS.t3 = {
     },
     {
       title: "Make a second costume",
-      short: "Duplicate your costume and change one small thing.",
-      text: "In the Costumes tab, right-click your costume and choose <b>duplicate</b>. Click the new costume (costume2). Change ONE small thing: move an arm, close the eyes, open the mouth, or tilt a shape. Click between costume1 and costume2. Can you see it move a little? That small change is how animation works.",
-      tip: "Small changes look better than big changes. If the sprite jumps around when costumes switch, the drawings are not both on the costume center."
+      short: "Make a copy of your costume. Then change one small thing on the copy.",
+      text: "A <b>costume</b> is another picture of the <b>same</b> sprite. You are not making a new sprite.<br>1. Click your painted sprite in the sprite list (bottom right).<br>2. Click the <b>Costumes</b> tab (top left, next to Code).<br>3. On the left you see your drawing. It is named <b>costume1</b>. Right-click it and choose <b>duplicate</b>. On a Chromebook, tap it with two fingers.<br>4. A copy appears under it, named <b>costume2</b>. Click costume2.<br>5. Change ONE small thing on costume2: move an arm, close the eyes, open the mouth, or tilt a shape.<br>6. Click costume1, then costume2, back and forth. Can you see it move a little? That small change is how animation works.<br>7. Click the <b>Code</b> tab to go back to your blocks.",
+      tip: "Do not click Choose a Sprite or Paint again. That makes a second sprite, not a second costume. You should have ONE sprite with TWO costumes in its Costumes tab. Small changes look better than big changes.",
+      shots: ["costumes-tab"]
     },
     {
       title: "Bring it to life",

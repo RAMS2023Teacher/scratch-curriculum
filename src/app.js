@@ -354,6 +354,12 @@
     if (simple() && /^(cards|arcade|class|build)$/.test(r[0])) return go('#/map'); // not part of Simple mode
     if (checkDue() && !isTeacher() && r[0] !== 'check' && !(r[0] === 'avatar' && !S.me.state.avatarSet)) return go('#/check');
     var body = '';
+    // students cannot open (or read ahead in) a quest that is locked or not opened yet
+    if (r[0] === 'quest' && L[r[1]] && S.me && !isTeacher() && /^(locked|gated)$/.test(R.nodeStatus(S.me.state, r[1], S.cls))) {
+      var why = lockedReason(r[1]);
+      go('#/map'); toast('<svg class="i"><use href="#i-lock"/></svg> ' + esc(why));
+      return;
+    }
     if (r[0] === 'quest' && L[r[1]]) body = viewPlayer(r[1]);
     else if (r[0] === 'avatar') body = viewAvatar();
     else if (r[0] === 'badges') body = viewBadges();
@@ -501,7 +507,7 @@
       var B = R.BRANCHES[n.branch];
       var s = state ? R.nodeStatus(state, n.id, gate) : (n.tier > openThrough ? 'gated' : 'available');
       var cls = 'node s-' + s + (n.id === meId ? ' current' : '');
-      var clickable = state ? (s !== 'locked') : true;
+      var clickable = state ? (s !== 'locked' && (s !== 'gated' || isTeacher())) : true;
       var href = state ? '#/quest/' + n.id : '#/t/lesson/' + n.id;
       o.push('<a ' + (clickable ? 'href="' + href + '"' : 'data-act="locked" data-node="' + n.id + '"') + ' class="' + cls + '" tabindex="0"><title>' + esc(title(n.id)) + ' — ' + statusWord(s) + '</title>');
       var dim = s === 'locked' || s === 'gated';
@@ -572,6 +578,7 @@
   }
   function lockedReason(id) {
     var n = R.NODE[id];
+    if (S.me && R.nodeStatus(S.me.state, id, S.cls) === 'gated') return 'Your teacher has not opened this quest yet.';
     if (n.requiresAny) return 'Finish one of: ' + n.requiresAny.map(title).join(', ') + '.';
     return 'Finish ' + (n.requires || []).map(title).join(' and ') + ' first.';
   }

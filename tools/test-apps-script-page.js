@@ -83,10 +83,9 @@ const { makeEnv } = require('./fake-gas');
   await s.page.waitForSelector('[data-act=av-save]', { timeout: 15000 });
   ok('imported student lands on avatar setup without a class code');
   await s.page.click('[data-act=av-save]');
-  await s.page.waitForSelector('.pcard');
-  assert.ok(/Lights, Camera/.test(await s.page.locator('.p-title').textContent()));
-  ok('…then goes straight to the quest from the Classroom link (?quest=t2)');
-  assert.ok(await s.page.locator('.banner.lock').count()); ok('…and it is shown as locked (quest 1 comes first)');
+  await s.page.waitForFunction(() => location.hash === '#/map', null, { timeout: 15000 });
+  assert.strictEqual(await s.page.locator('.pcard').count(), 0);
+  ok('…then a Classroom link to a locked quest (?quest=t2) lands on the map: no reading ahead (quest 1 comes first)');
   // the "Looking Sharp" badge celebration appears after saving the avatar; dismiss it like a student would
   await s.page.waitForSelector('.fx-wrap.fx-badge', { timeout: 5000 }); ok('saving the avatar shows the badge celebration');
   await s.page.click('.fx-wrap .fx-ok'); await s.page.waitForTimeout(400);
