@@ -110,12 +110,13 @@ var SQ_GAME = (function () {
         if (o.move) o.x = Math.max(o.w / 2 + 4, Math.min(W - o.w / 2 - 4, o.x));
         if (magnet && (o.kind === 'block' || o.kind === 'star') && o.y > H * 0.35) o.x += (px - o.x) * Math.min(1, dt * 2.6);
         var hit = Math.abs(o.x - px) < (o.w / 2 + PS / 2 - 12) && o.y + o.h / 2 > PY - PS / 2 + 8 && o.y - o.h / 2 < PY + PS / 2 - 8;
+        // while you are flashing after a hit, bugs pass straight through you (they are not "used up")
+        if (hit && o.kind === 'bug' && inv > 0) hit = false;
         if (hit) {
           items.splice(i, 1);
           if (o.kind === 'bug') {
-            if (inv > 0) continue;
             if (shield) { shield = false; pop(px, PY - 50, 'Shield!', '#8ecae6'); sound('locked'); inv = 0.8; continue; }
-            hearts -= 1; combo = 0; inv = 1.1; sound('wrong'); pop(px, PY - 50, 'Ouch!', '#ff8fa3');
+            hearts -= 1; combo = 0; inv = 0.9; sound('wrong'); pop(px, PY - 50, 'Ouch!', '#ff8fa3');
             if (hearts <= 0) { over = true; sound('levelup'); setTimeout(finish, 1300); }
           } else if (o.kind === 'heart') { hearts = Math.min(maxHearts, hearts + 1); pop(o.x, o.y, '+1 heart', '#ff8fa3'); sound('equip'); }
           else {
