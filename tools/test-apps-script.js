@@ -457,9 +457,9 @@ test('pacing: no clicking through steps, no rapid guessing, and steps go in orde
   assert.throws(() => as(A2, 'answerQuiz', { node: 't1', q: 0, choice: quiz.answer }), /Finish the steps/);
   as(A2, 'toggleStep', { node: 't1', idx: 0, value: true });
   assert.throws(() => as(A2, 'toggleStep', { node: 't1', idx: 1, value: true }), /Slow down/);
-  later(12);
-  assert.throws(() => as(A2, 'toggleStep', { node: 't1', idx: 1, value: true }), /in [78] seconds/);
-  later(9);
+  later(6);
+  assert.throws(() => as(A2, 'toggleStep', { node: 't1', idx: 1, value: true }), /in [34] seconds/);
+  later(5); // the server asks for half the class's step time (the page holds the button for all of it), so a save that waited in line is never refused
   as(A2, 'toggleStep', { node: 't1', idx: 1, value: true });
   as(A2, 'toggleStep', { node: 't1', idx: 1, value: false }); // undo is always allowed
   // the save-and-share step comes after the quick checks: it is refused until they are done

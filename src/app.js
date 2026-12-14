@@ -794,7 +794,15 @@
     if (!blocks) return '';
     if (simple() && !teacher) scaffold = 'full'; // no puzzles or build-it-yourself: always show the whole script
     if (scaffold === 'parsons' && !teacher) {
-      var parts = blocks.split('\n').map(function (x) { return x.trim(); }).filter(function (x) { return x && x !== 'end' && x !== 'else'; });
+      // one piece per block; an "if" that has an "else" is shown as the if/else block, so the pieces match the answer
+      var parts = [], open = [];
+      blocks.split('\n').forEach(function (x) {
+        x = x.trim(); if (!x) return;
+        if (x === 'else') { if (open.length) parts[open[open.length - 1]] += '\nelse\nend'; return; }
+        if (x === 'end') { open.pop(); return; }
+        if (/^(if\b.*\bthen|repeat\b.*|forever)$/.test(x)) open.push(parts.length);
+        parts.push(x);
+      });
       return '<div class="scaf scaf-parsons"><div class="scaf-label"><svg class="i"><use href="#i-blocks"/></svg> Puzzle: put these blocks together in the right order</div><div class="parsons">' +
         shuffled(parts, seed).map(function (b) { return '<pre class="blocks">' + esc(b) + '</pre>'; }).join('') + '</div>' +
         '<details class="p-more answer"><summary><svg class="i"><use href="#i-eye"/></svg> Check my answer</summary><pre class="blocks">' + esc(blocks) + '</pre></details></div>';
@@ -3272,12 +3280,23 @@
       if (did) { S.card = S.card || {}; S.card[nd] = (S.card[nd] || 0) + 1; }
       celebrate(before, S.me.profile, t);
       render();
-      call(isStep ? 'toggleStep' : 'setChallenge', a2).then(function (res) {
-        S.me = res.student; // already celebrated; no second redraw needed
-      }).catch(function () {
-        S.me.state = JSON.parse(keep); S.me.profile = R.profile(S.me.state); S.card[nd] = cardWas; S.lastStepAt = 0;
-        if (route()[0] === 'quest') render();
-      });
+      // Save it. A "slow down" or "busy" answer is tried again by itself (the tick stays on screen); only a
+      // real refusal puts the step back. While another tick is still saving, the answer is not copied over
+      // the page's copy, so a slow save can never un-tick a newer step.
+      S.saving = (S.saving || 0) + 1;
+      var saveTick = function (tries) {
+        API.call(isStep ? 'toggleStep' : 'setChallenge', a2).then(function (res) {
+          if (--S.saving <= 0) { S.saving = 0; S.me = res.student; } // already celebrated; no second redraw needed
+        }).catch(function (e) {
+          var m = String(e && e.message || e), sec = /in (\d+) seconds/.exec(m);
+          if (tries < 4 && /Slow down|busy|BUSY|try again|timed? ?out/i.test(m)) { setTimeout(function () { saveTick(tries + 1); }, ((sec ? +sec[1] : 2) + 1) * 1000); return; }
+          S.saving = Math.max(0, S.saving - 1);
+          toast('<svg class="i"><use href="#i-alert"/></svg> ' + esc(m), 'warn');
+          S.me.state = JSON.parse(keep); S.me.profile = R.profile(S.me.state); S.card[nd] = cardWas; S.lastStepAt = 0;
+          if (route()[0] === 'quest') render();
+        });
+      };
+      saveTick(0);
       return;
     }
     if (act.indexOf('av-') === 0 && !S.avatarDraft && S.me) S.avatarDraft = JSON.parse(JSON.stringify(Object.assign({}, A.DEFAULT, S.me.state.avatar || {})));

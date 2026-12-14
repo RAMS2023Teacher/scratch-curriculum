@@ -291,7 +291,9 @@ function SQ_SERVICE(store) {
         }
         if (!simple(st) && w.cls.inOrder !== false && L.steps[i].wrap && L.quiz.some(function (_, q) { return !(ns.quiz[q] && ns.quiz[q].correct); })) err('Do the quick check first. Saving and sharing comes right before you turn in.');
         if (w.cls.stepCheck && !args.confirmed) err('Tick the box to say you did this step in Scratch first.');
-        var wait = simple(st) ? 0 : (w.cls.stepSec || 0) * 1000 - (now() - (st.state.paceAt || 0));
+        // The page holds the button for the full time. The server only stops button-mashing, so it asks for
+        // half: a save that waited in line behind other students must never be refused and lose a tick.
+        var wait = simple(st) ? 0 : (w.cls.stepSec || 0) * 500 - (now() - (st.state.paceAt || 0));
         if (wait > 0) err('Slow down! Do the step in Scratch first. You can tap "I did it!" in ' + Math.ceil(wait / 1000) + ' seconds.');
         st.state.paceAt = now();
       }
