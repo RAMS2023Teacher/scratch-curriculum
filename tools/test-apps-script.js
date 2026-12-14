@@ -803,7 +803,7 @@ test('unit check-ins: questions without answers, taken once, graded on the serve
   // Simple mode: a teacher-set accommodation. No quick checks or timers are needed to turn in.
   {
     const sc = as(T, 'createClass', { name: 'Simple' }).cls, E = 'eli.simple@school.org';
-    as(T, 'updateClass', { id: sc.id, patch: { requireLink: false } });
+    as(T, 'updateClass', { id: sc.id, patch: { requireLink: false, stepCheck: true } }); // Simple mode has no "I did this step" box to tick
     as(E, 'joinClass', { code: sc.code, name: 'Eli' }); as(E, 'saveAvatar', { avatar: {} });
     as(T, 'updateStudent', { email: E, accom: { simple: true, note: 'IEP' } });
     const me = as(E, 'bootstrap').student;
