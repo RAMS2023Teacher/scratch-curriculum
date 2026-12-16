@@ -20,6 +20,7 @@ window.onerror = function (msg, src, line) {
 </script>
 <div id="toasts" aria-live="polite"></div>
 <script src="https://cdn.jsdelivr.net/npm/scratchblocks@3.6.4/build/scratchblocks.min.js"></script>
+<script>var SQ_BUILD = <?!= JSON.stringify(buildStamp_()) ?>;</script>
 <?!= part_('Shots') ?>
 <?!= part_('Engine') ?>
 <script>(function(){var need=["Styles","Shots","Engine"],got=window.SQ_PARTS||{},miss=need.filter(function(n){return !got[n];});if(miss.length){window.SQ_BROKEN=true;document.getElementById("app").innerHTML='<div style="max-width:560px;margin:40px auto;padding:16px;font:16px/1.5 system-ui,sans-serif;border:2px solid #d64545;border-radius:12px;background:#fff"><b>Almost ready!</b> These page files did not load all the way: <b>'+miss.join(", ")+'</b>.<br><br>In the Apps Script editor, open each one, select everything, paste the whole file again, and save. Then deploy a new version.</div>';}})();</script>

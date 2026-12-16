@@ -180,6 +180,8 @@
     if (S.staleShown || !window.SQ_SERVER_BUILD || typeof SQ_BUILD === 'undefined' || window.SQ_SERVER_BUILD === SQ_BUILD) return;
     if (S.arcRun || document.querySelector('.modal-wrap, .fx-wrap')) return;
     S.staleShown = true;
+    // never ask twice for the same update: if a refresh did not help, another one will not either
+    try { if (localStorage.getItem('sq-stale') === window.SQ_SERVER_BUILD) return; localStorage.setItem('sq-stale', window.SQ_SERVER_BUILD); } catch (e) { }
     modal('<div class="rev-note"><div class="rv-ico">✨</div><h2>Scratch Quest has an update</h2><p>Your work is saved. Refresh to get the newest version.</p>' +
       (window.SQ_APP_URL ? '<a class="btn primary big" href="' + esc(window.SQ_APP_URL) + '" target="_top">Refresh now</a>' : '<p><b>Press the reload button ⟳ at the top of your browser.</b></p>') + '</div>', 'must');
   }

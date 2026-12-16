@@ -23,7 +23,10 @@ var TEACHER_EMAILS = [
 // The page is split into several HTML files (filled in by build.js). The server checks they exist;
 // the page itself checks each one loaded to the end (see the end of Index).
 var PAGE_PARTS_ = ["Styles","Shots","Engine"];
-var BUILD_ = '2026-12-16T14:35'; // the same stamp is inside the page; a page with an older one asks the student to refresh
+// The version stamp. It lives in Shared.gs (which changes with every update) and the page is handed the same
+// stamp when it is served, so the two can only differ when a page was left open across a real update.
+var BUILD_FALLBACK_ = '2026-12-16T14:47';
+function buildStamp_() { return typeof SQ_BUILD_STAMP !== 'undefined' ? SQ_BUILD_STAMP : BUILD_FALLBACK_; }
 var PART_CACHE_ = {};
 function part_(name) {
   if (!(name in PART_CACHE_)) {
@@ -98,7 +101,7 @@ function api(action, args) {
   // Reads, translation and bug reports don't take the write lock, so they never hold up students' saves
   if (READ_ONLY_[action] || NO_LOCK_[action]) {
     var out = handler[action](user, args || {});
-    if ((action === 'bootstrap' || action === 'myReviews') && out) { out.build = BUILD_; if (action === 'bootstrap') { try { out.appUrl = ScriptApp.getService().getUrl() || ''; } catch (e) { } } }
+    if ((action === 'bootstrap' || action === 'myReviews') && out) { out.build = buildStamp_(); if (action === 'bootstrap') { try { out.appUrl = ScriptApp.getService().getUrl() || ''; } catch (e) { } } }
     return out;
   }
   var lock = LockService.getScriptLock();
