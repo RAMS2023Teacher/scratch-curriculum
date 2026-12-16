@@ -901,7 +901,7 @@ function SQ_SERVICE(store) {
       // "Race to the finish": where each student is inside today's quest (positive-only stages).
       var sc0 = c.screen || {};
       var raceQ = (args.quest && SQ_LESSONS[args.quest]) ? args.quest
-        : ((sc0.raceQuest && SQ_LESSONS[sc0.raceQuest] ? sc0.raceQuest : null) || (sc0.focus || []).filter(function (id) { return SQ_LESSONS[id]; })[0] || Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; })[0] || 't1');
+        : ((sc0.raceQuest && SQ_LESSONS[sc0.raceQuest] ? sc0.raceQuest : null) || (function (ids) { var f = ids.filter(function (id) { return (sc0.focus || []).indexOf(id) >= 0; }); return (f.length ? f : ids).sort(function (a, b) { return counts[b] - counts[a] || R.NODE[b].tier - R.NODE[a].tier; })[0]; })(Object.keys(counts)) || (sc0.focus || []).filter(function (id) { return SQ_LESSONS[id]; })[0] || 't1');
       var RL = SQ_LESSONS[raceQ], core = R.coreSteps(RL);
       var build = R.buildSteps(RL), wraps = core.filter(function (i) { return build.indexOf(i) < 0; });
       var stKey = function (i) { return { key: 's' + core.indexOf(i), label: RL.steps[i].title }; };

@@ -2557,11 +2557,12 @@
     }).filter(Boolean).sort(function (a, b) { return a.di.n - b.di.n; });
   }
   function dueCard() {
-    var rows = myDue();
+    var all = myDue(), late = all.filter(function (r) { return r.di.n < 0; }).sort(function (a, b) { return a.t - b.t; }), more = Math.max(0, late.length - 2);
+    var rows = late.slice(0, 2).concat(all.filter(function (r) { return r.di.n >= 0; }).slice(0, late.length ? 1 : 2));
     return rows.length ? '<div class="card"><div class="eyebrow"><svg class="i"><use href="#i-clock"/></svg> Due dates</div>' + rows.map(function (r) {
       var open = r.id && !/locked|gated/.test(R.nodeStatus(S.me.state, r.id, S.cls)), nm = 'Quest ' + r.t + (r.id ? ' · ' + esc(title(r.id)) : '');
       return '<div class="cs-duerow due-' + r.di.k + '"><b>' + (open ? '<a href="#/quest/' + r.id + '">' + nm + '</a>' : nm) + '</b><span class="cs-duetag">' + esc(r.di.t) + '</span></div>';
-    }).join('') + '</div>' : '';
+    }).join('') + (more ? '<p class="muted small">Do these first. ' + more + ' more past due after that.</p>' : '') + '</div>' : '';
   }
   function csStop() { if (S.csTimers) { S.csTimers.forEach(clearInterval); S.csTimers = null; } }
   function csNow() { return Date.now() + (S.cs && S.cs.skew || 0); }
@@ -2668,7 +2669,7 @@
     csSet('cs-views', [['quest', 'Today\'s quest']].concat(focusIds.length ? [['focus', 'Focus quests']] : []).concat([['map', 'Whole map']]).concat(teams.length ? [['teams', 'Teams']] : []).map(function (v) {
       return '<button class="cs-chip' + (v[0] === view ? ' on' : '') + '" data-act="cs-view" data-v="' + v[0] + '">' + v[1] + '</button>';
     }).join(''));
-    csSet('cs-quest-pick', view === 'quest' ? '<label>Showing <select data-act="cs-quest" aria-label="Quest shown on the track"><option value="">Auto (where most students are)</option>' + R.NODES.map(function (n) {
+    csSet('cs-quest-pick', view !== 'teams' ? '<label>Today\'s quest <select data-act="cs-quest" aria-label="Quest shown on the track"><option value="">Auto (where most students are)</option>' + R.NODES.map(function (n) {
       return '<option value="' + n.id + '"' + (sc.raceQuest === n.id ? ' selected' : '') + '>Quest ' + n.tier + ': ' + esc(title(n.id)) + '</option>'; }).join('') + '</select></label>' : '');
     // ---- the track ("race to the finish") ----
     var stations, groups = {};
