@@ -947,6 +947,8 @@ function SQ_SERVICE(store) {
         showHelpers: sc.showHelpers === undefined ? cur.showHelpers !== false : !!sc.showHelpers,
         showWins: sc.showWins === undefined ? cur.showWins !== false : !!sc.showWins,
         dark: sc.dark === undefined ? !!cur.dark : !!sc.dark,
+        // homework shown on the Class Screen: a due date (optional) and a short note
+        hw: sc.hw === undefined ? cur.hw || null : (sc.hw ? { due: /^\d{4}-\d{2}-\d{2}$/.test(String(sc.hw.due || '')) ? String(sc.hw.due) : '', note: clean(sc.hw.note, 140) } : null),
         raceQuest: sc.raceQuest === undefined ? cur.raceQuest || '' : (R.NODE[sc.raceQuest] ? sc.raceQuest : ''),
         view: sc.view === undefined ? (cur.view || 'quest') : (['map', 'teams', 'focus'].indexOf(sc.view) >= 0 ? sc.view : 'quest')
       };

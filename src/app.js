@@ -2523,6 +2523,12 @@
   function teamDot(color) { return '<span class="cs-dot" style="background:' + (/^#[0-9a-f]{6}$/i.test(color || '') ? color : '#94a3b8') + '"></span>'; }
   var CS_AGENDA = 'Keep going on your quest\nTurn it in when every core step is done\nTry the bonus challenge or help a classmate';
   function avatarImgTag(av, cls) { return '<img class="' + (cls || 'cs-av') + '" src="' + avatarURI(av) + '" alt="">'; }
+  // "Thursday, Dec 17" with today / tomorrow / late said in words
+  function dueWords(iso) {
+    var p = String(iso).split('-').map(Number), d = new Date(p[0], p[1] - 1, p[2]), t = new Date(); t.setHours(0, 0, 0, 0);
+    var n = Math.round((d - t) / 864e5), s = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d.getDay()] + ', ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()] + ' ' + d.getDate();
+    return (n === 0 ? 'today, ' : n === 1 ? 'tomorrow, ' : '') + s + (n < 0 ? ' (past due)' : '');
+  }
   function csStop() { if (S.csTimers) { S.csTimers.forEach(clearInterval); S.csTimers = null; } }
   function csNow() { return Date.now() + (S.cs && S.cs.skew || 0); }
   function csClock() {
@@ -2567,12 +2573,13 @@
         '<div class="cs-xp" id="cs-xp"></div>' +
         '<div class="cs-ctrl"><button class="cs-btn cs-helpbtn" id="cs-helpbtn" data-act="cs-help-jump" hidden></button>' +
         '<button class="cs-btn" id="cs-arcbtn" data-act="cs-arcade" title="Open or lock the arcade for this class"></button>' +
+        '<button class="cs-btn" id="cs-hwbtn" data-act="cs-hw" title="Show what is due for homework: unfinished steps turn red"></button>' +
         '<button class="cs-btn" id="cs-revbtn" data-act="cs-review" title="Approve turned-in quests without leaving this screen" hidden></button>' +
         '<button class="cs-btn" data-act="cs-bell" title="Test the help doorbell (also turns on sound on this computer)" aria-label="Test the doorbell">🔔</button>' +
         '<button class="cs-btn" data-act="cs-setup" title="Set up the screen"><svg class="i"><use href="#i-sliders"/></svg> <span>Set up</span></button><button class="cs-btn" data-act="cs-full" title="Full screen"><svg class="i"><use href="#i-maximize"/></svg> <span>Full screen</span></button><a class="cs-btn" href="#/t/dash" title="Exit"><svg class="i"><use href="#i-x"/></svg> <span>Exit</span></a></div></header>' +
         '<div class="cs-grid"><section class="cs-main">' +
         '<div class="cs-card cs-racebox"><div class="cs-race-h"><h2 id="cs-race-h"></h2><div class="cs-race-meta" id="cs-race-meta"></div><div class="cs-pick" id="cs-quest-pick"></div><div class="cs-views" id="cs-views"></div></div>' +
-        '<div id="cs-race" class="cs-race"></div><div id="cs-others" class="cs-others"></div></div>' +
+        '<div id="cs-hwbar" class="cs-hwbar" hidden></div><div id="cs-race" class="cs-race"></div><div id="cs-others" class="cs-others"></div></div>' +
         '<div class="cs-row2"><div class="cs-card cs-mission"><h2><svg class="i"><use href="#i-target"/></svg> What to work on</h2><div id="cs-mission"></div></div>' +
         '<div class="cs-card cs-helpbox" id="cs-helpbox"><h2><svg class="i"><use href="#i-help"/></svg> Who to ask for help</h2><div id="cs-help"></div></div></div>' +
         '</section><section class="cs-side">' +
@@ -2596,12 +2603,24 @@
     csSet('cs-arcbtn', '<svg class="i"><use href="#i-gamepad"/></svg> <span>' + (arcOn ? 'Arcade open · Lock' : 'Open arcade') + '</span>');
     var ab = document.getElementById('cs-arcbtn'); if (ab) ab.classList.toggle('on', !!arcOn);
     root.classList.toggle('dark', !!sc.dark); document.body.classList.toggle('cs-dark', !!sc.dark);
+    // homework: a red bar with what is due, and every stop before the finish turns red
+    var hw = sc.hw || null, gcDue = race && tcl && (tcl.posted || {})[race.tier] ? tcl.posted[race.tier].due || '' : '';
+    csSet('cs-hwbtn', '🏠 <span>' + (hw ? 'Homework on · Hide' : 'Homework') + '</span>');
+    var hwb = document.getElementById('cs-hwbtn'); if (hwb) hwb.classList.toggle('on', !!hw);
+    var hwBar = document.getElementById('cs-hwbar');
+    if (hwBar) {
+      hwBar.hidden = !hw;
+      var hwLeft = race ? d.members.filter(function (m) { return m.stage && m.stage !== 'finish' && m.stage !== 'turnin'; }).length + race.others.filter(function (o) { return o.tier < race.tier; }).length : 0;
+      csSet('cs-hwbar', hw ? '<span class="cs-hw-ico">🏠</span><div><b>Homework' + (hw.due ? ' · due ' + esc(dueWords(hw.due)) : '') + '</b><span>' + esc(hw.note || (race ? 'Finish Quest ' + race.tier + ': ' + race.title + ' and turn it in.' : 'Finish your quest and turn it in.')) + '</span></div>' +
+        (race ? '<span class="cs-hw-n">' + (hwLeft ? hwLeft + ' still to finish' : 'Everyone is finished!') + '</span>' : '') : '');
+    }
+    root.classList.toggle('hw-on', !!hw);
     var teams = d.cls.teams || [];
     // the focus quests the teacher picked, in quest order
     var focusIds = (sc.focus || []).filter(function (id) { return R.NODE[id]; }).sort(function (a, b) { return R.NODE[a].tier - R.NODE[b].tier; });
     var view = sc.view === 'map' ? 'map' : sc.view === 'focus' && focusIds.length ? 'focus' : (sc.view === 'teams' && teams.length ? 'teams' : 'quest');
     csSet('cs-class', esc(d.cls.name));
-    csSet('cs-today', race ? 'Today: Quest ' + race.tier + ' · ' + esc(race.title) : 'Scratch Quest');
+    csSet('cs-today', race ? 'Today: Quest ' + race.tier + ' · ' + esc(race.title) + (gcDue ? ' · <span class="cs-due">due ' + esc(dueWords(gcDue)) + '</span>' : '') : 'Scratch Quest');
     csSet('cs-xp', '<svg class="i"><use href="#i-zap"/></svg> <b>' + fmtN(d.classXP) + '</b> class XP' + (d.cls.classGoal ? '<div class="cs-bar sm"><i style="width:' + Math.min(100, Math.round(d.classXP / d.cls.classGoal * 100)) + '%"></i></div>' : ''));
     csSet('cs-views', [['quest', 'Today\'s quest']].concat(focusIds.length ? [['focus', 'Focus quests']] : []).concat([['map', 'Whole map']]).concat(teams.length ? [['teams', 'Teams']] : []).map(function (v) {
       return '<button class="cs-chip' + (v[0] === view ? ' on' : '') + '" data-act="cs-view" data-v="' + v[0] + '">' + v[1] + '</button>';
@@ -2620,7 +2639,7 @@
       csSet('cs-race-h', '<svg class="i"><use href="#i-flag"/></svg> Race to the finish: ' + esc(race.title));
       csSet('cs-race-meta', working + ' on their way · ' + fin + ' finished');
       csSet('cs-others', race.others.length ? '<b>On other quests:</b> ' + race.others.sort(function (a, b) { return a.tier - b.tier || a.name.localeCompare(b.name); }).map(function (o) {
-        return '<span class="cs-other' + (csNeeds[o.hid] ? ' needs-help' : '') + '">' + avatarImgTag(o.avatar, 'cs-av sm') + (csNeeds[o.hid] ? '✋ ' : '') + esc(o.name) + ' · ' + o.tier + '</span>';
+        return '<span class="cs-other' + (csNeeds[o.hid] ? ' needs-help' : '') + (hw && o.tier < race.tier ? ' hw' : '') + '">' + avatarImgTag(o.avatar, 'cs-av sm') + (csNeeds[o.hid] ? '✋ ' : '') + esc(o.name) + ' · ' + o.tier + '</span>';
       }).join('') : '');
     } else if (view === 'focus') {
       // a map of only the focus quests: one stop for each, plus a finish line for students who did them all
@@ -2662,7 +2681,7 @@
       var edgeL = (wts[0] / tot * 50).toFixed(2) + '%', edgeR = (wts[wts.length - 1] / tot * 50).toFixed(2) + '%';
       csSet('cs-race', '<div class="cs-track" style="--n:' + stations.length + ';grid-template-columns:' + cols + ';--edge-l:' + edgeL + ';--edge-r:' + edgeR + '">' + stations.map(function (s) {
         var kids = (groups[s.key] || []).sort(function (a, b) { return a.name.localeCompare(b.name); });
-        return '<div class="cs-st' + (s.finish ? ' finish' : '') + '"><div class="cs-st-dot" style="--c:' + s.color + '">' + s.icon + '</div><div class="cs-st-l">' + esc(s.label) + '</div>' +
+        return '<div class="cs-st' + (s.finish ? ' finish' : '') + (s.key === 'turnin' ? ' handed' : '') + (kids.length ? ' has-kids' : '') + '"><div class="cs-st-dot" style="--c:' + s.color + '">' + s.icon + '</div><div class="cs-st-l">' + esc(s.label) + '</div>' +
           '<div class="cs-st-kids' + (kids.length ? ' has' : '') + '">' + kids.map(function (m) {
             // name + title card; csFit() then picks the layout that shows the most without cutting anything off
             var cd = m.card, em = cd ? cd.t.split(' ')[0] : '';
@@ -3391,6 +3410,16 @@
     }
     if (act === 'cs-bell') { SQ_SOUND.play('doorbell'); toast('🔔 That is the sound when a student asks for help.'); return; }
     if (act === 'cs-help-jump') { var nb = document.getElementById('cs-needhelp'); if (nb) { nb.classList.remove('flash-red'); void nb.offsetWidth; nb.classList.add('flash-red'); } return; }
+    if (act === 'cs-hw') {
+      var hsc = (S.cs && S.cs.data.cls.screen) || {}, hr = S.cs && S.cs.data.race, htc = tc() || {};
+      if (hsc.hw) { csSave({ hw: null }).catch(function () { }); return; }
+      var hd = hr && (htc.posted || {})[hr.tier] ? htc.posted[hr.tier].due || '' : '';
+      modal('<h2>🏠 Show homework on the Class Screen</h2><p class="muted">A red bar says what is due, and every stop before Turn in goes red so students can see if they still have work. Click the Homework button again to hide it.</p>' +
+        '<form data-form="cs-hw" class="stack"><label>Due date <span class="muted">(optional' + (hd ? '; filled in from Google Classroom' : '') + ')</span><input type="date" name="due" value="' + esc(hd) + '"></label>' +
+        '<label>Note for students<input name="note" maxlength="140" value="' + esc(hr ? 'Finish Quest ' + hr.tier + ': ' + hr.title + ' and turn it in.' : 'Finish your quest and turn it in.') + '"></label>' +
+        '<div class="row"><button class="btn primary">Show homework</button><button type="button" class="btn" data-act="close-modal">Cancel</button></div></form>');
+      return;
+    }
     if (act === 'cs-arcade') {
       var cc = tc(), on = cc.arcade && cc.arcade.mode !== 'off';
       toast(on ? 'Arcade locked' : 'Arcade open for ' + (S.arcMin || 45) + ' minutes (students use tickets)');
@@ -3947,6 +3976,7 @@
     });
     else if (kind === 'starter') p = call('setStarter', { node: f.getAttribute('data-node'), url: v.url }).then(function (res) { S.boot.settings = res.settings; toast('<svg class="i"><use href="#i-briefcase"/></svg> Starter link saved'); });
     else if (kind === 'accom') p = bgSave(call('updateStudent', { email: f.getAttribute('data-email'), accom: { simple: !!v.simple, coreOnly: !!v.coreOnly, autoRead: !!v.autoRead, note: v.note } }), '<svg class="i"><use href="#i-blocks"/></svg> Accommodations saved');
+    else if (kind === 'cs-hw') { closeModal(); p = csSave({ hw: { due: v.due, note: v.note } }); }
     else if (kind === 'video') p = call('setVideo', { node: f.getAttribute('data-node'), url: v.url }).then(function (res) { S.boot.settings = res.settings; toast('<svg class="i"><use href="#i-video"/></svg> Video saved'); });
     else if (kind === 'award') {
       if (!v.badge) { toast('Pick a badge first.'); done(); return; }

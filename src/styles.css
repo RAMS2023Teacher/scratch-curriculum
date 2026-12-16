@@ -1808,3 +1808,15 @@ html.simple .p-tools { display: none; }
 .side-proj small { display: block; font-size: .78em; text-transform: uppercase; letter-spacing: .04em; opacity: .7; }
 [data-theme="dark"] .p-proj.must { background: #40200a; color: #ffe0c7; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .p-proj.must { background: #40200a; color: #ffe0c7; } }
+
+/* Class Screen homework */
+.cs-hwbar { display: flex; align-items: center; gap: .8em; padding: .55em .9em; margin-bottom: .6em; border-radius: .6em; background: #c81e2b; color: #fff; }
+.cs-hwbar[hidden] { display: none; }
+.cs-hwbar b { display: block; font-size: 1.15em; } .cs-hwbar div { flex: 1; min-width: 0; } .cs-hw-ico { font-size: 1.6em; }
+.cs-hw-n { background: #fff; color: #8f1019; font-weight: 800; padding: .25em .7em; border-radius: 999px; white-space: nowrap; }
+.cs.hw-on .cs-st:not(.finish):not(.handed).has-kids .cs-st-kids { background: #ffd9dc; outline: .14em solid #c81e2b; }
+.cs.hw-on .cs-st:not(.finish):not(.handed).has-kids .cs-st-l { color: #c81e2b; font-weight: 800; }
+.cs.hw-on.dark .cs-st:not(.finish):not(.handed).has-kids .cs-st-kids { background: #5a141a; }
+.cs-btn.on#cs-hwbtn { background: #c81e2b; color: #fff; border-color: #c81e2b; }
+.cs-due { color: #c81e2b; font-weight: 800; } .cs.dark .cs-due { color: #ff9aa2; }
+.cs-other.hw { background: #ffd9dc; outline: .12em solid #c81e2b; color: #7a0d15; }
