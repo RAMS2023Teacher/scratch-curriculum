@@ -927,10 +927,13 @@ function SQ_SERVICE(store) {
         else if (R.NODE[m.current]) others.push({ name: m.name, avatar: m.avatar, quest: m.current, tier: R.NODE[m.current].tier, hid: m.hid });
       });
       var race = { quest: raceQ, tier: R.NODE[raceQ].tier, title: RL.title, stations: stations, others: others };
+      // team scores (average XP per member) are worked out here, so no student's own XP is sent to the screen
+      var teamScore = {};
+      (c.teams || []).forEach(function (t) { var ms = members.filter(function (m) { return m.team === t.id; }); teamScore[t.id] = ms.length ? Math.round(ms.reduce(function (a, m) { return a + m.xp; }, 0) / ms.length) : 0; });
       members.forEach(function (m) { delete m.xp; });
       var classXP = studs.reduce(function (a, s) { return a + R.profile(s.state).xp; }, 0);
       return { cls: { id: c.id, name: c.name, code: c.code, classGoal: c.classGoal, screen: c.screen || {}, teams: c.teams || [] },
-        members: members, wins: wins.slice(0, 10), helpers: helpers, classXP: classXP, race: race, serverNow: now(),
+        members: members, teamScore: teamScore, wins: wins.slice(0, 10), helpers: helpers, classXP: classXP, race: race, serverNow: now(),
         // just a count (no names or details) so the teacher's screen can show a "to review" button
         toReview: studs.reduce(function (a, s) { return a + Object.keys(s.state.nodes || {}).filter(function (id) { return s.state.nodes[id].status === 'submitted'; }).length; }, 0) };
     },
@@ -949,7 +952,7 @@ function SQ_SERVICE(store) {
         showHelpers: sc.showHelpers === undefined ? cur.showHelpers !== false : !!sc.showHelpers,
         showWins: sc.showWins === undefined ? cur.showWins !== false : !!sc.showWins,
         dark: sc.dark === undefined ? !!cur.dark : !!sc.dark,
-        // homework shown on the Class Screen: a due date (optional) and a short note
+        showDue: sc.showDue === undefined ? cur.showDue !== false : !!sc.showDue,
         raceQuest: sc.raceQuest === undefined ? cur.raceQuest || '' : (R.NODE[sc.raceQuest] ? sc.raceQuest : ''),
         view: sc.view === undefined ? (cur.view || 'quest') : (['map', 'teams', 'focus'].indexOf(sc.view) >= 0 ? sc.view : 'quest')
       };

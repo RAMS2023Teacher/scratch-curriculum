@@ -2621,6 +2621,7 @@
         '<div class="cs-card cs-timecard" id="cs-timecard"><div class="cs-tl" id="cs-tl"></div><div class="cs-clock"><span id="cs-clock"></span><small id="cs-ampm"></small></div><div class="cs-date" id="cs-date"></div><div class="cs-left" id="cs-left"></div></div>' +
         '<div class="cs-card cs-duecard" id="cs-duecard" hidden><h2><svg class="i"><use href="#i-clock"/></svg> Due dates</h2><div id="cs-duelist"></div></div>' +
         '<div class="cs-card cs-think"><h2><svg class="i"><use href="#i-message"/></svg> Essential question</h2><div id="cs-question"></div></div>' +
+        '<div class="cs-card" id="cs-teamcard" hidden><h2><svg class="i"><use href="#i-users"/></svg> Team leaderboard</h2><div id="cs-teamlist"></div></div>' +
         '<div class="cs-card cs-winsbox" id="cs-winsbox"><h2><svg class="i"><use href="#i-sparkles"/></svg> Recent wins</h2><div id="cs-wins"></div></div>' +
         '</section></div>';
     }
@@ -2639,7 +2640,7 @@
     var ab = document.getElementById('cs-arcbtn'); if (ab) ab.classList.toggle('on', !!arcOn);
     root.classList.toggle('dark', !!sc.dark); document.body.classList.toggle('cs-dark', !!sc.dark);
     // due dates from Google Classroom colour the columns and fill the Due dates card
-    var dueOf = function (tier) { var pp = tcl && (tcl.posted || {})[tier]; return dueInfo(pp && pp.due); };
+    var dueOf = function (tier) { var pp = sc.showDue !== false && tcl && (tcl.posted || {})[tier]; return dueInfo(pp && pp.due); };
     var dueCls = function (di) { return di && di.k !== 'later' ? ' due-' + di.k : ''; };
     var gcDue = race ? dueOf(race.tier) : null;
     var turnedIn = function (m, tier) { return (m.done || []).concat(m.sub || []).some(function (id) { return R.NODE[id] && R.NODE[id].tier === tier; }); };
@@ -2661,6 +2662,16 @@
     }
     var teams = d.cls.teams || [];
     // the focus quests the teacher picked, in quest order
+    // team leaderboard: the score is the team's average XP, so a bigger team has no head start
+    var tRank = teams.map(function (t) { return { t: t, score: (d.teamScore || {})[t.id] || 0 }; }).sort(function (a, b) { return b.score - a.score; });
+    var tcd = document.getElementById('cs-teamcard');
+    if (tcd) {
+      tcd.hidden = !teams.length;
+      csSet('cs-teamlist', tRank.map(function (r, i) {
+        return '<div class="cs-trow"><span class="cs-tpos">' + (['🥇', '🥈', '🥉'][i] || (i + 1) + '.') + '</span>' + teamDot(r.t.color) + '<b>' + esc(r.t.name) + '</b><span class="cs-tscore">' + fmtN(r.score) + '</span>' +
+          '<i class="cs-tbar"><i style="width:' + (tRank[0].score ? Math.round(r.score / tRank[0].score * 100) : 0) + '%;background:' + esc(r.t.color) + '"></i></i></div>';
+      }).join('') + '<p class="cs-tnote">Score = average XP of the team</p>');
+    }
     var focusIds = (sc.focus || []).filter(function (id) { return R.NODE[id]; }).sort(function (a, b) { return R.NODE[a].tier - R.NODE[b].tier; });
     var view = sc.view === 'map' ? 'map' : sc.view === 'focus' && focusIds.length ? 'focus' : (sc.view === 'teams' && teams.length ? 'teams' : 'quest');
     csSet('cs-class', esc(d.cls.name));
@@ -2738,7 +2749,7 @@
       }).join('') + '</div>');
     } else {
       // teams view
-      var tg = teams.map(function (t) { return { icon: teamDot(t.color), name: t.name, members: d.members.filter(function (m) { return m.team === t.id; }) }; });
+      var tg = tRank.map(function (r) { var t = r.t; return { icon: teamDot(t.color), name: t.name, score: r.score, members: d.members.filter(function (m) { return m.team === t.id; }) }; });
       var loose = d.members.filter(function (m) { return !teams.some(function (t) { return t.id === m.team; }); });
       if (loose.length) tg.push({ icon: teamDot('#94a3b8'), name: 'Free agents', members: loose });
       csSet('cs-race-h', '<svg class="i"><use href="#i-users"/></svg> Where every team is');
@@ -2747,7 +2758,7 @@
       csSet('cs-race', '<div class="cs-teams">' + tg.map(function (g) {
         var together = g.members.reduce(function (a, m) { return a + m.doneCount; }, 0);
         return '<div class="cs-team"><div class="cs-team-h"><span class="cs-team-ico">' + g.icon + '</span><b>' + esc(g.name) + '</b>' +
-          (together ? '<span class="cs-together">' + together + ' quests done together</span>' : '') + '</div>' +
+          (together ? '<span class="cs-together">' + (g.score != null ? '<b class="cs-tscore">' + fmtN(g.score) + '</b> · ' : '') + together + ' quests done</span>' : '') + '</div>' +
           '<ul class="cs-members">' + g.members.sort(function (a, b) { return a.name.localeCompare(b.name); }).map(function (m) {
             var cur = R.NODE[m.current];
             return '<li>' + avatarImgTag(m.avatar) + '<span class="cs-mname">' + esc(m.name) + '</span>' +
@@ -2973,6 +2984,7 @@
       '<div class="row"><button type="button" class="btn small" data-act="cs-q-random"><svg class="i"><use href="#i-dice"/></svg> A unit essential question</button><button type="button" class="btn small ghost" data-act="cs-q-clear">Use the quest’s essential question</button></div>' +
       '<h3>Show</h3><label class="switch"><input type="checkbox" name="showWins"' + (sc.showWins !== false ? ' checked' : '') + '> <svg class="i"><use href="#i-sparkles"/></svg> Recent wins</label>' +
       '<label class="switch"><input type="checkbox" name="showHelpers"' + (sc.showHelpers !== false ? ' checked' : '') + '> <svg class="i"><use href="#i-help"/></svg> Who to ask for help</label>' +
+      '<label class="switch"><input type="checkbox" name="showDue"' + (sc.showDue !== false ? ' checked' : '') + '> <svg class="i"><use href="#i-clock"/></svg> Due date colors and the Due dates card (from Google Classroom)</label>' +
       '<label class="switch"><input type="checkbox" name="dark"' + (sc.dark ? ' checked' : '') + '> Dark screen (try it if the room is bright or the projector is dim)</label>' +
       '<h3><svg class="i"><use href="#i-users"/></svg> Teams</h3><div class="row"><select id="cs-nteams">' + [0, 2, 3, 4, 5, 6, 7, 8].map(function (n) { return '<option value="' + n + '"' + (n === teams.length ? ' selected' : '') + '>' + (n ? n + ' teams' : 'No teams') + '</option>'; }).join('') + '</select>' +
       '<button type="button" class="btn small" data-act="cs-shuffle"><svg class="i"><use href="#i-split"/></svg> Shuffle students into teams</button></div><div id="cs-teamedit"></div>' +
@@ -3986,7 +3998,7 @@
       var tOf = {};
       Array.prototype.forEach.call(f.querySelectorAll('[data-temail]'), function (sel) { if (sel.value !== '') tOf[sel.getAttribute('data-temail')] = 'tm' + sel.value; });
       var vNow = (S.cs.data.cls.screen || {}).view;
-      p = csSave({ agenda: v.agenda, question: v.question, focus: fsel, view: fsel.length ? 'focus' : (vNow === 'focus' ? 'quest' : vNow), showWins: !!v.showWins, showHelpers: !!v.showHelpers, dark: !!v.dark }, { teams: T2, teamOf: tOf }).then(function () { closeModal(); toast('<svg class="i"><use href="#i-monitor"/></svg> Screen updated'); });
+      p = csSave({ agenda: v.agenda, question: v.question, focus: fsel, view: fsel.length ? 'focus' : (vNow === 'focus' ? 'quest' : vNow), showWins: !!v.showWins, showDue: !!v.showDue, showHelpers: !!v.showHelpers, dark: !!v.dark }, { teams: T2, teamOf: tOf }).then(function () { closeModal(); toast('<svg class="i"><use href="#i-monitor"/></svg> Screen updated'); });
     } else if (kind === 'gc-import') p = gcImport(f.getAttribute('data-course'), v.classId, v.nameStyle);
     else if (kind === 'gc-post') {
       var tiers = []; for (var tt = 1; tt <= R.MAX_TIER; tt++) if (v['t' + tt]) tiers.push(tt);

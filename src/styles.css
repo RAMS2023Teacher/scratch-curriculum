@@ -1831,3 +1831,11 @@ html.simple .p-tools { display: none; }
 .dbg > li { margin: 0 0 12px; padding-left: 4px; }
 .dbg > li::marker { font-weight: 800; color: #c2410c; }
 .dbg > li:first-child > pre.blocks { border: 2px dashed #ea580c; }
+
+/* Team leaderboard on the Class Screen */
+.cs-trow { display: grid; grid-template-columns: 1.6em auto 1fr auto; gap: 0 .4em; align-items: center; margin-top: .35em; }
+.cs-trow b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-tscore { font-weight: 800; color: var(--cs-ink); }
+.cs-tbar { grid-column: 1 / -1; height: .3em; border-radius: 99px; background: var(--cs-soft); overflow: hidden; display: block; }
+.cs-tbar i { display: block; height: 100%; border-radius: 99px; }
+.cs-tnote { font-size: .72em; color: var(--cs-muted); margin: .4em 0 0; }
