@@ -1860,6 +1860,8 @@ html.simple .p-tools { display: none; }
 .cs-crew-x { border: 0; background: none; color: var(--cs-muted); cursor: pointer; font-size: 1em; opacity: .35; } .cs-crew-x:hover { opacity: 1; }
 .cs-empty { color: var(--cs-muted); max-width: 34em; }
 
+.gc-steps { text-align: left; display: inline-block; margin: .2em auto .8em; padding-left: 1.4em; }
+
 </style>
 
 <div id="app"><div style="padding:60px 16px;text-align:center;font:18px/1.5 system-ui,sans-serif;color:#555">Loading Scratch Quest…</div></div>
@@ -12510,6 +12512,7 @@ function SQ_SERVICE(store) {
     return { id: c.id, name: c.name, code: c.code, openThrough: c.openThrough, requireApproval: c.requireApproval,
       requireLink: c.requireLink, showLeaderboard: c.showLeaderboard, classGoal: c.classGoal, archived: c.archived, sounds: c.sounds !== false, shop: c.shop !== false, arcade: arcadeInfo(c),
       stepSec: c.stepSec, stepCheck: !!c.stepCheck, quizWait: c.quizWait, inOrder: c.inOrder !== false, nudgeSec: c.nudgeSec, moveOn: c.moveOn !== false, testOut: c.testOut !== false, wizards: c.wizards !== false, assess: c.assess === 'pre' || c.assess === 'post' ? c.assess : 'off',
+      gc: Object.keys(c.posted || {}).reduce(function (o, t) { if (c.posted[t] && c.posted[t].link) o[t] = c.posted[t].link; return o; }, {}),
       due: Object.keys(c.posted || {}).reduce(function (o, t) { if (c.posted[t] && c.posted[t].due) o[t] = c.posted[t].due; return o; }, {}) };
   }
   // What students may know about the arcade: its live mode, closing time and pass rules
@@ -13942,9 +13945,9 @@ function SQ_CLASSROOM(store, gc) {
       gc.listStudents(cls.courseId).forEach(function (p) { if (p.userId && p.email) byUser[p.userId] = String(p.email).toLowerCase(); });
       var mine = {};
       store.getStudents().forEach(function (s) { if (s.classId === cls.id && !s.isTeacher) mine[s.email] = s; });
-      var started = now(), out = [], partial = false;
+      var started = now(), out = [], partial = false, dd = new Date(now()), today = dd.getFullYear() + '-' + ('0' + (dd.getMonth() + 1)).slice(-2) + '-' + ('0' + dd.getDate()).slice(-2);
       tiers.forEach(function (t) {
-        var row = { tier: t, title: tierTitle(t), graded: 0, returned: 0, same: 0, waiting: 0, notDone: 0, failed: 0, points: 0, note: '' };
+        var row = { tier: t, title: tierTitle(t), late: 0, graded: 0, returned: 0, same: 0, waiting: 0, notDone: 0, failed: 0, points: 0, note: '' };
         out.push(row);
         if (partial || now() - started > 270e3) { partial = true; row.note = 'Not sent yet: run it again to finish.'; return; }
         var cw = gc.getCourseWork(cls.courseId, posted[t].id);
@@ -13960,7 +13963,18 @@ function SQ_CLASSROOM(store, gc) {
           if (!st) continue;
           var ns = nodes.map(function (n) { return st.state.nodes[n.id]; }).filter(Boolean);
           var done = ns.some(function (x) { return x.status === 'done'; });
-          if (!done) { if (ns.some(function (x) { return x.status === 'submitted'; })) row.waiting++; else row.notDone++; continue; }
+          if (!done) {
+            if (ns.some(function (x) { return x.status === 'submitted'; })) { row.waiting++; continue; }
+            row.notDone++;
+            // past due and not turned in: half credit, unless a grade is already there (never replaces one you typed)
+            if (args.late50 && posted[t].due && posted[t].due < today && sub.assignedGrade == null && !sub.draftGrade) {
+              try {
+                gc.setGrade(cls.courseId, posted[t].id, sub.id, cw.maxPoints / 2); row.late++;
+                if (args.returnGrades && sub.state !== 'RETURNED') gc.returnSubmission(cls.courseId, posted[t].id, sub.id);
+              } catch (e) { if (/^OUTSIDE/.test(e.message)) break; row.failed++; row.note = String(e.message).slice(0, 160); }
+            }
+            continue;
+          }
           // the score given when approving (scaled if Classroom's points were changed); full points if none was given
           var gr = ns.filter(function (x) { return x.status === 'done'; })[0].grade;
           var grade = gr && gr.max > 0 ? (gr.max === cw.maxPoints ? gr.points : Math.round(gr.points / gr.max * cw.maxPoints * 2) / 2) : cw.maxPoints;
@@ -14901,7 +14915,7 @@ var SQ_SOUND = (function () {
 })();
 
 
-var SQ_BUILD = "2026-12-16T16:43";
+var SQ_BUILD = "2026-12-16T20:38";
 var SQ_BLOCKS_PT = {"commands":{"MOTION_MOVESTEPS":"mova %1 passos","MOTION_TURNRIGHT":"gire @turnRight %1 graus","MOTION_TURNLEFT":"gire @turnLeft %1 graus","MOTION_POINTINDIRECTION":"aponte para a direção %1","MOTION_POINTTOWARDS":"aponte para %1","MOTION_GOTOXY":"vá para x: %1 y: %2","MOTION_GOTO":"vá para %1","MOTION_GLIDESECSTOXY":"deslize por %1 segs. até x: %2 y: %3","MOTION_GLIDETO":"deslize por %1 segs. até %2","MOTION_CHANGEXBY":"adicione %1 a x","MOTION_SETX":"mude x para %1","MOTION_CHANGEYBY":"adicione %1 a y","MOTION_SETY":"mude y para %1","MOTION_SETROTATIONSTYLE":"defina o estilo de rotação para %1","LOOKS_SAYFORSECS":"diga %1 por %2 segundos","LOOKS_SAY":"diga %1","LOOKS_THINKFORSECS":"pense %1 por %2 segundos","LOOKS_THINK":"pense %1","LOOKS_SHOW":"mostre","LOOKS_HIDE":"esconda","LOOKS_SWITCHCOSTUMETO":"mude para a fantasia %1","LOOKS_NEXTCOSTUME":"próxima fantasia","LOOKS_NEXTBACKDROP_BLOCK":"próximo cenário","LOOKS_SWITCHBACKDROPTO":"mude para o cenário %1","LOOKS_SWITCHBACKDROPTOANDWAIT":"mude para o cenário %1 e espere","LOOKS_CHANGEEFFECTBY":"mude %2 ao efeito %1","LOOKS_SETEFFECTTO":"defina o efeito %1 como %2","LOOKS_CLEARGRAPHICEFFECTS":"remova os efeitos gráficos","LOOKS_CHANGESIZEBY":"mude %1 no tamanho","LOOKS_SETSIZETO":"defina o tamanho como %1 %","LOOKS_GOTOFRONTBACK":"vá para a camada %1","LOOKS_GOFORWARDBACKWARDLAYERS":"vá para %1 %2 camadas","SOUND_PLAY":"toque o som %1","SOUND_CHANGEEFFECTBY":"mude  %2 no efeito %1","SOUND_SETEFFECTO":"mude o efeito %1 para %2","SOUND_CLEAREFFECTS":"remova os efeitos sonoros","SOUND_PLAYUNTILDONE":"toque o som %1 até o fim","SOUND_STOPALLSOUNDS":"pare todos os sons","music.playDrumForBeats":"toque instrumento %1 por %2 batidas","music.restForBeats":"pausa por %1 batidas","music.playNoteForBeats":"toque a nota %1 por %2 batidas","music.setInstrument":"mudar instrumento para %1","SOUND_CHANGEVOLUMEBY":"mude volume em %1","SOUND_SETVOLUMETO":"mude o volume para %1%","music.changeTempo":"alterar ritmo por %1","music.setTempo":"ajuste ritmo para %1","pen.clear":"apague tudo","pen.stamp":"carimbe","pen.penDown":"use a caneta","pen.penUp":"levante a caneta","pen.setColor":"mude a cor da caneta para %1","pen.changeHue":"adicione %1 a cor da caneta","pen.setColorParam":"mude %1 da caneta para %2","pen.changeColorParam":"adicione %2 %1 da caneta","pen.setHue":"mude a cor da caneta para %1","pen.changeShade":"adicione %1 a tonalidade da caneta","pen.setShade":"mude a tonalidade da caneta para %1","pen.changeSize":"adicione %1 ao tamanho da caneta","pen.setSize":"mude o tamanho da caneta para %1","EVENT_WHENFLAGCLICKED":"quando @greenFlag for clicado","EVENT_WHENKEYPRESSED":"quando a tecla %1 for pressionada","EVENT_WHENTHISSPRITECLICKED":"quando este ator for clicado","EVENT_WHENSTAGECLICKED":"quando o palco for clicado","EVENT_WHENBACKDROPSWITCHESTO":"quando o cenário mudar para %1","EVENT_WHENGREATERTHAN":"quando %1 > %2","EVENT_WHENBROADCASTRECEIVED":"quando eu receber %1","EVENT_BROADCAST":"transmita %1","EVENT_BROADCASTANDWAIT":"transmita %1 e espere","CONTROL_WAIT":"espere %1 seg","CONTROL_REPEAT":"repita %1 vezes","CONTROL_FOREVER":"sempre","CONTROL_IF":"se %1 então","CONTROL_WAITUNTIL":"espere até que %1","CONTROL_REPEATUNTIL":"repita até que %1","CONTROL_STOP":"pare %1","CONTROL_STARTASCLONE":"quando eu começar como um clone","CONTROL_CREATECLONEOF":"crie clone de %1","CONTROL_DELETETHISCLONE":"apague este clone","SENSING_ASKANDWAIT":"pergunte %1 e espere","videoSensing.videoToggle":"mude vídeo para %1","videoSensing.setVideoTransparency":"ajuste transparência do vídeo para %1","videoSensing.whenMotionGreaterThan":"quando detectar sensor de vídeo > %1","SENSING_RESETTIMER":"zere o cronômetro","DATA_SETVARIABLETO":"mude %1 para %2","DATA_CHANGEVARIABLEBY":"adicione %2 a %1","DATA_SHOWVARIABLE":"mostre a variável %1","DATA_HIDEVARIABLE":"esconda a variável %1","DATA_ADDTOLIST":"adicione %1 a %2","DATA_DELETEOFLIST":"apague %1 de %2","DATA_DELETEALLOFLIST":"apague todos os itens de %1","MOTION_IFONEDGEBOUNCE":"se tocar na borda, volte","DATA_INSERTATLIST":"insira %1 na posição %2 de %3","DATA_REPLACEITEMOFLIST":"substitua o item %1 de %2 por %3","DATA_SHOWLIST":"mostre a lista %1","DATA_HIDELIST":"esconda a lista %1","SENSING_OF_XPOSITION":"posição x","SENSING_OF_YPOSITION":"posição y","SENSING_OF_DIRECTION":"direção","SENSING_OF_COSTUMENUMBER":"n° da fantasia","LOOKS_COSTUMENUMBERNAME":"fantasia %1","SENSING_OF_SIZE":"tamanho","SENSING_OF_BACKDROPNAME":"nome do cenário","LOOKS_BACKDROPNUMBERNAME":"cenário %1","SENSING_OF_BACKDROPNUMBER":"n° do cenário","SOUND_VOLUME":"volume","music.getTempo":"ritmo","SENSING_TOUCHINGOBJECT":"tocando em %1?","SENSING_TOUCHINGCOLOR":"tocando na cor %1?","SENSING_COLORISTOUCHINGCOLOR":"a cor %1 está tocando na cor %2?","SENSING_DISTANCETO":"distância até %1","SENSING_ANSWER":"resposta","SENSING_KEYPRESSED":"tecla %1 pressionada?","SENSING_MOUSEDOWN":"mouse pressionado?","SENSING_MOUSEX":"posição x do mouse","SENSING_MOUSEY":"posição y do mouse","SENSING_SETDRAGMODE":"defina modo de arrasto para %1","SENSING_LOUDNESS":"ruído","videoSensing.videoOn":"vídeo %1 para %2","SENSING_TIMER":"cronômetro","SENSING_OF":"%1 de %2","SENSING_CURRENT":"%1 atual","SENSING_DAYSSINCE2000":"número de dias desde 2000","SENSING_USERNAME":"nome de usuário","OPERATORS_ADD":"%1 + %2","OPERATORS_SUBTRACT":"%1 - %2","OPERATORS_MULTIPLY":"%1 * %2","OPERATORS_DIVIDE":"%1 / %2","OPERATORS_RANDOM":"número aleatório entre %1 e %2","OPERATORS_LT":"%1 < %2","OPERATORS_EQUALS":"%1 = %2","OPERATORS_GT":"%1 > %2","OPERATORS_AND":"%1 e %2","OPERATORS_OR":"%1 ou %2","OPERATORS_NOT":"não %1","OPERATORS_JOIN":"junte %1 com %2","OPERATORS_LETTEROF":"letra %1 de %2","OPERATORS_LENGTH":"tamanho de %1","OPERATORS_MOD":"resto de %1 por %2","OPERATORS_ROUND":"arredondamento de %1","OPERATORS_MATHOP":"%1 de %2","OPERATORS_CONTAINS":"%1 contém %2?","DATA_ITEMOFLIST":"item %1 de %2","DATA_ITEMNUMOFLIST":"item # de %1 em %2","DATA_LENGTHOFLIST":"tamanho de %1","DATA_LISTCONTAINSITEM":"%1 contém %2?","CONTROL_ELSE":"senão","SENSING_USERID":"id do usuário","SENSING_LOUD":"alto?","text2speech.speakAndWaitBlock":"falar %1","text2speech.setVoiceBlock":"defina a voz para %1","text2speech.setLanguageBlock":"defina o idioma como %1","translate.translateBlock":"traduza %1 para %2","translate.viewerLanguage":"idioma","makeymakey.whenKeyPressed":"quando a tecla %1 for pressionada","makeymakey.whenKeysPressedInOrder":"quando %1 forem pressionados em ordem","microbit.whenButtonPressed":"quando o botão %1 for pressionado","microbit.isButtonPressed":"botão %1 pressionado?","microbit.whenGesture":"quando %1","microbit.displaySymbol":"exiba %1","microbit.displayText":"exiba o texto %1","microbit.clearDisplay":"limpe a tela","microbit.whenTilted":"quando inclinado para %1","microbit.isTilted":"inclinado para %1?","microbit.tiltAngle":"ângulo de inclinação para %1","microbit.whenPinConnected":"quando o pino %1 for conectado","ev3.motorTurnClockwise":"gire o motor %1 nesse sentido por %2 segundos","ev3.motorTurnCounterClockwise":"gire o motor %1 naquele sentido por %2 segundos","ev3.motorSetPower":"defina potência do motor %1 em %2 %","ev3.getMotorPosition":"posição do motor %1","ev3.whenButtonPressed":"quando botão %1 for pressionado","ev3.whenDistanceLessThan":"quando distância < %1","ev3.whenBrightnessLessThan":"quando brilho < %1","ev3.buttonPressed":"botão %1 pressionado?","ev3.getDistance":"distância","ev3.getBrightness":"brilho","ev3.beepNote":"som de bip %1 por %2 segundos","wedo2.motorOn":"ligue o motor %1","wedo2.motorOff":"desligue o motor %1","wedo2.startMotorPower":"defina a potência de %1 como %2","wedo2.setMotorDirection":"defina a direção de %1 como %2","wedo2.whenDistance":"quando distância %1 %2","wedo2.getDistance":"distância","wedo2.motorOnFor":"ligue o motor %1 por %2 segundos","wedo2.setLightHue":"defina a cor como %1","wedo2.playNoteFor":"toque a nota %1 por %2 segundos","wedo2.whenTilted":"quando inclinado para %1","wedo2.isTilted":"inclinado para %1?","wedo2.getTiltAngle":"ângulo de inclinação %1","gdxfor.whenGesture":"quando %1","gdxfor.whenForcePushedOrPulled":"quando o sensor de força estiver sendo %1","gdxfor.getForce":"força","gdxfor.whenTilted":"quando inclinado para %1","gdxfor.isTilted":"inclinado para %1?","gdxfor.getTilt":"ângulo de inclinação para %1","gdxfor.isFreeFalling":"caindo?","gdxfor.getSpin":"velocidade de rotação %1","gdxfor.getAcceleration":"aceleração %1","boost.motorOnFor":"ligue o motor %1 por %2 segundos","boost.motorOnForRotation":"ligue o motor %1 por %2 rotações","boost.motorOn":"ligue o motor %1","boost.motorOff":"desligue o motor %1","boost.setMotorPower":"mude a velocidade do motor %1 para %2 %","boost.setMotorDirection":"mude a direção do motor %1 para %2","boost.getMotorPosition":"posição do motor %1","boost.whenColor":"quando um bloco %1 for visto","boost.seeingColor":"vendo bloco %1?","boost.whenTilted":"quando inclinado para %1","boost.getTiltAngle":"ângulo de inclinação %1","boost.setLightHue":"defina a cor como %1"},"dropdowns":{},"ignorelt":[],"soundEffects":["tom","balanço esquerda/direita"],"microbitWhen":["mover","agitar","pular"],"osis":["outros scripts no ator"],"definePrefix":["defina"],"defineSuffix":[],"palette":{"Motion":"Movimento","Looks":"Aparência","Sound":"Som","Events":"Eventos","Control":"Controle","Sensing":"Sensores","Operators":"Operadores","Variables":"Variáveis","My Blocks":"Meus Blocos"},"math":["módulo","arredondamento para baixo de","arredondamento para cima de","raiz quadrada","sen","cos","tg","arcsen","arccos","arctg","ln","logaritmo","e elevado à","10 elevado à"],"aliases":{},"name":"Português Brasileiro","percentTranslated":100};
 
 /* Scratch Quest — page translation for students (Brazilian Portuguese).
@@ -15888,6 +15902,15 @@ var SQ_MAPART = (function () {
     if (!S.me || document.hidden) return;
     staleCheck(); revNoticeCheck(); revAsk(false); if (document.getElementById('crew-slot')) crewAsk(false); crewPop();
   }, 5000);
+  // after turning in: one more step in Google Classroom, or the assignment keeps saying "Missing" there
+  function gcDoneNote(id) {
+    var link = ((S.cls && S.cls.gc) || {})[R.NODE[id].tier];
+    if (!link) return;
+    if (document.querySelector('.modal-wrap, .fx-wrap')) { setTimeout(function () { gcDoneNote(id); }, 700); return; }
+    modal('<div class="rev-note"><div class="rv-ico">✅</div><h2>One more step: Google Classroom</h2><p>Your quest is turned in here. Now tell Google Classroom, or it will still say <b>Missing</b>.</p>' +
+      '<ol class="gc-steps"><li>Click the button below.</li><li>In Classroom, click <b>Mark as done</b> (or <b>Turn in</b>).</li><li>Come back to this tab.</li></ol>' +
+      '<a class="btn primary big" href="' + esc(link) + '" target="_blank" rel="noopener">Open the assignment in Classroom</a></div>');
+  }
   // ---- student teams: a partner or team of up to 3 for the quest you are on ----
   function crewSet(d) { S.crew = d; S.crewAt = Date.now(); crewPaint(); crewPop(); }
   function crewAsk(force) {
@@ -18037,7 +18060,7 @@ var SQ_MAPART = (function () {
     var next = function () {
       if (i >= list.length) { S.gcAllBusy = false; var m = document.querySelector('.modal.must'); if (m) m.classList.remove('must'); draw(true); document.querySelector('.modal').classList.remove('must'); SQ_SOUND.play('correct'); return; }
       draw(false);
-      API.call('classroomGrades', { classId: list[i].id, returnGrades: ret }).then(function (r) { rows[i] = r; }, function (e) { rows[i] = { error: String(e && e.message || e).slice(0, 200) }; }).then(function () { i++; next(); });
+      API.call('classroomGrades', { classId: list[i].id, returnGrades: ret, late50: S.gcLate !== false }).then(function (r) { rows[i] = r; }, function (e) { rows[i] = { error: String(e && e.message || e).slice(0, 200) }; }).then(function () { i++; next(); });
     };
     S.gcAllBusy = true; next();
   }
@@ -18847,12 +18870,13 @@ var SQ_MAPART = (function () {
     var h = '<p class="small">Every student whose quest you <b>approved</b> gets the assignment’s full points, on their own submission of the assignment Scratch Quest posted. Students who haven’t finished, or are still waiting for your review, are left blank, so grades you typed in Classroom yourself are never changed. Run it again any time: only new grades are sent.</p>' +
       '<div class="row gc-opts"><button class="btn primary" data-act="gc-grades" data-class="' + c.id + '"><svg class="i"><use href="#i-send"/></svg> Send grades to Classroom</button>' +
       (gcLinked().length > 1 ? '<button class="btn" data-act="gc-grades-all"><svg class="i"><use href="#i-send"/></svg> Send grades for all classes</button>' : '') +
-      '<label class="switch"><input type="checkbox" id="gc-return"' + (S.gcReturn ? ' checked' : '') + '> Also return them, so students see their grades</label></div>';
+      '<label class="switch"><input type="checkbox" id="gc-return"' + (S.gcReturn ? ' checked' : '') + '> Also return them, so students see their grades</label>' +
+      '<label class="switch"><input type="checkbox" id="gc-late"' + (S.gcLate !== false ? ' checked' : '') + '> Past due and not turned in: give 50% until it is turned in and approved</label></div>';
     if (r) {
       h += '<p class="small muted">Sent ' + new Date(r.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + (r.partial ? ' · <b>not finished: click Send again</b>' : '') + '</p><table class="gc-grade-table"><tr><th>Quest</th><th>Points</th><th>Sent</th><th>Already there</th><th>Waiting for review</th><th>Not finished</th></tr>' +
         r.results.map(function (x) {
           return '<tr><td><b>' + gcLabel(c.gcWord === undefined ? 'Quest' : c.gcWord, c.gcUnit || '', x.tier) + '</b> ' + esc(x.title) + (x.note ? '<div class="small gc-note">' + esc(x.note) + '</div>' : '') + (x.failed ? '<div class="small gc-note">' + x.failed + ' could not be saved. Click Send again.</div>' : '') + '</td>' +
-            '<td>' + (x.points || '–') + '</td><td>' + x.graded + (x.returned ? ' <span class="muted">(' + x.returned + ' returned)</span>' : '') + '</td><td>' + x.same + '</td><td>' + (x.waiting ? '<a href="#/t/review">' + x.waiting + '</a>' : 0) + '</td><td>' + x.notDone + '</td></tr>';
+            '<td>' + (x.points || '–') + '</td><td>' + x.graded + (x.returned ? ' <span class="muted">(' + x.returned + ' returned)</span>' : '') + '</td><td>' + x.same + '</td><td>' + (x.waiting ? '<a href="#/t/review">' + x.waiting + '</a>' : 0) + '</td><td>' + x.notDone + (x.late ? ' <span class="muted">(' + x.late + ' given 50%)</span>' : '') + '</td></tr>';
         }).join('') + '</table>';
     }
     return h;
@@ -18860,8 +18884,9 @@ var SQ_MAPART = (function () {
   function gcSendGrades(classId, btn) {
     var ret = document.getElementById('gc-return');
     S.gcReturn = !!(ret && ret.checked);
+    var lt = document.getElementById('gc-late'); S.gcLate = !lt || lt.checked;
     if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner sm"></span> Sending grades… (this can take a minute)'; }
-    return call('classroomGrades', { classId: classId, returnGrades: S.gcReturn }).then(function (r) {
+    return call('classroomGrades', { classId: classId, returnGrades: S.gcReturn, late50: S.gcLate }).then(function (r) {
       r.classId = classId; r.at = Date.now(); S.gcGrades = r;
       var n = r.results.reduce(function (a, x) { return a + x.graded; }, 0);
       SQ_SOUND.play('correct');
@@ -19325,6 +19350,7 @@ var SQ_MAPART = (function () {
     if (act === 'rv-scope') { S.revAllOn = t.getAttribute('data-all') === '1'; try { localStorage.setItem('sq-rev-all', S.revAllOn ? '1' : '0'); } catch (x) { } S.revSkip = []; render(); return; }
     if (act === 'gc-grades-all') {
       var ra2 = document.getElementById('gc-return'); if (ra2) S.gcReturn = ra2.checked;
+      var rl2 = document.getElementById('gc-late'); if (rl2) S.gcLate = rl2.checked;
       var nl = gcLinked().length;
       ask('Send approved grades to Classroom for ' + nl + ' class' + (nl === 1 ? '' : 'es') + '? Only approved work is sent, to the assignments Scratch Quest posted. ' + (S.gcReturn ? 'Grades will be returned, so students see them.' : 'Students won’t see them until the work is returned.'), 'Send them').then(function (ok) { if (ok) gcSendAll(); });
       return;
@@ -19757,7 +19783,7 @@ var SQ_MAPART = (function () {
       updateMe(res, btn);
       var st = res.student.state.nodes[f.getAttribute('data-node')].status;
       if (st === 'submitted') SQ_FX.sent({ title: title(f.getAttribute('data-node')) });
-      render();
+      render(); gcDoneNote(f.getAttribute('data-node'));
     });
     else if (kind === 'create-class') p = call('createClass', v).then(function (res) { return loadTeacher().then(function () { S.tClass = res.cls.id; toast('Class created! Code: <b>' + esc(res.cls.code) + '</b>'); go('#/t/dash'); }); });
     else if (kind === 'arc-set') { var aid = f.getAttribute('data-id'); S.arcMin = +v.minutes; p = bgSave(call('setArcade', { classId: aid, passMin: +v.passMin, ticketPrice: +v.ticketPrice, questsPerTicket: +v.questsPerTicket }), 'Arcade settings saved'); }

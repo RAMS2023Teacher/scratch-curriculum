@@ -173,6 +173,15 @@
     if (!S.me || document.hidden) return;
     staleCheck(); revNoticeCheck(); revAsk(false); if (document.getElementById('crew-slot')) crewAsk(false); crewPop();
   }, 5000);
+  // after turning in: one more step in Google Classroom, or the assignment keeps saying "Missing" there
+  function gcDoneNote(id) {
+    var link = ((S.cls && S.cls.gc) || {})[R.NODE[id].tier];
+    if (!link) return;
+    if (document.querySelector('.modal-wrap, .fx-wrap')) { setTimeout(function () { gcDoneNote(id); }, 700); return; }
+    modal('<div class="rev-note"><div class="rv-ico">✅</div><h2>One more step: Google Classroom</h2><p>Your quest is turned in here. Now tell Google Classroom, or it will still say <b>Missing</b>.</p>' +
+      '<ol class="gc-steps"><li>Click the button below.</li><li>In Classroom, click <b>Mark as done</b> (or <b>Turn in</b>).</li><li>Come back to this tab.</li></ol>' +
+      '<a class="btn primary big" href="' + esc(link) + '" target="_blank" rel="noopener">Open the assignment in Classroom</a></div>');
+  }
   // ---- student teams: a partner or team of up to 3 for the quest you are on ----
   function crewSet(d) { S.crew = d; S.crewAt = Date.now(); crewPaint(); crewPop(); }
   function crewAsk(force) {
@@ -2322,7 +2331,7 @@
     var next = function () {
       if (i >= list.length) { S.gcAllBusy = false; var m = document.querySelector('.modal.must'); if (m) m.classList.remove('must'); draw(true); document.querySelector('.modal').classList.remove('must'); SQ_SOUND.play('correct'); return; }
       draw(false);
-      API.call('classroomGrades', { classId: list[i].id, returnGrades: ret }).then(function (r) { rows[i] = r; }, function (e) { rows[i] = { error: String(e && e.message || e).slice(0, 200) }; }).then(function () { i++; next(); });
+      API.call('classroomGrades', { classId: list[i].id, returnGrades: ret, late50: S.gcLate !== false }).then(function (r) { rows[i] = r; }, function (e) { rows[i] = { error: String(e && e.message || e).slice(0, 200) }; }).then(function () { i++; next(); });
     };
     S.gcAllBusy = true; next();
   }
@@ -3132,12 +3141,13 @@
     var h = '<p class="small">Every student whose quest you <b>approved</b> gets the assignment’s full points, on their own submission of the assignment Scratch Quest posted. Students who haven’t finished, or are still waiting for your review, are left blank, so grades you typed in Classroom yourself are never changed. Run it again any time: only new grades are sent.</p>' +
       '<div class="row gc-opts"><button class="btn primary" data-act="gc-grades" data-class="' + c.id + '"><svg class="i"><use href="#i-send"/></svg> Send grades to Classroom</button>' +
       (gcLinked().length > 1 ? '<button class="btn" data-act="gc-grades-all"><svg class="i"><use href="#i-send"/></svg> Send grades for all classes</button>' : '') +
-      '<label class="switch"><input type="checkbox" id="gc-return"' + (S.gcReturn ? ' checked' : '') + '> Also return them, so students see their grades</label></div>';
+      '<label class="switch"><input type="checkbox" id="gc-return"' + (S.gcReturn ? ' checked' : '') + '> Also return them, so students see their grades</label>' +
+      '<label class="switch"><input type="checkbox" id="gc-late"' + (S.gcLate !== false ? ' checked' : '') + '> Past due and not turned in: give 50% until it is turned in and approved</label></div>';
     if (r) {
       h += '<p class="small muted">Sent ' + new Date(r.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + (r.partial ? ' · <b>not finished: click Send again</b>' : '') + '</p><table class="gc-grade-table"><tr><th>Quest</th><th>Points</th><th>Sent</th><th>Already there</th><th>Waiting for review</th><th>Not finished</th></tr>' +
         r.results.map(function (x) {
           return '<tr><td><b>' + gcLabel(c.gcWord === undefined ? 'Quest' : c.gcWord, c.gcUnit || '', x.tier) + '</b> ' + esc(x.title) + (x.note ? '<div class="small gc-note">' + esc(x.note) + '</div>' : '') + (x.failed ? '<div class="small gc-note">' + x.failed + ' could not be saved. Click Send again.</div>' : '') + '</td>' +
-            '<td>' + (x.points || '–') + '</td><td>' + x.graded + (x.returned ? ' <span class="muted">(' + x.returned + ' returned)</span>' : '') + '</td><td>' + x.same + '</td><td>' + (x.waiting ? '<a href="#/t/review">' + x.waiting + '</a>' : 0) + '</td><td>' + x.notDone + '</td></tr>';
+            '<td>' + (x.points || '–') + '</td><td>' + x.graded + (x.returned ? ' <span class="muted">(' + x.returned + ' returned)</span>' : '') + '</td><td>' + x.same + '</td><td>' + (x.waiting ? '<a href="#/t/review">' + x.waiting + '</a>' : 0) + '</td><td>' + x.notDone + (x.late ? ' <span class="muted">(' + x.late + ' given 50%)</span>' : '') + '</td></tr>';
         }).join('') + '</table>';
     }
     return h;
@@ -3145,8 +3155,9 @@
   function gcSendGrades(classId, btn) {
     var ret = document.getElementById('gc-return');
     S.gcReturn = !!(ret && ret.checked);
+    var lt = document.getElementById('gc-late'); S.gcLate = !lt || lt.checked;
     if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner sm"></span> Sending grades… (this can take a minute)'; }
-    return call('classroomGrades', { classId: classId, returnGrades: S.gcReturn }).then(function (r) {
+    return call('classroomGrades', { classId: classId, returnGrades: S.gcReturn, late50: S.gcLate }).then(function (r) {
       r.classId = classId; r.at = Date.now(); S.gcGrades = r;
       var n = r.results.reduce(function (a, x) { return a + x.graded; }, 0);
       SQ_SOUND.play('correct');
@@ -3610,6 +3621,7 @@
     if (act === 'rv-scope') { S.revAllOn = t.getAttribute('data-all') === '1'; try { localStorage.setItem('sq-rev-all', S.revAllOn ? '1' : '0'); } catch (x) { } S.revSkip = []; render(); return; }
     if (act === 'gc-grades-all') {
       var ra2 = document.getElementById('gc-return'); if (ra2) S.gcReturn = ra2.checked;
+      var rl2 = document.getElementById('gc-late'); if (rl2) S.gcLate = rl2.checked;
       var nl = gcLinked().length;
       ask('Send approved grades to Classroom for ' + nl + ' class' + (nl === 1 ? '' : 'es') + '? Only approved work is sent, to the assignments Scratch Quest posted. ' + (S.gcReturn ? 'Grades will be returned, so students see them.' : 'Students won’t see them until the work is returned.'), 'Send them').then(function (ok) { if (ok) gcSendAll(); });
       return;
@@ -4042,7 +4054,7 @@
       updateMe(res, btn);
       var st = res.student.state.nodes[f.getAttribute('data-node')].status;
       if (st === 'submitted') SQ_FX.sent({ title: title(f.getAttribute('data-node')) });
-      render();
+      render(); gcDoneNote(f.getAttribute('data-node'));
     });
     else if (kind === 'create-class') p = call('createClass', v).then(function (res) { return loadTeacher().then(function () { S.tClass = res.cls.id; toast('Class created! Code: <b>' + esc(res.cls.code) + '</b>'); go('#/t/dash'); }); });
     else if (kind === 'arc-set') { var aid = f.getAttribute('data-id'); S.arcMin = +v.minutes; p = bgSave(call('setArcade', { classId: aid, passMin: +v.passMin, ticketPrice: +v.ticketPrice, questsPerTicket: +v.questsPerTicket }), 'Arcade settings saved'); }

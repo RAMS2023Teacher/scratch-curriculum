@@ -1855,3 +1855,5 @@ html.simple .p-tools { display: none; }
 .cs-crew-m { display: flex; flex-wrap: wrap; gap: .2em .5em; align-items: center; min-width: 0; }
 .cs-crew-x { border: 0; background: none; color: var(--cs-muted); cursor: pointer; font-size: 1em; opacity: .35; } .cs-crew-x:hover { opacity: 1; }
 .cs-empty { color: var(--cs-muted); max-width: 34em; }
+
+.gc-steps { text-align: left; display: inline-block; margin: .2em auto .8em; padding-left: 1.4em; }

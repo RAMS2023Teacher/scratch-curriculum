@@ -294,9 +294,9 @@ function SQ_CLASSROOM(store, gc) {
       gc.listStudents(cls.courseId).forEach(function (p) { if (p.userId && p.email) byUser[p.userId] = String(p.email).toLowerCase(); });
       var mine = {};
       store.getStudents().forEach(function (s) { if (s.classId === cls.id && !s.isTeacher) mine[s.email] = s; });
-      var started = now(), out = [], partial = false;
+      var started = now(), out = [], partial = false, dd = new Date(now()), today = dd.getFullYear() + '-' + ('0' + (dd.getMonth() + 1)).slice(-2) + '-' + ('0' + dd.getDate()).slice(-2);
       tiers.forEach(function (t) {
-        var row = { tier: t, title: tierTitle(t), graded: 0, returned: 0, same: 0, waiting: 0, notDone: 0, failed: 0, points: 0, note: '' };
+        var row = { tier: t, title: tierTitle(t), late: 0, graded: 0, returned: 0, same: 0, waiting: 0, notDone: 0, failed: 0, points: 0, note: '' };
         out.push(row);
         if (partial || now() - started > 270e3) { partial = true; row.note = 'Not sent yet: run it again to finish.'; return; }
         var cw = gc.getCourseWork(cls.courseId, posted[t].id);
@@ -312,7 +312,18 @@ function SQ_CLASSROOM(store, gc) {
           if (!st) continue;
           var ns = nodes.map(function (n) { return st.state.nodes[n.id]; }).filter(Boolean);
           var done = ns.some(function (x) { return x.status === 'done'; });
-          if (!done) { if (ns.some(function (x) { return x.status === 'submitted'; })) row.waiting++; else row.notDone++; continue; }
+          if (!done) {
+            if (ns.some(function (x) { return x.status === 'submitted'; })) { row.waiting++; continue; }
+            row.notDone++;
+            // past due and not turned in: half credit, unless a grade is already there (never replaces one you typed)
+            if (args.late50 && posted[t].due && posted[t].due < today && sub.assignedGrade == null && !sub.draftGrade) {
+              try {
+                gc.setGrade(cls.courseId, posted[t].id, sub.id, cw.maxPoints / 2); row.late++;
+                if (args.returnGrades && sub.state !== 'RETURNED') gc.returnSubmission(cls.courseId, posted[t].id, sub.id);
+              } catch (e) { if (/^OUTSIDE/.test(e.message)) break; row.failed++; row.note = String(e.message).slice(0, 160); }
+            }
+            continue;
+          }
           // the score given when approving (scaled if Classroom's points were changed); full points if none was given
           var gr = ns.filter(function (x) { return x.status === 'done'; })[0].grade;
           var grade = gr && gr.max > 0 ? (gr.max === cw.maxPoints ? gr.points : Math.round(gr.points / gr.max * cw.maxPoints * 2) / 2) : cw.maxPoints;

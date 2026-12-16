@@ -298,6 +298,20 @@ test('send grades: approved quests get full points on the student’s own Classr
   r = as(T, 'classroomGrades', { classId, tiers: [1], returnGrades: true });
   assert.strictEqual(counters.gradePatches, before); assert.strictEqual(r.results[0].returned, 1);
   assert.strictEqual(created.grades[q1.id + '|u-maya.lopez@school.org'].state, 'RETURNED');
+  // past due and not turned in: half credit when the teacher asks for it, once, and never over a grade already there
+  {
+    const yest = new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10), maxP = r.results[0].points;
+    assert.strictEqual(as(T, 'classroomGrades', { classId, tiers: [1], late50: true }).results[0].late, 0, 'not past due: nothing happens');
+    as(T, 'classroomSetDue', { classId, tier: 1, due: new Date().toLocaleDateString('en-CA') });
+    require('vm').runInContext('var __rn0 = Date.now; Date.now = function () { return __rn0() + 2 * 864e5; };', ctx); // two days later
+    const lr = as(T, 'classroomGrades', { classId, tiers: [1], late50: true }).results[0];
+    assert.ok(lr.late > 0 && lr.late === lr.notDone, 'everyone who has not turned it in gets half');
+    assert.ok(Object.values(created.grades).some(g => g.grade === maxP / 2));
+    assert.strictEqual(created.grades[q1.id + '|u-maya.lopez@school.org'].grade, maxP, 'approved work keeps its real grade');
+    assert.strictEqual(as(T, 'classroomGrades', { classId, tiers: [1], late50: true }).results[0].late, 0, 'not given twice');
+    require('vm').runInContext('Date.now = __rn0;', ctx);
+    assert.ok(as('maya.lopez@school.org', 'bootstrap').cls.gc[1], 'students get the Classroom link for the Mark as done reminder');
+  }
   // all posted quests at once; an ungraded assignment explains itself
   r = as(T, 'classroomGrades', { classId });
   assert.deepStrictEqual(r.results.map(x => x.tier), Object.keys(as(T, 'teacherData').classes.find(c => c.id === classId).posted).map(Number).sort((a, b) => a - b));
