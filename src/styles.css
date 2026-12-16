@@ -1810,16 +1810,18 @@ html.simple .p-tools { display: none; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .p-proj.must { background: #40200a; color: #ffe0c7; } }
 
 /* Class Screen homework */
-.cs-hwbar { display: flex; align-items: center; gap: .8em; padding: .55em .9em; margin-bottom: .6em; border-radius: .6em; background: #c81e2b; color: #fff; }
-.cs-hwbar[hidden] { display: none; }
-.cs-hwbar b { display: block; font-size: 1.15em; } .cs-hwbar div { flex: 1; min-width: 0; } .cs-hw-ico { font-size: 1.6em; }
-.cs-hw-n { background: #fff; color: #8f1019; font-weight: 800; padding: .25em .7em; border-radius: 999px; white-space: nowrap; }
-.cs.hw-on .cs-st:not(.finish):not(.handed).has-kids .cs-st-kids { background: #ffd9dc; outline: .14em solid #c81e2b; }
-.cs.hw-on .cs-st:not(.finish):not(.handed).has-kids .cs-st-l { color: #c81e2b; font-weight: 800; }
-.cs.hw-on.dark .cs-st:not(.finish):not(.handed).has-kids .cs-st-kids { background: #5a141a; }
-.cs-btn.on#cs-hwbtn { background: #c81e2b; color: #fff; border-color: #c81e2b; }
-.cs-due { color: #c81e2b; font-weight: 800; } .cs.dark .cs-due { color: #ff9aa2; }
-.cs-other.hw { background: #ffd9dc; outline: .12em solid #c81e2b; color: #7a0d15; }
+/* Due dates from Google Classroom: red = past due, orange = due today, blue = due in the next 7 days */
+.cs { --due-late: #c81e2b; --due-late-bg: #ffd9dc; --due-today: #c2570c; --due-today-bg: #ffe4c4; --due-soon: #1d5fd1; --due-soon-bg: #dbe8ff; }
+.cs.dark { --due-late-bg: #5a141a; --due-today-bg: #5a3208; --due-soon-bg: #17336b; }
+.due-late { --dc: var(--due-late); --db: var(--due-late-bg); } .due-today { --dc: var(--due-today); --db: var(--due-today-bg); } .due-soon { --dc: var(--due-soon); --db: var(--due-soon-bg); } .due-later { --dc: #64748b; --db: transparent; }
+.cs-st[class*="due-"] .cs-st-kids { background: var(--db); outline: .12em solid var(--dc); border-radius: .5em; }
+.cs-st-due { display: block; max-width: 100%; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; margin: .15em auto .25em; padding: .05em .5em; border-radius: 999px; background: var(--dc); color: #fff; font-size: .72em; font-weight: 800; white-space: nowrap; }
+.cs-due { color: #fff; background: var(--dc); padding: .05em .55em; border-radius: 999px; font-weight: 800; }
+.cs-other[class*="due-"] { background: var(--db); outline: .12em solid var(--dc); }
+.cs-duerow { display: grid; grid-template-columns: 1fr auto auto; gap: 0 .6em; align-items: center; padding: .35em .6em; margin-top: .35em; border-radius: .45em; border-left: .35em solid var(--dc); background: var(--db); }
+.cs-duerow b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-duetag { background: var(--dc); color: #fff; font-weight: 800; font-size: .8em; padding: .05em .55em; border-radius: 999px; white-space: nowrap; }
+.cs-dueleft { font-size: .82em; white-space: nowrap; }
 
 /* Bug hunt steps: build it broken, run it, find it, fix it */
 .dbg { margin: 10px 0; padding-left: 1.5em; }
