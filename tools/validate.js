@@ -39,7 +39,8 @@ for (const id of ids) {
     if (hasCode) {
       code++;
       if (!s.where) E(P + 'code step needs where');
-      if (!['new', 'add', 'replace'].includes(s.change)) E(P + 'code step needs change new|add|replace');
+      if (s.bug) { ['run', 'clue'].forEach(k => { if (!s[k]) E(P + 'bug step needs ' + k); }); scripts.push([id + ' ' + P + 'bug', s.bug]); }
+      else if (!['new', 'add', 'replace'].includes(s.change)) E(P + 'code step needs change new|add|replace');
       if ((s.change === 'add' || s.change === 'replace') && !s.changeNote) E(P + 'add/replace needs changeNote');
       if (!['full', 'parsons', 'goal'].includes(s.scaffold)) E(P + 'code step needs scaffold full|parsons|goal');
       if (s.scaffold === 'goal' && !s.stretch) goal++;

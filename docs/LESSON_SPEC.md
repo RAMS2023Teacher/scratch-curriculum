@@ -76,6 +76,11 @@ SQ_LESSONS.g1 = {
   wrap: true,                       // OPTIONAL: a "name it, save it, share it" step. It has no card of its own: its `text` shows under Tell me more on the Turn in card, and it is ticked when the quest is turned in. Put it last in the steps list.
   stretch: true,                    // OPTIONAL: step is "if you have time". Max 2 per lesson; never needed for the checklist.
   solo: "...",                      // REQUIRED if the step involves a partner/neighbor/friend: what to do if nobody is free
+  bug: "scratchblocks text",        // OPTIONAL bug hunt step (m1): the BROKEN script. The card then shows four numbered moves: build it, run it, find it, fix it. `blocks` is the fixed script (shown if scaffold is full, behind "Stuck? Show me the fix" if goal). Needs `run` and `clue`; `change` is not used.
+  run: "...",                       // bug steps: how to run it, what should happen and what really happens (HTML)
+  clue: "...",                      // bug steps: where to look to find the bug (HTML)
+  prep: "...",                      // OPTIONAL on bug steps: set-up before building (make a variable, add a sprite, which script goes on which sprite)
+  open: true,                       // OPTIONAL: "Tell me more" starts open (for a read-only step where the text is the point)
   frame: "..."                      // OPTIONAL writing template / sentence frames for any writing task (use \n for lines)
 }
 ```

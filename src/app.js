@@ -731,6 +731,7 @@
   function stepWhy(s) {
     var sc = simple() ? 'full' : s.scaffold, w;
     if (s.wrap) w = ['💾', 'Save and share', 'This is how your teacher sees your work.'];
+    else if (s.bug) w = ['🐛', 'Bug hunt', 'This script is broken on purpose. Build it, run it, find the bug, then fix it. Same project.'];
     else if (!s.blocks && !s.options) w = ['👀', 'Read and do', 'There are no new blocks to build in this step.'];
     else if (sc === 'parsons') w = ['🧩', 'Practice', 'The blocks are mixed up. Work out the order. It goes in the same project.'];
     else if (sc === 'goal') w = ['💪', 'Your turn', 'Build it yourself with blocks you already know. It goes in the same project.'];
@@ -858,6 +859,16 @@
   function stepBody(id, i, teacher) {
     var s = L[id].steps[i], h = '';
     var noHats = !L[id].steps.some(function (x) { return /(^|\n)\s*(when |define )/.test(String(x.blocks || '') + '\n' + (x.options || []).map(function (o) { return o.blocks; }).join('\n')); });
+    if (s.bug) {
+      // a bug hunt step: the same four moves every time, with the broken script on the card
+      var open = teacher || simple() || s.scaffold === 'full', fix = '<pre class="blocks">' + esc(s.blocks) + '</pre>';
+      return whereFor({ where: s.where }) + shotsFor(s.shots) + '<ol class="dbg">' +
+        '<li><b>Build this broken script.</b> Copy it exactly. The bug is in it on purpose.' + (s.prep ? '<br><span class="say">' + s.prep + '</span>' : '') + '<pre class="blocks">' + esc(s.bug) + '</pre></li>' +
+        '<li><b>Run it and watch.</b> <span class="say">' + s.run + '</span></li>' +
+        '<li><b>Find the bug.</b> <span class="say">' + s.clue + '</span></li>' +
+        '<li><b>Fix your script.</b> Change the script you built. Do not build a second one. Then run it again to check.' +
+        (open ? '<div class="scaf-label small">The fixed script looks like this:</div>' + fix : '<details class="p-more answer"><summary><svg class="i"><use href="#i-help"/></svg> Stuck? Show me the fix</summary>' + fix + '</details>') + '</li></ol>';
+    }
     h += whereFor(s) + shotsFor(s.shots);
     if (s.options && s.options.length) {
       var key = id + '.' + i;
@@ -971,7 +982,7 @@
       var coreList = coreUI(Ls), num = s.stretch ? 'Stretch step' : 'Step ' + (coreList.indexOf(c.i) + 1) + ' of ' + coreList.length;
       h += '<div class="p-kicker">' + num + (s.stretch ? ' <span class="stretch-tag"><svg class="i"><use href="#i-star"/></svg> If you have time</span>' : '') + '</div><h2 class="p-h say">' + esc(s.title) + '</h2>' + stepWhy(s) +
         '<p class="p-say say">' + (s.short || s.text) + '</p>' + stepBody(id, c.i) + (s.wrap ? shareHow() : '') +
-        '<div class="p-extras">' + (s.short ? '<details class="p-more"><summary><svg class="i"><use href="#i-book"/></svg> Tell me more</summary><div class="p-text say">' + s.text + '</div></details>' : '') +
+        '<div class="p-extras">' + (s.short ? '<details class="p-more"' + (s.open ? ' open' : '') + '><summary><svg class="i"><use href="#i-book"/></svg> Tell me more</summary><div class="p-text say">' + s.text + '</div></details>' : '') +
         (s.tip ? '<details class="p-more hint"><summary><svg class="i"><use href="#i-bulb"/></svg> Need a hint?</summary><p class="say">' + s.tip + '</p></details>' : '') +
         (s.boost && !simple() ? '<details class="p-more boost"><summary><svg class="i"><use href="#i-zap"/></svg> Too easy? Level up</summary><p class="say">' + s.boost + '</p></details>' : '') +
         (s.solo ? '<details class="p-more solo"><summary><svg class="i"><use href="#i-user"/></svg> No partner free right now?</summary><p class="say">' + s.solo + '</p></details>' : '') + (readOnly || simple() ? '' : confBtn(id, 'step', c.i)) + '</div>';

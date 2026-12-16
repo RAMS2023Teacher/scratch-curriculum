@@ -1825,6 +1825,12 @@ html.simple .p-tools { display: none; }
 .cs-due { color: #c81e2b; font-weight: 800; } .cs.dark .cs-due { color: #ff9aa2; }
 .cs-other.hw { background: #ffd9dc; outline: .12em solid #c81e2b; color: #7a0d15; }
 
+/* Bug hunt steps: build it broken, run it, find it, fix it */
+.dbg { margin: 10px 0; padding-left: 1.5em; }
+.dbg > li { margin: 0 0 12px; padding-left: 4px; }
+.dbg > li::marker { font-weight: 800; color: #c2410c; }
+.dbg > li:first-child > pre.blocks { border: 2px dashed #ea580c; }
+
 </style>
 
 <div id="app"><div style="padding:60px 16px;text-align:center;font:18px/1.5 system-ui,sans-serif;color:#555">Loading Scratch Quest…</div></div>
@@ -10116,7 +10122,7 @@ SQ_LESSONS.m1 = {
   mission: "Find and fix bugs, then read code that someone else wrote.",
   minutes: "45",
   skill: "Debugging & Reading Code",
-  goal: "By the end of this quest you will use four bug hunting strategies to fix four real bugs, and explain what a script in someone else's project does.",
+  goal: "By the end of this quest you will find and fix four bugs with the same four moves, and explain what a script in someone else's project does.",
   vocab: [
     { term: "Bug", def: "A mistake in code that makes the program do something you did not expect.", icon: "🐛" },
     { term: "Debugging", def: "Finding a bug and fixing it.", icon: "🔍" },
@@ -10124,81 +10130,81 @@ SQ_LESSONS.m1 = {
     { term: "Trace", def: "Read code one block at a time, the same way the computer runs it.", icon: "👣" },
     { term: "Test", def: "Run the program on purpose to check if it works.", icon: "🧪" }
   ],
-  warmup: "Think of one bug you had in a project so far. What did you expect? What really happened? How did you fix it? Write one sentence, or tell a neighbor.",
+  warmup: "Think of one time your project did not do what you wanted. What did you want to happen? What really happened? Tell a neighbor, or write one sentence.",
   needs: [],
   steps: [
     {
-      title: "The Bug Hunter's toolkit",
-      short: "Write the four bug hunting strategies in your notes.",
-      text: "Make a new project. Then write these four strategies in your notes. You will use them on every bug today.<br><b>1. Expected vs. actual:</b> say out loud what SHOULD happen and what DOES happen.<br><b>2. Trace:</b> read the script one block at a time, like the computer.<br><b>3. Test small:</b> click one script by itself and watch what it does.<br><b>4. Watch values:</b> check the box next to a variable so you can see it on the Stage while the project runs.",
-      frame: "Strategy 1: Expected vs. actual means ___\nStrategy 2: Trace means ___\nStrategy 3: Test small means ___\nStrategy 4: Watch values means ___\nThe one I want to try first: ___",
-      tip: "Name your project anything you like. One idea: Bug Hunt."
+      title: "How a bug hunt works",
+      open: true,
+      short: "Make a new project called Bug Hunt. Then read the four moves.",
+      text: "Make a <b>new</b> project and name it <b>Bug Hunt</b>. All four bugs go in this one project, on the cat.<br>In this quest the scripts are <b>broken on purpose</b>. Yes, you build the broken script first! Every bug uses the same four moves:<br><b>1. Build</b> the broken script, exactly as shown.<br><b>2. Run</b> it and watch. What should happen? What really happens?<br><b>3. Find</b> the bug. Read the script one block at a time, like the computer does.<br><b>4. Fix</b> the script you built, then run it again to check.<br>When a bug is fixed, leave the fixed script in your project and go to the next bug."
     },
     {
-      title: "Bug #1: The frozen sprite (worked example)",
-      short: "Build the buggy script, find the bug, and watch how we fix it.",
-      text: "Build this buggy script on the cat sprite, exactly as you see it:<pre class=\"blocks\">when green flag clicked\nif &lt;key (right arrow v) pressed?&gt; then\nchange x by (10)\nend</pre>Click the green flag, then press the right arrow. The cat does not move!<br><b>Expected:</b> the cat moves every time I press the arrow. <b>Actual:</b> nothing happens.<br><b>Trace it:</b> the green flag is clicked. The <code>if</code> checks the key ONE time, right away. You were not pressing the key yet, so it skips the inside. Then the script is done. Nothing checks again.<br><b>Fix:</b> put the <code>if</code> inside a <code>forever</code> so the key is checked again and again. The fixed script is below.",
+      title: "Bug 1: The frozen cat",
+      short: "We do this one together. Follow the four moves. The fix is shown.",
+      text: "<b>Why it was broken:</b> an <code>if</code> block checks only one time. The script started, checked the key, saw you were not pressing it, and ended.<br><b>Why the fix works:</b> <code>forever</code> makes the <code>if</code> check again and again, so it catches the key when you press it.",
       where: "Cat sprite (Sprite1)",
-      change: "replace",
-      changeNote: "Fixes the buggy script you just built: drag a forever between the hat and the if.",
       scaffold: "full",
+      bug: "when green flag clicked\nif <key (right arrow v) pressed?> then\nchange x by (10)\nend",
+      run: "Click the green flag. Then press the right arrow key a few times.<br><b>Should happen:</b> the cat moves right. <b>Really happens:</b> the cat does not move.",
+      clue: "The <code>if</code> checks the key only ONE time, right when you click the flag. You were not pressing the key yet. Then the script is over. Nothing checks again.",
       blocks: "when green flag clicked\nforever\nif <key (right arrow v) pressed?> then\nchange x by (10)\nend\nend",
-      tip: "Click the Stage first so Scratch hears your key presses."
+      tip: "To fix it, drag a forever block from Control. Put it under the hat block, and put the whole if block inside it."
     },
     {
-      title: "Bug #2: The runaway score",
-      short: "Build the score bug, then put the fixed blocks in order.",
-      text: "Add the <b>Apple</b> sprite. Make a variable called <code>score</code> (For all sprites). On the cat, build this buggy script:<pre class=\"blocks\">when green flag clicked\nforever\nif &lt;touching (Apple v)?&gt; then\nchange [score v] by (1)\nend\nend</pre>Drag the cat onto the apple, then away. Click the green flag again. Watch the score.<br>This script has <b>TWO</b> bugs. Expected: the score starts at 0, and each touch gives 1 point. Actual: what do you see?<br>Fix both bugs. The fix uses one new block: <code>not</code>, the green block in <b>Operators</b>. <code>not &lt;touching Apple?&gt;</code> is true when the cat is NOT touching the apple.",
+      title: "Bug 2: The score that will not reset",
+      short: "Now you try. Follow the four moves and fix it yourself.",
+      text: "<b>Why it was broken:</b> a variable keeps its number until a block changes it. Clicking the green flag does not set it back by itself.<br>Good games always set the score to 0 at the start.",
       where: "Cat sprite (Sprite1)",
-      change: "replace",
-      changeNote: "Replaces the buggy score script you built in this step.",
-      scaffold: "parsons",
-      blocks: "when green flag clicked\nset [score v] to (0)\nforever\nif <touching (Apple v)?> then\nchange [score v] by (1)\nwait until <not <touching (Apple v)?>>\nend\nend",
+      scaffold: "goal",
+      prep: "First make a variable called <code>score</code>. These are two more scripts on the cat. Keep your Bug 1 script.",
+      bug: "when this sprite clicked\nchange [score v] by (1)\n\nwhen green flag clicked\ngo to x: (0) y: (0)",
+      run: "Click the cat 3 times. The score is 3. Now click the green flag to start a new game.<br><b>Should happen:</b> the score goes back to 0. <b>Really happens:</b> the score is still 3.",
+      clue: "Read the green flag script one block at a time. Does any block put the score back to 0? You need to add one block.",
+      blocks: "when green flag clicked\nset [score v] to (0)\ngo to x: (0) y: (0)",
       shots: ["make-variable"],
-      tip: "Use strategy 4: check the box next to score and watch it. How many times does the forever loop run while the cat sits on the apple?"
+      tip: "Look in Variables for the block that starts with the word set."
     },
     {
-      title: "Bug #3: The missing hero",
-      short: "Build the hide bug, then fix it without help.",
-      text: "On the cat, build these two scripts:<pre class=\"blocks\">when [h v] key pressed\nhide\n\nwhen green flag clicked\ngo to x: (0) y: (0)\nsay [Here I am!] for (2) seconds</pre>Press <b>h</b>. Then click the green flag. The cat says \"Here I am!\" but you cannot see it!<br>Fix it so the cat is ALWAYS seen after you click the green flag, even if someone pressed h before.",
+      title: "Bug 3: The missing cat",
+      short: "Follow the four moves. Fix it so the cat always comes back.",
+      text: "<b>Why it was broken:</b> a hidden sprite stays hidden until a block shows it again. The green flag does not undo it by itself.<br>This is called a <b>reset bug</b>. Bug 2 was one too!",
       where: "Cat sprite (Sprite1)",
-      change: "add",
-      changeNote: "Add to the green flag script from this step. Do not change the h key script.",
       scaffold: "goal",
-      blocks: "when green flag clicked\nshow\ngo to x: (0) y: (0)\nsay [Here I am!] for (2) seconds",
-      tip: "Trace it: what did the sprite do the LAST time the project ran? Does the green flag script undo that?"
+      prep: "Two more scripts on the cat. Keep your other scripts.",
+      bug: "when [h v] key pressed\nhide\n\nwhen green flag clicked\nsay [Here I am!] for (2) seconds",
+      run: "Press the <b>h</b> key. The cat hides. Now click the green flag.<br><b>Should happen:</b> you see the cat say \"Here I am!\" <b>Really happens:</b> the cat is still hidden.",
+      clue: "What did the cat do the last time? Does the green flag script undo it? Add one block from Looks. Do not change the h key script.",
+      blocks: "when green flag clicked\nshow\nsay [Here I am!] for (2) seconds",
+      tip: "The block you need is the opposite of hide."
     },
     {
-      title: "Bug #4: The message that never arrives",
-      short: "Build the message bug, then find out why the apple never talks.",
-      text: "On the cat, build this script. Use <b>New message</b> and type <code>start game</code>:<pre class=\"blocks\">when green flag clicked\nsay [Ready?] for (2) seconds\nbroadcast (start game v)</pre>On the <b>Apple</b>, build this script. Use <b>New message</b> again and type the name with a typo: <code>start gmae</code>.<pre class=\"blocks\">when I receive [start gmae v]\nsay [Let's go!] for (2) seconds</pre>Click the green flag. The cat talks, but the apple never says \"Let's go!\". Find the bug and fix it.",
-      where: "Apple sprite",
-      change: "replace",
-      changeNote: "Fixes the when I receive script on the Apple. Do not change the cat.",
+      title: "Bug 4: The message that never arrives",
+      short: "Follow the four moves. This bug hides in a name.",
+      text: "<b>Why it was broken:</b> Scratch thinks <code>start game</code> and <code>start gmae</code> are two different messages. The cat sends one. The apple waits for the other one forever.<br>Names must match letter for letter.",
+      where: "Cat sprite AND Apple sprite",
       scaffold: "goal",
+      prep: "Add the <b>Apple</b> sprite. The first script goes on the <b>cat</b>: pick <b>New message</b> and type <code>start game</code>. The second script goes on the <b>Apple</b>: pick <b>New message</b> again and type it wrong on purpose: <code>start gmae</code>.",
+      bug: "when green flag clicked\nbroadcast (start game v)\n\nwhen I receive [start gmae v]\nsay [Let's go!] for (2) seconds",
+      run: "Click the green flag.<br><b>Should happen:</b> the apple says \"Let's go!\" <b>Really happens:</b> the apple says nothing.",
+      clue: "Read the message name on the cat's block. Now read the message name on the apple's block. Go letter by letter. Fix the apple's block.",
       blocks: "when I receive [start game v]\nsay [Let's go!] for (2) seconds",
-      tip: "Test small: click the Apple script by itself. It works! So the problem is not inside it. Now read the message names on both scripts, letter by letter."
+      tip: "Click the little arrow on the apple's when I receive block and pick the other message."
     },
     {
       title: "Code Reader",
-      short: "Open a project from a different branch and explain one script.",
-      text: "Good coders can read code they did not write. Open a classmate's shared project from a <b>different branch</b> than yours (Games, Stories, or Apps). Your teacher's class studio has them.<br>1. Click <b>See Inside</b>.<br>2. Pick ONE script with 4 to 10 blocks. Click each sprite to find one.<br>3. Trace it. Write what it does with the frame.<br>4. Predict: pick one number or word to change. Write what you think will happen.<br>5. Make the change and click the green flag. Were you right?<br>You do not need to save. Changes in See Inside are not saved unless you click <b>Remix</b>.",
+      short: "Open someone else's project and explain one script. You do not build anything.",
+      text: "Good bug hunters can read code they did not write. Open a classmate's shared project from your teacher's class studio.<br>1. Click <b>See Inside</b>.<br>2. Pick ONE short script (4 to 10 blocks).<br>3. Read it one block at a time. Fill in the sentences below.<br>4. Change one number in it. Guess what will happen first. Then click the green flag.<br>You do not need to save. Your changes do not hurt their project.",
       solo: "No classmate projects yet? Open your teacher's example project, or a Starter Project on the Scratch website: click <b>Ideas</b> at the top, then scroll to <b>Starter Projects</b>.",
-      frame: "Project name: ___   Branch: ___\nSprite: ___\nThis script starts when ___.\nFirst it ___. Then it ___. Last it ___.\nI think the coder made it so that ___.\nMy prediction: if I change ___ to ___, then ___ will happen.\nWhat really happened: ___",
-      tip: "See a block you do not know? Drag it out alone and click it to test it small. Then put it back."
-    },
-    {
-      title: "Write a bug report",
-      short: "Write about one bug you fixed in Notes and Credits.",
-      text: "Click the green flag one more time and test all four fixes. Then click <b>Share</b>. On the project page, find the <b>Notes and Credits</b> box. Write a bug report about ONE bug you fixed today.",
-      frame: "Bug: ___\nI expected ___.\nBut actually ___.\nThe strategy that helped me: ___.\nI fixed it by ___."
+      frame: "Project name: ___\nThis script starts when ___.\nFirst it ___. Then it ___. Last it ___.\nMy guess: if I change ___ to ___, then ___.\nWhat really happened: ___",
+      tip: "See a block you do not know? Drag it out alone and click it to see what it does. Then put it back."
     },
     {
       title: "Bug swap",
       short: "Hide one bug in a copy of your project for a partner.",
       stretch: true,
-      text: "Open your branch project. Click <b>File</b>, then <b>Save as a copy</b>, so your working project stays safe. In the copy, add ONE small bug: a wrong number, a missing reset, or a block in the wrong place. Swap computers with a partner who is also on this step. Find and fix their bug with the toolkit. Tell them which strategy helped.",
-      solo: "No partner free? Open your teacher's Mystery Bug project. It has three hidden bugs. Find and fix as many as you can, and write which strategy helped for each one.",
+      text: "Open a project you made in another quest. Click <b>File</b>, then <b>Save as a copy</b>, so your real project stays safe. In the copy, make ONE small bug: a wrong number, a missing reset, or a block in the wrong place. Swap computers with a partner who is also on this step. Use the four moves to find and fix their bug.",
+      solo: "No partner free? Open your teacher's Mystery Bug project. It has three hidden bugs. Find and fix as many as you can.",
       tip: "Keep it fair: only one small bug, and you must know how to fix it yourself."
     }
   ],
@@ -10235,13 +10241,13 @@ SQ_LESSONS.m1 = {
     answer: "when green flag clicked\nset [count v] to (10)\nrepeat (10)\nsay (count) for (1) seconds\nchange [count v] by (-1)\nend\nsay [Blast off!]"
   },
   checklist: [
-    "All four bugs are fixed and I tested each one",
-    "My score starts at 0 and adds only 1 point for each touch",
-    "My Notes and Credits has a bug report: expected, actual, and fix",
-    "I wrote what one script in someone else's project does"
+    "My Bug Hunt project has all four fixed scripts in it",
+    "I ran each one again after I fixed it, and it works",
+    "My score goes back to 0 and my cat shows when I click the green flag",
+    "I explained what one script in someone else's project does"
   ],
-  submit: "Share your bug project and paste the link. Name your project anything you like (idea: Bug Hunt).",
-  teacherNotes: "Pacing: toolkit 4 min, Bug #1 5, Bug #2 8, Bug #3 4, Bug #4 6, Code Reader 10, bug report 5. Bug swap is a stretch. Before class: make a class studio where students add their fork-1 projects (for Code Reader), and make a 'Mystery Bug' project with 3 small bugs (for the solo option). Buggy scripts appear in the step text so students build the bug themselves; the fix is in the step blocks (Bug #1 is a worked example; Bugs #3 and #4 are hidden behind 'Stuck? Show me'). Misconceptions: (1) students think the if 'keeps watching' by itself; it checks once unless it is in a loop. (2) Bug #2: many fix the reset but not the repeat points; have them watch the score monitor while the cat sits on the apple. (3) In Bug #4 Scratch makes 'start gmae' a separate message, so nothing is 'broken' inside either script; the names just do not match. (4) In Code Reader, students describe what a script LOOKS like ('it has a forever') instead of what it DOES; push for 'when ___ happens, the sprite ___'. Accommodations: the frames can be answered out loud or typed as short phrases; students who need less reading can do Bugs #1-#3 plus Code Reader and skip Bug #4. ELLs can label each block of their chosen script with one word in their home language before writing. Pair a strong reader with a student for Code Reader if needed, but each writes their own frame."
+  submit: "Share your Bug Hunt project and paste the link.",
+  teacherNotes: "Pacing: how it works 3 min, Bug 1 (together) 6, Bug 2 7, Bug 3 5, Bug 4 7, Code Reader 10. Bug swap is a stretch. Every bug card has the same four numbered moves: build the broken script (shown on the card with a dashed orange border), run it, find the bug, fix the script they built. Bug 1 shows the fix; Bugs 2 to 4 hide it behind 'Stuck? Show me the fix'. Model Bug 1 on the projector so students see that building a broken script first is the point. All four bugs live in ONE project (Bug Hunt) on the cat, and the fixed scripts stay there, so the turned-in project should have: a forever + if arrow key script, a green flag script with set score to 0, a green flag script with show, and matching start game messages. Before class: make a class studio of shared projects for Code Reader, and a 'Mystery Bug' project with 3 small bugs for the solo option. Misconceptions: (1) students think an if 'keeps watching' by itself; it checks once unless it is in a loop. (2) Students expect the green flag to reset everything; Bugs 2 and 3 are both reset bugs. (3) In Bug 4 Scratch makes 'start gmae' a separate message, so nothing looks broken inside either script. (4) Some students build a second, fixed script next to the broken one; then both run. Have them delete the broken one. Accommodations: the Code Reader sentences can be answered out loud; students who need less reading can do Bugs 1 to 3 and Code Reader."
 };
 
 SQ_LESSONS.m2 = {
@@ -14788,7 +14794,7 @@ var SQ_SOUND = (function () {
 })();
 
 
-var SQ_BUILD = "2026-12-16T13:54";
+var SQ_BUILD = "2026-12-16T14:11";
 var SQ_BLOCKS_PT = {"commands":{"MOTION_MOVESTEPS":"mova %1 passos","MOTION_TURNRIGHT":"gire @turnRight %1 graus","MOTION_TURNLEFT":"gire @turnLeft %1 graus","MOTION_POINTINDIRECTION":"aponte para a direção %1","MOTION_POINTTOWARDS":"aponte para %1","MOTION_GOTOXY":"vá para x: %1 y: %2","MOTION_GOTO":"vá para %1","MOTION_GLIDESECSTOXY":"deslize por %1 segs. até x: %2 y: %3","MOTION_GLIDETO":"deslize por %1 segs. até %2","MOTION_CHANGEXBY":"adicione %1 a x","MOTION_SETX":"mude x para %1","MOTION_CHANGEYBY":"adicione %1 a y","MOTION_SETY":"mude y para %1","MOTION_SETROTATIONSTYLE":"defina o estilo de rotação para %1","LOOKS_SAYFORSECS":"diga %1 por %2 segundos","LOOKS_SAY":"diga %1","LOOKS_THINKFORSECS":"pense %1 por %2 segundos","LOOKS_THINK":"pense %1","LOOKS_SHOW":"mostre","LOOKS_HIDE":"esconda","LOOKS_SWITCHCOSTUMETO":"mude para a fantasia %1","LOOKS_NEXTCOSTUME":"próxima fantasia","LOOKS_NEXTBACKDROP_BLOCK":"próximo cenário","LOOKS_SWITCHBACKDROPTO":"mude para o cenário %1","LOOKS_SWITCHBACKDROPTOANDWAIT":"mude para o cenário %1 e espere","LOOKS_CHANGEEFFECTBY":"mude %2 ao efeito %1","LOOKS_SETEFFECTTO":"defina o efeito %1 como %2","LOOKS_CLEARGRAPHICEFFECTS":"remova os efeitos gráficos","LOOKS_CHANGESIZEBY":"mude %1 no tamanho","LOOKS_SETSIZETO":"defina o tamanho como %1 %","LOOKS_GOTOFRONTBACK":"vá para a camada %1","LOOKS_GOFORWARDBACKWARDLAYERS":"vá para %1 %2 camadas","SOUND_PLAY":"toque o som %1","SOUND_CHANGEEFFECTBY":"mude  %2 no efeito %1","SOUND_SETEFFECTO":"mude o efeito %1 para %2","SOUND_CLEAREFFECTS":"remova os efeitos sonoros","SOUND_PLAYUNTILDONE":"toque o som %1 até o fim","SOUND_STOPALLSOUNDS":"pare todos os sons","music.playDrumForBeats":"toque instrumento %1 por %2 batidas","music.restForBeats":"pausa por %1 batidas","music.playNoteForBeats":"toque a nota %1 por %2 batidas","music.setInstrument":"mudar instrumento para %1","SOUND_CHANGEVOLUMEBY":"mude volume em %1","SOUND_SETVOLUMETO":"mude o volume para %1%","music.changeTempo":"alterar ritmo por %1","music.setTempo":"ajuste ritmo para %1","pen.clear":"apague tudo","pen.stamp":"carimbe","pen.penDown":"use a caneta","pen.penUp":"levante a caneta","pen.setColor":"mude a cor da caneta para %1","pen.changeHue":"adicione %1 a cor da caneta","pen.setColorParam":"mude %1 da caneta para %2","pen.changeColorParam":"adicione %2 %1 da caneta","pen.setHue":"mude a cor da caneta para %1","pen.changeShade":"adicione %1 a tonalidade da caneta","pen.setShade":"mude a tonalidade da caneta para %1","pen.changeSize":"adicione %1 ao tamanho da caneta","pen.setSize":"mude o tamanho da caneta para %1","EVENT_WHENFLAGCLICKED":"quando @greenFlag for clicado","EVENT_WHENKEYPRESSED":"quando a tecla %1 for pressionada","EVENT_WHENTHISSPRITECLICKED":"quando este ator for clicado","EVENT_WHENSTAGECLICKED":"quando o palco for clicado","EVENT_WHENBACKDROPSWITCHESTO":"quando o cenário mudar para %1","EVENT_WHENGREATERTHAN":"quando %1 > %2","EVENT_WHENBROADCASTRECEIVED":"quando eu receber %1","EVENT_BROADCAST":"transmita %1","EVENT_BROADCASTANDWAIT":"transmita %1 e espere","CONTROL_WAIT":"espere %1 seg","CONTROL_REPEAT":"repita %1 vezes","CONTROL_FOREVER":"sempre","CONTROL_IF":"se %1 então","CONTROL_WAITUNTIL":"espere até que %1","CONTROL_REPEATUNTIL":"repita até que %1","CONTROL_STOP":"pare %1","CONTROL_STARTASCLONE":"quando eu começar como um clone","CONTROL_CREATECLONEOF":"crie clone de %1","CONTROL_DELETETHISCLONE":"apague este clone","SENSING_ASKANDWAIT":"pergunte %1 e espere","videoSensing.videoToggle":"mude vídeo para %1","videoSensing.setVideoTransparency":"ajuste transparência do vídeo para %1","videoSensing.whenMotionGreaterThan":"quando detectar sensor de vídeo > %1","SENSING_RESETTIMER":"zere o cronômetro","DATA_SETVARIABLETO":"mude %1 para %2","DATA_CHANGEVARIABLEBY":"adicione %2 a %1","DATA_SHOWVARIABLE":"mostre a variável %1","DATA_HIDEVARIABLE":"esconda a variável %1","DATA_ADDTOLIST":"adicione %1 a %2","DATA_DELETEOFLIST":"apague %1 de %2","DATA_DELETEALLOFLIST":"apague todos os itens de %1","MOTION_IFONEDGEBOUNCE":"se tocar na borda, volte","DATA_INSERTATLIST":"insira %1 na posição %2 de %3","DATA_REPLACEITEMOFLIST":"substitua o item %1 de %2 por %3","DATA_SHOWLIST":"mostre a lista %1","DATA_HIDELIST":"esconda a lista %1","SENSING_OF_XPOSITION":"posição x","SENSING_OF_YPOSITION":"posição y","SENSING_OF_DIRECTION":"direção","SENSING_OF_COSTUMENUMBER":"n° da fantasia","LOOKS_COSTUMENUMBERNAME":"fantasia %1","SENSING_OF_SIZE":"tamanho","SENSING_OF_BACKDROPNAME":"nome do cenário","LOOKS_BACKDROPNUMBERNAME":"cenário %1","SENSING_OF_BACKDROPNUMBER":"n° do cenário","SOUND_VOLUME":"volume","music.getTempo":"ritmo","SENSING_TOUCHINGOBJECT":"tocando em %1?","SENSING_TOUCHINGCOLOR":"tocando na cor %1?","SENSING_COLORISTOUCHINGCOLOR":"a cor %1 está tocando na cor %2?","SENSING_DISTANCETO":"distância até %1","SENSING_ANSWER":"resposta","SENSING_KEYPRESSED":"tecla %1 pressionada?","SENSING_MOUSEDOWN":"mouse pressionado?","SENSING_MOUSEX":"posição x do mouse","SENSING_MOUSEY":"posição y do mouse","SENSING_SETDRAGMODE":"defina modo de arrasto para %1","SENSING_LOUDNESS":"ruído","videoSensing.videoOn":"vídeo %1 para %2","SENSING_TIMER":"cronômetro","SENSING_OF":"%1 de %2","SENSING_CURRENT":"%1 atual","SENSING_DAYSSINCE2000":"número de dias desde 2000","SENSING_USERNAME":"nome de usuário","OPERATORS_ADD":"%1 + %2","OPERATORS_SUBTRACT":"%1 - %2","OPERATORS_MULTIPLY":"%1 * %2","OPERATORS_DIVIDE":"%1 / %2","OPERATORS_RANDOM":"número aleatório entre %1 e %2","OPERATORS_LT":"%1 < %2","OPERATORS_EQUALS":"%1 = %2","OPERATORS_GT":"%1 > %2","OPERATORS_AND":"%1 e %2","OPERATORS_OR":"%1 ou %2","OPERATORS_NOT":"não %1","OPERATORS_JOIN":"junte %1 com %2","OPERATORS_LETTEROF":"letra %1 de %2","OPERATORS_LENGTH":"tamanho de %1","OPERATORS_MOD":"resto de %1 por %2","OPERATORS_ROUND":"arredondamento de %1","OPERATORS_MATHOP":"%1 de %2","OPERATORS_CONTAINS":"%1 contém %2?","DATA_ITEMOFLIST":"item %1 de %2","DATA_ITEMNUMOFLIST":"item # de %1 em %2","DATA_LENGTHOFLIST":"tamanho de %1","DATA_LISTCONTAINSITEM":"%1 contém %2?","CONTROL_ELSE":"senão","SENSING_USERID":"id do usuário","SENSING_LOUD":"alto?","text2speech.speakAndWaitBlock":"falar %1","text2speech.setVoiceBlock":"defina a voz para %1","text2speech.setLanguageBlock":"defina o idioma como %1","translate.translateBlock":"traduza %1 para %2","translate.viewerLanguage":"idioma","makeymakey.whenKeyPressed":"quando a tecla %1 for pressionada","makeymakey.whenKeysPressedInOrder":"quando %1 forem pressionados em ordem","microbit.whenButtonPressed":"quando o botão %1 for pressionado","microbit.isButtonPressed":"botão %1 pressionado?","microbit.whenGesture":"quando %1","microbit.displaySymbol":"exiba %1","microbit.displayText":"exiba o texto %1","microbit.clearDisplay":"limpe a tela","microbit.whenTilted":"quando inclinado para %1","microbit.isTilted":"inclinado para %1?","microbit.tiltAngle":"ângulo de inclinação para %1","microbit.whenPinConnected":"quando o pino %1 for conectado","ev3.motorTurnClockwise":"gire o motor %1 nesse sentido por %2 segundos","ev3.motorTurnCounterClockwise":"gire o motor %1 naquele sentido por %2 segundos","ev3.motorSetPower":"defina potência do motor %1 em %2 %","ev3.getMotorPosition":"posição do motor %1","ev3.whenButtonPressed":"quando botão %1 for pressionado","ev3.whenDistanceLessThan":"quando distância < %1","ev3.whenBrightnessLessThan":"quando brilho < %1","ev3.buttonPressed":"botão %1 pressionado?","ev3.getDistance":"distância","ev3.getBrightness":"brilho","ev3.beepNote":"som de bip %1 por %2 segundos","wedo2.motorOn":"ligue o motor %1","wedo2.motorOff":"desligue o motor %1","wedo2.startMotorPower":"defina a potência de %1 como %2","wedo2.setMotorDirection":"defina a direção de %1 como %2","wedo2.whenDistance":"quando distância %1 %2","wedo2.getDistance":"distância","wedo2.motorOnFor":"ligue o motor %1 por %2 segundos","wedo2.setLightHue":"defina a cor como %1","wedo2.playNoteFor":"toque a nota %1 por %2 segundos","wedo2.whenTilted":"quando inclinado para %1","wedo2.isTilted":"inclinado para %1?","wedo2.getTiltAngle":"ângulo de inclinação %1","gdxfor.whenGesture":"quando %1","gdxfor.whenForcePushedOrPulled":"quando o sensor de força estiver sendo %1","gdxfor.getForce":"força","gdxfor.whenTilted":"quando inclinado para %1","gdxfor.isTilted":"inclinado para %1?","gdxfor.getTilt":"ângulo de inclinação para %1","gdxfor.isFreeFalling":"caindo?","gdxfor.getSpin":"velocidade de rotação %1","gdxfor.getAcceleration":"aceleração %1","boost.motorOnFor":"ligue o motor %1 por %2 segundos","boost.motorOnForRotation":"ligue o motor %1 por %2 rotações","boost.motorOn":"ligue o motor %1","boost.motorOff":"desligue o motor %1","boost.setMotorPower":"mude a velocidade do motor %1 para %2 %","boost.setMotorDirection":"mude a direção do motor %1 para %2","boost.getMotorPosition":"posição do motor %1","boost.whenColor":"quando um bloco %1 for visto","boost.seeingColor":"vendo bloco %1?","boost.whenTilted":"quando inclinado para %1","boost.getTiltAngle":"ângulo de inclinação %1","boost.setLightHue":"defina a cor como %1"},"dropdowns":{},"ignorelt":[],"soundEffects":["tom","balanço esquerda/direita"],"microbitWhen":["mover","agitar","pular"],"osis":["outros scripts no ator"],"definePrefix":["defina"],"defineSuffix":[],"palette":{"Motion":"Movimento","Looks":"Aparência","Sound":"Som","Events":"Eventos","Control":"Controle","Sensing":"Sensores","Operators":"Operadores","Variables":"Variáveis","My Blocks":"Meus Blocos"},"math":["módulo","arredondamento para baixo de","arredondamento para cima de","raiz quadrada","sen","cos","tg","arcsen","arccos","arctg","ln","logaritmo","e elevado à","10 elevado à"],"aliases":{},"name":"Português Brasileiro","percentTranslated":100};
 
 /* Scratch Quest — page translation for students (Brazilian Portuguese).
@@ -16333,6 +16339,7 @@ var SQ_MAPART = (function () {
   function stepWhy(s) {
     var sc = simple() ? 'full' : s.scaffold, w;
     if (s.wrap) w = ['💾', 'Save and share', 'This is how your teacher sees your work.'];
+    else if (s.bug) w = ['🐛', 'Bug hunt', 'This script is broken on purpose. Build it, run it, find the bug, then fix it. Same project.'];
     else if (!s.blocks && !s.options) w = ['👀', 'Read and do', 'There are no new blocks to build in this step.'];
     else if (sc === 'parsons') w = ['🧩', 'Practice', 'The blocks are mixed up. Work out the order. It goes in the same project.'];
     else if (sc === 'goal') w = ['💪', 'Your turn', 'Build it yourself with blocks you already know. It goes in the same project.'];
@@ -16460,6 +16467,16 @@ var SQ_MAPART = (function () {
   function stepBody(id, i, teacher) {
     var s = L[id].steps[i], h = '';
     var noHats = !L[id].steps.some(function (x) { return /(^|\n)\s*(when |define )/.test(String(x.blocks || '') + '\n' + (x.options || []).map(function (o) { return o.blocks; }).join('\n')); });
+    if (s.bug) {
+      // a bug hunt step: the same four moves every time, with the broken script on the card
+      var open = teacher || simple() || s.scaffold === 'full', fix = '<pre class="blocks">' + esc(s.blocks) + '</pre>';
+      return whereFor({ where: s.where }) + shotsFor(s.shots) + '<ol class="dbg">' +
+        '<li><b>Build this broken script.</b> Copy it exactly. The bug is in it on purpose.' + (s.prep ? '<br><span class="say">' + s.prep + '</span>' : '') + '<pre class="blocks">' + esc(s.bug) + '</pre></li>' +
+        '<li><b>Run it and watch.</b> <span class="say">' + s.run + '</span></li>' +
+        '<li><b>Find the bug.</b> <span class="say">' + s.clue + '</span></li>' +
+        '<li><b>Fix your script.</b> Change the script you built. Do not build a second one. Then run it again to check.' +
+        (open ? '<div class="scaf-label small">The fixed script looks like this:</div>' + fix : '<details class="p-more answer"><summary><svg class="i"><use href="#i-help"/></svg> Stuck? Show me the fix</summary>' + fix + '</details>') + '</li></ol>';
+    }
     h += whereFor(s) + shotsFor(s.shots);
     if (s.options && s.options.length) {
       var key = id + '.' + i;
@@ -16573,7 +16590,7 @@ var SQ_MAPART = (function () {
       var coreList = coreUI(Ls), num = s.stretch ? 'Stretch step' : 'Step ' + (coreList.indexOf(c.i) + 1) + ' of ' + coreList.length;
       h += '<div class="p-kicker">' + num + (s.stretch ? ' <span class="stretch-tag"><svg class="i"><use href="#i-star"/></svg> If you have time</span>' : '') + '</div><h2 class="p-h say">' + esc(s.title) + '</h2>' + stepWhy(s) +
         '<p class="p-say say">' + (s.short || s.text) + '</p>' + stepBody(id, c.i) + (s.wrap ? shareHow() : '') +
-        '<div class="p-extras">' + (s.short ? '<details class="p-more"><summary><svg class="i"><use href="#i-book"/></svg> Tell me more</summary><div class="p-text say">' + s.text + '</div></details>' : '') +
+        '<div class="p-extras">' + (s.short ? '<details class="p-more"' + (s.open ? ' open' : '') + '><summary><svg class="i"><use href="#i-book"/></svg> Tell me more</summary><div class="p-text say">' + s.text + '</div></details>' : '') +
         (s.tip ? '<details class="p-more hint"><summary><svg class="i"><use href="#i-bulb"/></svg> Need a hint?</summary><p class="say">' + s.tip + '</p></details>' : '') +
         (s.boost && !simple() ? '<details class="p-more boost"><summary><svg class="i"><use href="#i-zap"/></svg> Too easy? Level up</summary><p class="say">' + s.boost + '</p></details>' : '') +
         (s.solo ? '<details class="p-more solo"><summary><svg class="i"><use href="#i-user"/></svg> No partner free right now?</summary><p class="say">' + s.solo + '</p></details>' : '') + (readOnly || simple() ? '' : confBtn(id, 'step', c.i)) + '</div>';

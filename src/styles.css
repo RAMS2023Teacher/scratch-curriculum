@@ -1820,3 +1820,9 @@ html.simple .p-tools { display: none; }
 .cs-btn.on#cs-hwbtn { background: #c81e2b; color: #fff; border-color: #c81e2b; }
 .cs-due { color: #c81e2b; font-weight: 800; } .cs.dark .cs-due { color: #ff9aa2; }
 .cs-other.hw { background: #ffd9dc; outline: .12em solid #c81e2b; color: #7a0d15; }
+
+/* Bug hunt steps: build it broken, run it, find it, fix it */
+.dbg { margin: 10px 0; padding-left: 1.5em; }
+.dbg > li { margin: 0 0 12px; padding-left: 4px; }
+.dbg > li::marker { font-weight: 800; color: #c2410c; }
+.dbg > li:first-child > pre.blocks { border: 2px dashed #ea580c; }

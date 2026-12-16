@@ -4,7 +4,7 @@ SQ_LESSONS.m1 = {
   mission: "Find and fix bugs, then read code that someone else wrote.",
   minutes: "45",
   skill: "Debugging & Reading Code",
-  goal: "By the end of this quest you will use four bug hunting strategies to fix four real bugs, and explain what a script in someone else's project does.",
+  goal: "By the end of this quest you will find and fix four bugs with the same four moves, and explain what a script in someone else's project does.",
   vocab: [
     { term: "Bug", def: "A mistake in code that makes the program do something you did not expect.", icon: "🐛" },
     { term: "Debugging", def: "Finding a bug and fixing it.", icon: "🔍" },
@@ -12,81 +12,81 @@ SQ_LESSONS.m1 = {
     { term: "Trace", def: "Read code one block at a time, the same way the computer runs it.", icon: "👣" },
     { term: "Test", def: "Run the program on purpose to check if it works.", icon: "🧪" }
   ],
-  warmup: "Think of one bug you had in a project so far. What did you expect? What really happened? How did you fix it? Write one sentence, or tell a neighbor.",
+  warmup: "Think of one time your project did not do what you wanted. What did you want to happen? What really happened? Tell a neighbor, or write one sentence.",
   needs: [],
   steps: [
     {
-      title: "The Bug Hunter's toolkit",
-      short: "Write the four bug hunting strategies in your notes.",
-      text: "Make a new project. Then write these four strategies in your notes. You will use them on every bug today.<br><b>1. Expected vs. actual:</b> say out loud what SHOULD happen and what DOES happen.<br><b>2. Trace:</b> read the script one block at a time, like the computer.<br><b>3. Test small:</b> click one script by itself and watch what it does.<br><b>4. Watch values:</b> check the box next to a variable so you can see it on the Stage while the project runs.",
-      frame: "Strategy 1: Expected vs. actual means ___\nStrategy 2: Trace means ___\nStrategy 3: Test small means ___\nStrategy 4: Watch values means ___\nThe one I want to try first: ___",
-      tip: "Name your project anything you like. One idea: Bug Hunt."
+      title: "How a bug hunt works",
+      open: true,
+      short: "Make a new project called Bug Hunt. Then read the four moves.",
+      text: "Make a <b>new</b> project and name it <b>Bug Hunt</b>. All four bugs go in this one project, on the cat.<br>In this quest the scripts are <b>broken on purpose</b>. Yes, you build the broken script first! Every bug uses the same four moves:<br><b>1. Build</b> the broken script, exactly as shown.<br><b>2. Run</b> it and watch. What should happen? What really happens?<br><b>3. Find</b> the bug. Read the script one block at a time, like the computer does.<br><b>4. Fix</b> the script you built, then run it again to check.<br>When a bug is fixed, leave the fixed script in your project and go to the next bug."
     },
     {
-      title: "Bug #1: The frozen sprite (worked example)",
-      short: "Build the buggy script, find the bug, and watch how we fix it.",
-      text: "Build this buggy script on the cat sprite, exactly as you see it:<pre class=\"blocks\">when green flag clicked\nif &lt;key (right arrow v) pressed?&gt; then\nchange x by (10)\nend</pre>Click the green flag, then press the right arrow. The cat does not move!<br><b>Expected:</b> the cat moves every time I press the arrow. <b>Actual:</b> nothing happens.<br><b>Trace it:</b> the green flag is clicked. The <code>if</code> checks the key ONE time, right away. You were not pressing the key yet, so it skips the inside. Then the script is done. Nothing checks again.<br><b>Fix:</b> put the <code>if</code> inside a <code>forever</code> so the key is checked again and again. The fixed script is below.",
+      title: "Bug 1: The frozen cat",
+      short: "We do this one together. Follow the four moves. The fix is shown.",
+      text: "<b>Why it was broken:</b> an <code>if</code> block checks only one time. The script started, checked the key, saw you were not pressing it, and ended.<br><b>Why the fix works:</b> <code>forever</code> makes the <code>if</code> check again and again, so it catches the key when you press it.",
       where: "Cat sprite (Sprite1)",
-      change: "replace",
-      changeNote: "Fixes the buggy script you just built: drag a forever between the hat and the if.",
       scaffold: "full",
+      bug: "when green flag clicked\nif <key (right arrow v) pressed?> then\nchange x by (10)\nend",
+      run: "Click the green flag. Then press the right arrow key a few times.<br><b>Should happen:</b> the cat moves right. <b>Really happens:</b> the cat does not move.",
+      clue: "The <code>if</code> checks the key only ONE time, right when you click the flag. You were not pressing the key yet. Then the script is over. Nothing checks again.",
       blocks: "when green flag clicked\nforever\nif <key (right arrow v) pressed?> then\nchange x by (10)\nend\nend",
-      tip: "Click the Stage first so Scratch hears your key presses."
+      tip: "To fix it, drag a forever block from Control. Put it under the hat block, and put the whole if block inside it."
     },
     {
-      title: "Bug #2: The runaway score",
-      short: "Build the score bug, then put the fixed blocks in order.",
-      text: "Add the <b>Apple</b> sprite. Make a variable called <code>score</code> (For all sprites). On the cat, build this buggy script:<pre class=\"blocks\">when green flag clicked\nforever\nif &lt;touching (Apple v)?&gt; then\nchange [score v] by (1)\nend\nend</pre>Drag the cat onto the apple, then away. Click the green flag again. Watch the score.<br>This script has <b>TWO</b> bugs. Expected: the score starts at 0, and each touch gives 1 point. Actual: what do you see?<br>Fix both bugs. The fix uses one new block: <code>not</code>, the green block in <b>Operators</b>. <code>not &lt;touching Apple?&gt;</code> is true when the cat is NOT touching the apple.",
+      title: "Bug 2: The score that will not reset",
+      short: "Now you try. Follow the four moves and fix it yourself.",
+      text: "<b>Why it was broken:</b> a variable keeps its number until a block changes it. Clicking the green flag does not set it back by itself.<br>Good games always set the score to 0 at the start.",
       where: "Cat sprite (Sprite1)",
-      change: "replace",
-      changeNote: "Replaces the buggy score script you built in this step.",
-      scaffold: "parsons",
-      blocks: "when green flag clicked\nset [score v] to (0)\nforever\nif <touching (Apple v)?> then\nchange [score v] by (1)\nwait until <not <touching (Apple v)?>>\nend\nend",
+      scaffold: "goal",
+      prep: "First make a variable called <code>score</code>. These are two more scripts on the cat. Keep your Bug 1 script.",
+      bug: "when this sprite clicked\nchange [score v] by (1)\n\nwhen green flag clicked\ngo to x: (0) y: (0)",
+      run: "Click the cat 3 times. The score is 3. Now click the green flag to start a new game.<br><b>Should happen:</b> the score goes back to 0. <b>Really happens:</b> the score is still 3.",
+      clue: "Read the green flag script one block at a time. Does any block put the score back to 0? You need to add one block.",
+      blocks: "when green flag clicked\nset [score v] to (0)\ngo to x: (0) y: (0)",
       shots: ["make-variable"],
-      tip: "Use strategy 4: check the box next to score and watch it. How many times does the forever loop run while the cat sits on the apple?"
+      tip: "Look in Variables for the block that starts with the word set."
     },
     {
-      title: "Bug #3: The missing hero",
-      short: "Build the hide bug, then fix it without help.",
-      text: "On the cat, build these two scripts:<pre class=\"blocks\">when [h v] key pressed\nhide\n\nwhen green flag clicked\ngo to x: (0) y: (0)\nsay [Here I am!] for (2) seconds</pre>Press <b>h</b>. Then click the green flag. The cat says \"Here I am!\" but you cannot see it!<br>Fix it so the cat is ALWAYS seen after you click the green flag, even if someone pressed h before.",
+      title: "Bug 3: The missing cat",
+      short: "Follow the four moves. Fix it so the cat always comes back.",
+      text: "<b>Why it was broken:</b> a hidden sprite stays hidden until a block shows it again. The green flag does not undo it by itself.<br>This is called a <b>reset bug</b>. Bug 2 was one too!",
       where: "Cat sprite (Sprite1)",
-      change: "add",
-      changeNote: "Add to the green flag script from this step. Do not change the h key script.",
       scaffold: "goal",
-      blocks: "when green flag clicked\nshow\ngo to x: (0) y: (0)\nsay [Here I am!] for (2) seconds",
-      tip: "Trace it: what did the sprite do the LAST time the project ran? Does the green flag script undo that?"
+      prep: "Two more scripts on the cat. Keep your other scripts.",
+      bug: "when [h v] key pressed\nhide\n\nwhen green flag clicked\nsay [Here I am!] for (2) seconds",
+      run: "Press the <b>h</b> key. The cat hides. Now click the green flag.<br><b>Should happen:</b> you see the cat say \"Here I am!\" <b>Really happens:</b> the cat is still hidden.",
+      clue: "What did the cat do the last time? Does the green flag script undo it? Add one block from Looks. Do not change the h key script.",
+      blocks: "when green flag clicked\nshow\nsay [Here I am!] for (2) seconds",
+      tip: "The block you need is the opposite of hide."
     },
     {
-      title: "Bug #4: The message that never arrives",
-      short: "Build the message bug, then find out why the apple never talks.",
-      text: "On the cat, build this script. Use <b>New message</b> and type <code>start game</code>:<pre class=\"blocks\">when green flag clicked\nsay [Ready?] for (2) seconds\nbroadcast (start game v)</pre>On the <b>Apple</b>, build this script. Use <b>New message</b> again and type the name with a typo: <code>start gmae</code>.<pre class=\"blocks\">when I receive [start gmae v]\nsay [Let's go!] for (2) seconds</pre>Click the green flag. The cat talks, but the apple never says \"Let's go!\". Find the bug and fix it.",
-      where: "Apple sprite",
-      change: "replace",
-      changeNote: "Fixes the when I receive script on the Apple. Do not change the cat.",
+      title: "Bug 4: The message that never arrives",
+      short: "Follow the four moves. This bug hides in a name.",
+      text: "<b>Why it was broken:</b> Scratch thinks <code>start game</code> and <code>start gmae</code> are two different messages. The cat sends one. The apple waits for the other one forever.<br>Names must match letter for letter.",
+      where: "Cat sprite AND Apple sprite",
       scaffold: "goal",
+      prep: "Add the <b>Apple</b> sprite. The first script goes on the <b>cat</b>: pick <b>New message</b> and type <code>start game</code>. The second script goes on the <b>Apple</b>: pick <b>New message</b> again and type it wrong on purpose: <code>start gmae</code>.",
+      bug: "when green flag clicked\nbroadcast (start game v)\n\nwhen I receive [start gmae v]\nsay [Let's go!] for (2) seconds",
+      run: "Click the green flag.<br><b>Should happen:</b> the apple says \"Let's go!\" <b>Really happens:</b> the apple says nothing.",
+      clue: "Read the message name on the cat's block. Now read the message name on the apple's block. Go letter by letter. Fix the apple's block.",
       blocks: "when I receive [start game v]\nsay [Let's go!] for (2) seconds",
-      tip: "Test small: click the Apple script by itself. It works! So the problem is not inside it. Now read the message names on both scripts, letter by letter."
+      tip: "Click the little arrow on the apple's when I receive block and pick the other message."
     },
     {
       title: "Code Reader",
-      short: "Open a project from a different branch and explain one script.",
-      text: "Good coders can read code they did not write. Open a classmate's shared project from a <b>different branch</b> than yours (Games, Stories, or Apps). Your teacher's class studio has them.<br>1. Click <b>See Inside</b>.<br>2. Pick ONE script with 4 to 10 blocks. Click each sprite to find one.<br>3. Trace it. Write what it does with the frame.<br>4. Predict: pick one number or word to change. Write what you think will happen.<br>5. Make the change and click the green flag. Were you right?<br>You do not need to save. Changes in See Inside are not saved unless you click <b>Remix</b>.",
+      short: "Open someone else's project and explain one script. You do not build anything.",
+      text: "Good bug hunters can read code they did not write. Open a classmate's shared project from your teacher's class studio.<br>1. Click <b>See Inside</b>.<br>2. Pick ONE short script (4 to 10 blocks).<br>3. Read it one block at a time. Fill in the sentences below.<br>4. Change one number in it. Guess what will happen first. Then click the green flag.<br>You do not need to save. Your changes do not hurt their project.",
       solo: "No classmate projects yet? Open your teacher's example project, or a Starter Project on the Scratch website: click <b>Ideas</b> at the top, then scroll to <b>Starter Projects</b>.",
-      frame: "Project name: ___   Branch: ___\nSprite: ___\nThis script starts when ___.\nFirst it ___. Then it ___. Last it ___.\nI think the coder made it so that ___.\nMy prediction: if I change ___ to ___, then ___ will happen.\nWhat really happened: ___",
-      tip: "See a block you do not know? Drag it out alone and click it to test it small. Then put it back."
-    },
-    {
-      title: "Write a bug report",
-      short: "Write about one bug you fixed in Notes and Credits.",
-      text: "Click the green flag one more time and test all four fixes. Then click <b>Share</b>. On the project page, find the <b>Notes and Credits</b> box. Write a bug report about ONE bug you fixed today.",
-      frame: "Bug: ___\nI expected ___.\nBut actually ___.\nThe strategy that helped me: ___.\nI fixed it by ___."
+      frame: "Project name: ___\nThis script starts when ___.\nFirst it ___. Then it ___. Last it ___.\nMy guess: if I change ___ to ___, then ___.\nWhat really happened: ___",
+      tip: "See a block you do not know? Drag it out alone and click it to see what it does. Then put it back."
     },
     {
       title: "Bug swap",
       short: "Hide one bug in a copy of your project for a partner.",
       stretch: true,
-      text: "Open your branch project. Click <b>File</b>, then <b>Save as a copy</b>, so your working project stays safe. In the copy, add ONE small bug: a wrong number, a missing reset, or a block in the wrong place. Swap computers with a partner who is also on this step. Find and fix their bug with the toolkit. Tell them which strategy helped.",
-      solo: "No partner free? Open your teacher's Mystery Bug project. It has three hidden bugs. Find and fix as many as you can, and write which strategy helped for each one.",
+      text: "Open a project you made in another quest. Click <b>File</b>, then <b>Save as a copy</b>, so your real project stays safe. In the copy, make ONE small bug: a wrong number, a missing reset, or a block in the wrong place. Swap computers with a partner who is also on this step. Use the four moves to find and fix their bug.",
+      solo: "No partner free? Open your teacher's Mystery Bug project. It has three hidden bugs. Find and fix as many as you can.",
       tip: "Keep it fair: only one small bug, and you must know how to fix it yourself."
     }
   ],
@@ -123,11 +123,11 @@ SQ_LESSONS.m1 = {
     answer: "when green flag clicked\nset [count v] to (10)\nrepeat (10)\nsay (count) for (1) seconds\nchange [count v] by (-1)\nend\nsay [Blast off!]"
   },
   checklist: [
-    "All four bugs are fixed and I tested each one",
-    "My score starts at 0 and adds only 1 point for each touch",
-    "My Notes and Credits has a bug report: expected, actual, and fix",
-    "I wrote what one script in someone else's project does"
+    "My Bug Hunt project has all four fixed scripts in it",
+    "I ran each one again after I fixed it, and it works",
+    "My score goes back to 0 and my cat shows when I click the green flag",
+    "I explained what one script in someone else's project does"
   ],
-  submit: "Share your bug project and paste the link. Name your project anything you like (idea: Bug Hunt).",
-  teacherNotes: "Pacing: toolkit 4 min, Bug #1 5, Bug #2 8, Bug #3 4, Bug #4 6, Code Reader 10, bug report 5. Bug swap is a stretch. Before class: make a class studio where students add their fork-1 projects (for Code Reader), and make a 'Mystery Bug' project with 3 small bugs (for the solo option). Buggy scripts appear in the step text so students build the bug themselves; the fix is in the step blocks (Bug #1 is a worked example; Bugs #3 and #4 are hidden behind 'Stuck? Show me'). Misconceptions: (1) students think the if 'keeps watching' by itself; it checks once unless it is in a loop. (2) Bug #2: many fix the reset but not the repeat points; have them watch the score monitor while the cat sits on the apple. (3) In Bug #4 Scratch makes 'start gmae' a separate message, so nothing is 'broken' inside either script; the names just do not match. (4) In Code Reader, students describe what a script LOOKS like ('it has a forever') instead of what it DOES; push for 'when ___ happens, the sprite ___'. Accommodations: the frames can be answered out loud or typed as short phrases; students who need less reading can do Bugs #1-#3 plus Code Reader and skip Bug #4. ELLs can label each block of their chosen script with one word in their home language before writing. Pair a strong reader with a student for Code Reader if needed, but each writes their own frame."
+  submit: "Share your Bug Hunt project and paste the link.",
+  teacherNotes: "Pacing: how it works 3 min, Bug 1 (together) 6, Bug 2 7, Bug 3 5, Bug 4 7, Code Reader 10. Bug swap is a stretch. Every bug card has the same four numbered moves: build the broken script (shown on the card with a dashed orange border), run it, find the bug, fix the script they built. Bug 1 shows the fix; Bugs 2 to 4 hide it behind 'Stuck? Show me the fix'. Model Bug 1 on the projector so students see that building a broken script first is the point. All four bugs live in ONE project (Bug Hunt) on the cat, and the fixed scripts stay there, so the turned-in project should have: a forever + if arrow key script, a green flag script with set score to 0, a green flag script with show, and matching start game messages. Before class: make a class studio of shared projects for Code Reader, and a 'Mystery Bug' project with 3 small bugs for the solo option. Misconceptions: (1) students think an if 'keeps watching' by itself; it checks once unless it is in a loop. (2) Students expect the green flag to reset everything; Bugs 2 and 3 are both reset bugs. (3) In Bug 4 Scratch makes 'start gmae' a separate message, so nothing looks broken inside either script. (4) Some students build a second, fixed script next to the broken one; then both run. Have them delete the broken one. Accommodations: the Code Reader sentences can be answered out loud; students who need less reading can do Bugs 1 to 3 and Code Reader."
 };
