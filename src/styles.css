@@ -1811,8 +1811,11 @@ html.simple .p-tools { display: none; }
 
 /* Class Screen homework */
 /* Due dates from Google Classroom: red = past due, orange = due today, blue = due in the next 7 days */
-.cs { --due-late: #c81e2b; --due-late-bg: #ffd9dc; --due-today: #c2570c; --due-today-bg: #ffe4c4; --due-soon: #1d5fd1; --due-soon-bg: #dbe8ff; }
-.cs.dark { --due-late-bg: #5a141a; --due-today-bg: #5a3208; --due-soon-bg: #17336b; }
+:root { --due-late: #c81e2b; --due-late-bg: #ffd9dc; --due-today: #c2570c; --due-today-bg: #ffe4c4; --due-soon: #1d5fd1; --due-soon-bg: #dbe8ff; }
+.cs.dark, [data-theme="dark"] { --due-late-bg: #5a141a; --due-today-bg: #5a3208; --due-soon-bg: #17336b; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --due-late-bg: #5a141a; --due-today-bg: #5a3208; --due-soon-bg: #17336b; } }
+.card .cs-duerow { grid-template-columns: 1fr; gap: .25em; justify-items: start; } .card .cs-duerow b { white-space: normal; } .card .cs-duerow a { color: inherit; }
+.p-due { display: inline-block; margin: 0 0 .5em; }
 .due-late { --dc: var(--due-late); --db: var(--due-late-bg); } .due-today { --dc: var(--due-today); --db: var(--due-today-bg); } .due-soon { --dc: var(--due-soon); --db: var(--due-soon-bg); } .due-later { --dc: #64748b; --db: transparent; }
 .cs-st[class*="due-"] .cs-st-kids { background: var(--db); outline: .12em solid var(--dc); border-radius: .5em; }
 .cs-st-due { display: block; max-width: 100%; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; margin: .15em auto .25em; padding: .05em .5em; border-radius: 999px; background: var(--dc); color: #fff; font-size: .72em; font-weight: 800; white-space: nowrap; }

@@ -446,6 +446,7 @@
     } else {
       html += '<div class="card"><h3><svg class="i"><use href="#i-sparkles"/></svg> You finished the whole quest!</h3><p>Go back and try a branch you skipped for bonus XP and the Explorer badge.</p></div>';
     }
+    html += dueCard();
     var waiting = Object.keys(st.nodes).filter(function (id) { return st.nodes[id].status === 'submitted'; });
     if (waiting.length) html += '<div class="card"><div class="eyebrow"><svg class="i"><use href="#i-clock"/></svg> Waiting for teacher</div>' + waiting.map(function (id) { return '<div><a href="#/quest/' + id + '">' + esc(title(id)) + '</a></div>'; }).join('') + '</div>';
     html += '<div class="card legend"><div class="eyebrow">Map key</div>' +
@@ -968,6 +969,7 @@
         '<h1 class="p-h say">' + esc(Ls.title) + '</h1><p class="p-big say">' + esc(Ls.tagline) + '</p>' +
         (video ? videoEmbed(video) : '') +
         '<div class="p-goal"><b><svg class="i"><use href="#i-target"/></svg> Your mission</b><p class="say">' + esc(Ls.mission || Ls.goal) + '</p></div>' +
+        (function () { var r = myDue().filter(function (x) { return x.t === R.NODE[id].tier; })[0]; return r ? '<div><span class="cs-due p-due due-' + r.di.k + '">' + esc(r.di.t) + '</span></div>' : ''; })() +
         projectBox(id) +
         (SQ_UBD.lessons[id] && !simple() ? '<div class="p-bigq"><b><svg class="i"><use href="#i-help"/></svg> Big question</b><p class="say">' + esc(SQ_UBD.lessons[id].eq) + '</p></div>' : '') +
         '<div class="p-meta"><span><svg class="i"><use href="#i-clock"/></svg> ' + esc(Ls.minutes) + ' min</span><span><svg class="i"><use href="#i-list"/></svg> ' + core + ' steps' + (Ls.steps.length > core && !coreOnly() ? ' + ' + (Ls.steps.length - core) + ' stretch' : '') + '</span></div>' +
@@ -2543,6 +2545,23 @@
     var n = Math.round((d - t) / 864e5), day = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()] + ', ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()] + ' ' + d.getDate();
     return { n: n, k: n < 0 ? 'late' : n === 0 ? 'today' : n <= 7 ? 'soon' : 'later', t: n < 0 ? 'Past due · ' + day : n === 0 ? 'Due today' : n === 1 ? 'Due tomorrow' : 'Due ' + day,
       s: n < 0 ? 'Past due' : n === 0 ? 'Due today' : n === 1 ? 'Due tomorrow' : 'Due ' + day.split(',')[0] };
+  }
+  // the student's own due dates: quests posted with a due date that they have not turned in yet
+  function myDue() {
+    var due = (S.cls && S.cls.due) || {}, nodes = (S.me && S.me.state.nodes) || {};
+    return Object.keys(due).map(Number).map(function (t) {
+      var di = dueInfo(due[t]), ns = R.NODES.filter(function (n) { return n.tier === t; });
+      if (!di || di.n > 14 || ns.some(function (n) { var x = nodes[n.id]; return x && (x.status === 'done' || x.status === 'submitted'); })) return null;
+      var mine = ns.filter(function (n) { return nodes[n.id]; })[0] || (ns.length === 1 ? ns[0] : null);
+      return { t: t, di: di, id: mine && mine.id };
+    }).filter(Boolean).sort(function (a, b) { return a.di.n - b.di.n; });
+  }
+  function dueCard() {
+    var rows = myDue();
+    return rows.length ? '<div class="card"><div class="eyebrow"><svg class="i"><use href="#i-clock"/></svg> Due dates</div>' + rows.map(function (r) {
+      var open = r.id && !/locked|gated/.test(R.nodeStatus(S.me.state, r.id, S.cls)), nm = 'Quest ' + r.t + (r.id ? ' · ' + esc(title(r.id)) : '');
+      return '<div class="cs-duerow due-' + r.di.k + '"><b>' + (open ? '<a href="#/quest/' + r.id + '">' + nm + '</a>' : nm) + '</b><span class="cs-duetag">' + esc(r.di.t) + '</span></div>';
+    }).join('') + '</div>' : '';
   }
   function csStop() { if (S.csTimers) { S.csTimers.forEach(clearInterval); S.csTimers = null; } }
   function csNow() { return Date.now() + (S.cs && S.cs.skew || 0); }
