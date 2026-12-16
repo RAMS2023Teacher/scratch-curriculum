@@ -1849,6 +1849,22 @@ html.simple .p-tools { display: none; }
 .cs-tbar i { display: block; height: 100%; border-radius: 99px; }
 .cs-tnote { font-size: .72em; color: var(--cs-muted); margin: .4em 0 0; }
 
+/* Student teams: banner, box on the quest page, leaderboard on the Class Screen */
+.crew-ban { display: inline-flex; align-items: center; gap: .4em; max-width: 100%; padding: .3em 1.5em .3em .6em; background: var(--c, #3b82f6); color: #fff; font-weight: 800; border-radius: .35em 0 0 .35em; clip-path: polygon(0 0, 100% 0, calc(100% - .8em) 50%, 100% 100%, 0 100%); }
+.crew-ban i { font-style: normal; background: #fff; border-radius: 50%; width: 1.5em; height: 1.5em; display: inline-grid; place-items: center; flex: none; }
+.crew-ban b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 2px rgba(0,0,0,.45); }
+.crew-box { border: 2px dashed var(--line, #c9c5e8); border-radius: 12px; padding: 10px; margin: 8px 0; display: grid; gap: 6px; }
+.crew-box p { margin: 0; } .crew-box .row { gap: 6px; flex-wrap: wrap; } .crew-inv { display: grid; gap: 4px; }
+.crew-opts { display: flex; flex-wrap: wrap; gap: 8px; } .crew-opts input { position: absolute; opacity: 0; }
+.crew-sw { display: grid; place-items: center; width: 2.4em; height: 2.4em; border-radius: 50%; background: var(--bg2); border: 3px solid transparent; font-size: 1.1em; cursor: pointer; }
+.crew-opts input:checked + .crew-sw { border-color: var(--ink, #1c1340); box-shadow: 0 0 0 2px #fff inset; } .crew-opts input:focus-visible + .crew-sw { outline: 3px solid #f59e0b; }
+.crew-pick { justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--line, #ddd); }
+.cs-crews { list-style: none; margin: .4em 0 0; padding: 0; display: grid; gap: .45em; overflow: auto; }
+.cs-crews li { display: grid; grid-template-columns: 2em minmax(0, auto) 1fr auto auto auto; gap: .6em; align-items: center; background: var(--cs-soft); border-radius: .5em; padding: .35em .6em; font-size: 1.05em; }
+.cs-crew-m { display: flex; flex-wrap: wrap; gap: .2em .5em; align-items: center; min-width: 0; }
+.cs-crew-x { border: 0; background: none; color: var(--cs-muted); cursor: pointer; font-size: 1em; opacity: .35; } .cs-crew-x:hover { opacity: 1; }
+.cs-empty { color: var(--cs-muted); max-width: 34em; }
+
 </style>
 </head>
 <body>
@@ -12558,6 +12574,25 @@ function SQ_SERVICE(store) {
     store.saveStudent(st);
     return selfView(st);
   }
+  var CREW_COLORS = ['#ef4444', '#f59e0b', '#22a559', '#3b82f6', '#a855f7', '#ec4899'], CREW_ICONS = ['⭐', '🚀', '🐱', '🔥', '⚡', '🐉', '🎮', '🦊'];
+  function crewOf(c, email, q) { return (c.crews || []).filter(function (k) { return k.quest === q && k.members.indexOf(email) >= 0; })[0] || null; }
+  function crewCtx(st) {
+    var c = findClass(st.classId); if (!c) err('Class not found.');
+    c.crews = c.crews || [];
+    var q = R.profile(st.state).current;
+    return { c: c, q: q, mine: crewOf(c, st.email, q) };
+  }
+  // what one student sees: their team for the quest they are on, invites waiting for them, and who they could invite
+  function crewView(st) {
+    var x = crewCtx(st), studs = store.getStudents().filter(function (s) { return s.classId === st.classId && !s.isTeacher; }), by = {};
+    studs.forEach(function (s) { by[s.email] = s; });
+    var names = function (list) { return list.filter(function (e) { return by[e]; }).map(function (e) { return by[e].name.split(' ')[0]; }); };
+    var out = function (k) { return { id: k.id, name: k.name, color: k.color, icon: k.icon, members: names(k.members), invited: names(k.invites) }; };
+    return { quest: x.q, colors: CREW_COLORS, icons: CREW_ICONS, mine: x.mine ? out(x.mine) : null,
+      invites: x.mine ? [] : x.c.crews.filter(function (k) { return k.quest === x.q && k.invites.indexOf(st.email) >= 0 && k.members.length < 3; }).map(out),
+      free: studs.filter(function (s) { return s.email !== st.email && R.profile(s.state).current === x.q && !crewOf(x.c, s.email, x.q) && !(x.mine && x.mine.invites.indexOf(s.email) >= 0); })
+        .map(function (s) { return { hid: memberId(s.email), name: s.name }; }) };
+  }
   function requireStudent(user) {
     var st = store.getStudent(user.email);
     if (!st) err('Join a class first.');
@@ -12845,6 +12880,54 @@ function SQ_SERVICE(store) {
       var pc = publicClass(findClass(st.classId));
       sig += '|' + (pc ? pc.assess : '');
       return sig === String((args || {}).sig || '') ? { same: true } : { sig: sig, student: selfView(st), cls: pc };
+    },
+    // ---- student teams: a partner or a team of up to 3, picked for one quest at a time ----
+    crewInfo: function (user) { return crewView(requireStudent(user)); },
+    crewCreate: function (user, args) {
+      var st = requireStudent(user), x = crewCtx(st);
+      if (!x.q) err('You have finished every quest!');
+      if (x.mine) err('You are already on a team for this quest.');
+      x.c.crews.push({ id: 'k' + now().toString(36) + Math.floor(Math.random() * 1e4), quest: x.q, name: clean(args.name, 22) || 'Team', color: CREW_COLORS.indexOf(args.color) >= 0 ? args.color : CREW_COLORS[0],
+        icon: CREW_ICONS.indexOf(args.icon) >= 0 ? args.icon : CREW_ICONS[0], members: [st.email], invites: [] });
+      store.saveClass(x.c); return crewView(st);
+    },
+    crewInvite: function (user, args) {
+      var st = requireStudent(user), x = crewCtx(st);
+      if (!x.mine) err('Make a team first.');
+      if (x.mine.members.length + x.mine.invites.length >= 3) err('A team can have 3 people at most.');
+      var who = store.getStudents().filter(function (s) { return s.classId === st.classId && !s.isTeacher && memberId(s.email) === String(args.who); })[0];
+      if (!who || R.profile(who.state).current !== x.q) err('You can only team up with someone on the same quest.');
+      if (crewOf(x.c, who.email, x.q)) err(who.name.split(' ')[0] + ' is already on a team.');
+      if (x.mine.invites.indexOf(who.email) < 0) x.mine.invites.push(who.email);
+      store.saveClass(x.c); return crewView(st);
+    },
+    crewAnswer: function (user, args) {
+      var st = requireStudent(user), x = crewCtx(st);
+      var k = x.c.crews.filter(function (k) { return k.id === args.id && k.invites.indexOf(st.email) >= 0; })[0];
+      if (!k) err('That invite is gone.');
+      k.invites = k.invites.filter(function (e) { return e !== st.email; });
+      if (args.yes) {
+        if (k.quest !== x.q) err('That team is on a different quest.');
+        if (x.mine) err('Leave your team first.');
+        if (k.members.length >= 3) err('That team is full.');
+        k.members.push(st.email);
+      }
+      store.saveClass(x.c); return crewView(st);
+    },
+    crewLeave: function (user) {
+      var st = requireStudent(user), x = crewCtx(st);
+      if (x.mine) {
+        x.mine.members = x.mine.members.filter(function (e) { return e !== st.email; });
+        x.c.crews = x.c.crews.filter(function (k) { return k.members.length; });
+        store.saveClass(x.c);
+      }
+      return crewView(st);
+    },
+    crewRemove: function (user, args) {
+      requireTeacher(user);
+      var c = findClass(args.classId); if (!c) err('Class not found.');
+      c.crews = (c.crews || []).filter(function (k) { return k.id !== args.id; });
+      store.saveClass(c); return { ok: true };
     },
     myHelp: function (user) {
       var st = requireStudent(user), h = store.helpAll()[memberId(st.email)];
@@ -13387,10 +13470,17 @@ function SQ_SERVICE(store) {
       // team scores (average XP per member) are worked out here, so no student's own XP is sent to the screen
       var teamScore = {};
       (c.teams || []).forEach(function (t) { var ms = members.filter(function (m) { return m.team === t.id; }); teamScore[t.id] = ms.length ? Math.round(ms.reduce(function (a, m) { return a + m.xp; }, 0) / ms.length) : 0; });
+      // student teams, ranked by the XP their members earned in the team's quest
+      var byMail = {}; studs.forEach(function (s) { byMail[s.email] = s; });
+      var crews = (c.crews || []).map(function (k) {
+        var ms = k.members.filter(function (e) { return byMail[e]; });
+        return { id: k.id, name: k.name, color: k.color, icon: k.icon, quest: k.quest, members: ms.map(memberId),
+          xp: ms.reduce(function (a, e) { var o = {}, n = (byMail[e].state.nodes || {})[k.quest]; if (!n) return a; o[k.quest] = n; return a + R.profile({ nodes: o }).xp; }, 0) };
+      }).filter(function (k) { return k.members.length; }).sort(function (a, b) { return b.xp - a.xp; });
       members.forEach(function (m) { delete m.xp; });
       var classXP = studs.reduce(function (a, s) { return a + R.profile(s.state).xp; }, 0);
       return { cls: { id: c.id, name: c.name, code: c.code, classGoal: c.classGoal, screen: c.screen || {}, teams: c.teams || [] },
-        members: members, teamScore: teamScore, wins: wins.slice(0, 10), helpers: helpers, classXP: classXP, race: race, serverNow: now(),
+        members: members, teamScore: teamScore, crews: crews, wins: wins.slice(0, 10), helpers: helpers, classXP: classXP, race: race, serverNow: now(),
         // just a count (no names or details) so the teacher's screen can show a "to review" button
         toReview: studs.reduce(function (a, s) { return a + Object.keys(s.state.nodes || {}).filter(function (id) { return s.state.nodes[id].status === 'submitted'; }).length; }, 0) };
     },
@@ -13411,7 +13501,7 @@ function SQ_SERVICE(store) {
         dark: sc.dark === undefined ? !!cur.dark : !!sc.dark,
         showDue: sc.showDue === undefined ? cur.showDue !== false : !!sc.showDue,
         raceQuest: sc.raceQuest === undefined ? cur.raceQuest || '' : (R.NODE[sc.raceQuest] ? sc.raceQuest : ''),
-        view: sc.view === undefined ? (cur.view || 'quest') : (['map', 'teams', 'focus'].indexOf(sc.view) >= 0 ? sc.view : 'quest')
+        view: sc.view === undefined ? (cur.view || 'quest') : (['map', 'teams', 'focus', 'crews'].indexOf(sc.view) >= 0 ? sc.view : 'quest')
       };
       if (args.teams) {
         c.teams = (args.teams || []).slice(0, 8).map(function (t, i) { return { id: 'tm' + i, name: clean(t.name, 24) || ('Team ' + (i + 1)), color: /^#[0-9a-f]{6}$/i.test(t.color || '') ? t.color : '#94a3b8' }; });
@@ -14817,7 +14907,7 @@ var SQ_SOUND = (function () {
 })();
 
 
-var SQ_BUILD = "2026-12-16T15:09";
+var SQ_BUILD = "2026-12-16T16:43";
 var SQ_BLOCKS_PT = {"commands":{"MOTION_MOVESTEPS":"mova %1 passos","MOTION_TURNRIGHT":"gire @turnRight %1 graus","MOTION_TURNLEFT":"gire @turnLeft %1 graus","MOTION_POINTINDIRECTION":"aponte para a direção %1","MOTION_POINTTOWARDS":"aponte para %1","MOTION_GOTOXY":"vá para x: %1 y: %2","MOTION_GOTO":"vá para %1","MOTION_GLIDESECSTOXY":"deslize por %1 segs. até x: %2 y: %3","MOTION_GLIDETO":"deslize por %1 segs. até %2","MOTION_CHANGEXBY":"adicione %1 a x","MOTION_SETX":"mude x para %1","MOTION_CHANGEYBY":"adicione %1 a y","MOTION_SETY":"mude y para %1","MOTION_SETROTATIONSTYLE":"defina o estilo de rotação para %1","LOOKS_SAYFORSECS":"diga %1 por %2 segundos","LOOKS_SAY":"diga %1","LOOKS_THINKFORSECS":"pense %1 por %2 segundos","LOOKS_THINK":"pense %1","LOOKS_SHOW":"mostre","LOOKS_HIDE":"esconda","LOOKS_SWITCHCOSTUMETO":"mude para a fantasia %1","LOOKS_NEXTCOSTUME":"próxima fantasia","LOOKS_NEXTBACKDROP_BLOCK":"próximo cenário","LOOKS_SWITCHBACKDROPTO":"mude para o cenário %1","LOOKS_SWITCHBACKDROPTOANDWAIT":"mude para o cenário %1 e espere","LOOKS_CHANGEEFFECTBY":"mude %2 ao efeito %1","LOOKS_SETEFFECTTO":"defina o efeito %1 como %2","LOOKS_CLEARGRAPHICEFFECTS":"remova os efeitos gráficos","LOOKS_CHANGESIZEBY":"mude %1 no tamanho","LOOKS_SETSIZETO":"defina o tamanho como %1 %","LOOKS_GOTOFRONTBACK":"vá para a camada %1","LOOKS_GOFORWARDBACKWARDLAYERS":"vá para %1 %2 camadas","SOUND_PLAY":"toque o som %1","SOUND_CHANGEEFFECTBY":"mude  %2 no efeito %1","SOUND_SETEFFECTO":"mude o efeito %1 para %2","SOUND_CLEAREFFECTS":"remova os efeitos sonoros","SOUND_PLAYUNTILDONE":"toque o som %1 até o fim","SOUND_STOPALLSOUNDS":"pare todos os sons","music.playDrumForBeats":"toque instrumento %1 por %2 batidas","music.restForBeats":"pausa por %1 batidas","music.playNoteForBeats":"toque a nota %1 por %2 batidas","music.setInstrument":"mudar instrumento para %1","SOUND_CHANGEVOLUMEBY":"mude volume em %1","SOUND_SETVOLUMETO":"mude o volume para %1%","music.changeTempo":"alterar ritmo por %1","music.setTempo":"ajuste ritmo para %1","pen.clear":"apague tudo","pen.stamp":"carimbe","pen.penDown":"use a caneta","pen.penUp":"levante a caneta","pen.setColor":"mude a cor da caneta para %1","pen.changeHue":"adicione %1 a cor da caneta","pen.setColorParam":"mude %1 da caneta para %2","pen.changeColorParam":"adicione %2 %1 da caneta","pen.setHue":"mude a cor da caneta para %1","pen.changeShade":"adicione %1 a tonalidade da caneta","pen.setShade":"mude a tonalidade da caneta para %1","pen.changeSize":"adicione %1 ao tamanho da caneta","pen.setSize":"mude o tamanho da caneta para %1","EVENT_WHENFLAGCLICKED":"quando @greenFlag for clicado","EVENT_WHENKEYPRESSED":"quando a tecla %1 for pressionada","EVENT_WHENTHISSPRITECLICKED":"quando este ator for clicado","EVENT_WHENSTAGECLICKED":"quando o palco for clicado","EVENT_WHENBACKDROPSWITCHESTO":"quando o cenário mudar para %1","EVENT_WHENGREATERTHAN":"quando %1 > %2","EVENT_WHENBROADCASTRECEIVED":"quando eu receber %1","EVENT_BROADCAST":"transmita %1","EVENT_BROADCASTANDWAIT":"transmita %1 e espere","CONTROL_WAIT":"espere %1 seg","CONTROL_REPEAT":"repita %1 vezes","CONTROL_FOREVER":"sempre","CONTROL_IF":"se %1 então","CONTROL_WAITUNTIL":"espere até que %1","CONTROL_REPEATUNTIL":"repita até que %1","CONTROL_STOP":"pare %1","CONTROL_STARTASCLONE":"quando eu começar como um clone","CONTROL_CREATECLONEOF":"crie clone de %1","CONTROL_DELETETHISCLONE":"apague este clone","SENSING_ASKANDWAIT":"pergunte %1 e espere","videoSensing.videoToggle":"mude vídeo para %1","videoSensing.setVideoTransparency":"ajuste transparência do vídeo para %1","videoSensing.whenMotionGreaterThan":"quando detectar sensor de vídeo > %1","SENSING_RESETTIMER":"zere o cronômetro","DATA_SETVARIABLETO":"mude %1 para %2","DATA_CHANGEVARIABLEBY":"adicione %2 a %1","DATA_SHOWVARIABLE":"mostre a variável %1","DATA_HIDEVARIABLE":"esconda a variável %1","DATA_ADDTOLIST":"adicione %1 a %2","DATA_DELETEOFLIST":"apague %1 de %2","DATA_DELETEALLOFLIST":"apague todos os itens de %1","MOTION_IFONEDGEBOUNCE":"se tocar na borda, volte","DATA_INSERTATLIST":"insira %1 na posição %2 de %3","DATA_REPLACEITEMOFLIST":"substitua o item %1 de %2 por %3","DATA_SHOWLIST":"mostre a lista %1","DATA_HIDELIST":"esconda a lista %1","SENSING_OF_XPOSITION":"posição x","SENSING_OF_YPOSITION":"posição y","SENSING_OF_DIRECTION":"direção","SENSING_OF_COSTUMENUMBER":"n° da fantasia","LOOKS_COSTUMENUMBERNAME":"fantasia %1","SENSING_OF_SIZE":"tamanho","SENSING_OF_BACKDROPNAME":"nome do cenário","LOOKS_BACKDROPNUMBERNAME":"cenário %1","SENSING_OF_BACKDROPNUMBER":"n° do cenário","SOUND_VOLUME":"volume","music.getTempo":"ritmo","SENSING_TOUCHINGOBJECT":"tocando em %1?","SENSING_TOUCHINGCOLOR":"tocando na cor %1?","SENSING_COLORISTOUCHINGCOLOR":"a cor %1 está tocando na cor %2?","SENSING_DISTANCETO":"distância até %1","SENSING_ANSWER":"resposta","SENSING_KEYPRESSED":"tecla %1 pressionada?","SENSING_MOUSEDOWN":"mouse pressionado?","SENSING_MOUSEX":"posição x do mouse","SENSING_MOUSEY":"posição y do mouse","SENSING_SETDRAGMODE":"defina modo de arrasto para %1","SENSING_LOUDNESS":"ruído","videoSensing.videoOn":"vídeo %1 para %2","SENSING_TIMER":"cronômetro","SENSING_OF":"%1 de %2","SENSING_CURRENT":"%1 atual","SENSING_DAYSSINCE2000":"número de dias desde 2000","SENSING_USERNAME":"nome de usuário","OPERATORS_ADD":"%1 + %2","OPERATORS_SUBTRACT":"%1 - %2","OPERATORS_MULTIPLY":"%1 * %2","OPERATORS_DIVIDE":"%1 / %2","OPERATORS_RANDOM":"número aleatório entre %1 e %2","OPERATORS_LT":"%1 < %2","OPERATORS_EQUALS":"%1 = %2","OPERATORS_GT":"%1 > %2","OPERATORS_AND":"%1 e %2","OPERATORS_OR":"%1 ou %2","OPERATORS_NOT":"não %1","OPERATORS_JOIN":"junte %1 com %2","OPERATORS_LETTEROF":"letra %1 de %2","OPERATORS_LENGTH":"tamanho de %1","OPERATORS_MOD":"resto de %1 por %2","OPERATORS_ROUND":"arredondamento de %1","OPERATORS_MATHOP":"%1 de %2","OPERATORS_CONTAINS":"%1 contém %2?","DATA_ITEMOFLIST":"item %1 de %2","DATA_ITEMNUMOFLIST":"item # de %1 em %2","DATA_LENGTHOFLIST":"tamanho de %1","DATA_LISTCONTAINSITEM":"%1 contém %2?","CONTROL_ELSE":"senão","SENSING_USERID":"id do usuário","SENSING_LOUD":"alto?","text2speech.speakAndWaitBlock":"falar %1","text2speech.setVoiceBlock":"defina a voz para %1","text2speech.setLanguageBlock":"defina o idioma como %1","translate.translateBlock":"traduza %1 para %2","translate.viewerLanguage":"idioma","makeymakey.whenKeyPressed":"quando a tecla %1 for pressionada","makeymakey.whenKeysPressedInOrder":"quando %1 forem pressionados em ordem","microbit.whenButtonPressed":"quando o botão %1 for pressionado","microbit.isButtonPressed":"botão %1 pressionado?","microbit.whenGesture":"quando %1","microbit.displaySymbol":"exiba %1","microbit.displayText":"exiba o texto %1","microbit.clearDisplay":"limpe a tela","microbit.whenTilted":"quando inclinado para %1","microbit.isTilted":"inclinado para %1?","microbit.tiltAngle":"ângulo de inclinação para %1","microbit.whenPinConnected":"quando o pino %1 for conectado","ev3.motorTurnClockwise":"gire o motor %1 nesse sentido por %2 segundos","ev3.motorTurnCounterClockwise":"gire o motor %1 naquele sentido por %2 segundos","ev3.motorSetPower":"defina potência do motor %1 em %2 %","ev3.getMotorPosition":"posição do motor %1","ev3.whenButtonPressed":"quando botão %1 for pressionado","ev3.whenDistanceLessThan":"quando distância < %1","ev3.whenBrightnessLessThan":"quando brilho < %1","ev3.buttonPressed":"botão %1 pressionado?","ev3.getDistance":"distância","ev3.getBrightness":"brilho","ev3.beepNote":"som de bip %1 por %2 segundos","wedo2.motorOn":"ligue o motor %1","wedo2.motorOff":"desligue o motor %1","wedo2.startMotorPower":"defina a potência de %1 como %2","wedo2.setMotorDirection":"defina a direção de %1 como %2","wedo2.whenDistance":"quando distância %1 %2","wedo2.getDistance":"distância","wedo2.motorOnFor":"ligue o motor %1 por %2 segundos","wedo2.setLightHue":"defina a cor como %1","wedo2.playNoteFor":"toque a nota %1 por %2 segundos","wedo2.whenTilted":"quando inclinado para %1","wedo2.isTilted":"inclinado para %1?","wedo2.getTiltAngle":"ângulo de inclinação %1","gdxfor.whenGesture":"quando %1","gdxfor.whenForcePushedOrPulled":"quando o sensor de força estiver sendo %1","gdxfor.getForce":"força","gdxfor.whenTilted":"quando inclinado para %1","gdxfor.isTilted":"inclinado para %1?","gdxfor.getTilt":"ângulo de inclinação para %1","gdxfor.isFreeFalling":"caindo?","gdxfor.getSpin":"velocidade de rotação %1","gdxfor.getAcceleration":"aceleração %1","boost.motorOnFor":"ligue o motor %1 por %2 segundos","boost.motorOnForRotation":"ligue o motor %1 por %2 rotações","boost.motorOn":"ligue o motor %1","boost.motorOff":"desligue o motor %1","boost.setMotorPower":"mude a velocidade do motor %1 para %2 %","boost.setMotorDirection":"mude a direção do motor %1 para %2","boost.getMotorPosition":"posição do motor %1","boost.whenColor":"quando um bloco %1 for visto","boost.seeingColor":"vendo bloco %1?","boost.whenTilted":"quando inclinado para %1","boost.getTiltAngle":"ângulo de inclinação %1","boost.setLightHue":"defina a cor como %1"},"dropdowns":{},"ignorelt":[],"soundEffects":["tom","balanço esquerda/direita"],"microbitWhen":["mover","agitar","pular"],"osis":["outros scripts no ator"],"definePrefix":["defina"],"defineSuffix":[],"palette":{"Motion":"Movimento","Looks":"Aparência","Sound":"Som","Events":"Eventos","Control":"Controle","Sensing":"Sensores","Operators":"Operadores","Variables":"Variáveis","My Blocks":"Meus Blocos"},"math":["módulo","arredondamento para baixo de","arredondamento para cima de","raiz quadrada","sen","cos","tg","arcsen","arccos","arctg","ln","logaritmo","e elevado à","10 elevado à"],"aliases":{},"name":"Português Brasileiro","percentTranslated":100};
 
 /* Scratch Quest — page translation for students (Brazilian Portuguese).
@@ -15802,10 +15892,43 @@ var SQ_MAPART = (function () {
   }
   setInterval(function () {
     if (!S.me || document.hidden) return;
-    staleCheck(); revNoticeCheck(); revAsk(false);
+    staleCheck(); revNoticeCheck(); revAsk(false); if (document.getElementById('crew-slot')) crewAsk(false); crewPop();
   }, 5000);
+  // ---- student teams: a partner or team of up to 3 for the quest you are on ----
+  function crewSet(d) { S.crew = d; S.crewAt = Date.now(); crewPaint(); crewPop(); }
+  function crewAsk(force) {
+    if (!S.me || isTeacher() || S.crewBusy || (!force && Date.now() - (S.crewAt || 0) < 45000)) return;
+    S.crewBusy = true;
+    API.call('crewInfo').then(function (d) { S.crewBusy = false; crewSet(d); }).catch(function () { S.crewBusy = false; S.crewAt = Date.now(); });
+  }
+  function crewDo(action, args) { return call(action, args).then(crewSet); }
+  function crewBan(k) { return '<span class="crew-ban" style="--c:' + esc(k.color) + '"><i>' + esc(k.icon) + '</i><b>' + esc(k.name) + '</b></span>'; }
+  function crewBox(id) {
+    var k = S.crew; if (!k) crewAsk(true);
+    if (!k || k.quest !== id || isTeacher()) return '';
+    var m = k.mine;
+    if (m) return '<div class="crew-box">' + crewBan(m) + '<p class="small">' + esc(m.members.join(', ')) + (m.invited.length ? '<br><span class="muted">Waiting for ' + esc(m.invited.join(', ')) + '</span>' : '') + '</p><div class="row">' +
+      (m.members.length + m.invited.length < 3 ? '<button class="btn small" data-act="crew-invite">Invite</button>' : '') + '<button class="btn small" data-act="crew-leave">Leave team</button></div></div>';
+    return '<div class="crew-box"><b>👥 Partner or team?</b>' + k.invites.map(function (v) {
+      return '<div class="crew-inv">' + crewBan(v) + '<p class="small">' + esc(v.members.join(', ')) + ' invited you.</p><div class="row"><button class="btn small primary" data-act="crew-yes" data-id="' + v.id + '">Join</button><button class="btn small" data-act="crew-no" data-id="' + v.id + '">No thanks</button></div></div>';
+    }).join('') + '<button class="btn small" data-act="crew-new">Make a team</button></div>';
+  }
+  function crewPaint() { var b = document.getElementById('crew-slot'); if (b) b.innerHTML = crewBox(b.getAttribute('data-node')); }
+  // an invite stays up until the student answers it, so nobody misses it
+  function crewPop() {
+    var v = S.crew && S.crew.invites[0];
+    if (!v || isTeacher() || S.arcRun || document.querySelector('.modal-wrap, .fx-wrap')) return;
+    modal('<div class="rev-note"><h2>Team invite!</h2>' + crewBan(v) + '<p><b>' + esc(v.members.join(' and ')) + '</b> invited you to join their team for this quest.</p>' +
+      '<div class="row"><button class="btn primary big" data-act="crew-yes" data-id="' + v.id + '">Join the team</button><button class="btn" data-act="crew-no" data-id="' + v.id + '">No thanks</button></div></div>', 'must');
+  }
+  function crewInviteModal() {
+    var k = S.crew || {}, f = k.free || [];
+    modal('<h2>Invite to ' + esc(k.mine ? k.mine.name : 'your team') + '</h2><p class="muted">You can invite classmates who are on the same quest as you. A team can have up to 3 people. They have to say yes.</p>' +
+      (f.length ? f.map(function (s) { return '<div class="row crew-pick"><b>' + esc(s.name) + '</b><button class="btn small primary" data-act="crew-ask" data-who="' + s.hid + '">Invite</button></div>'; }).join('')
+        : '<p><b>Nobody else on this quest is free right now.</b> Try again later.</p>') + '<div class="row"><button class="btn" data-act="close-modal">Done</button></div>');
+  }
   // coming back to the tab (from Scratch) checks straight away
-  document.addEventListener('visibilitychange', function () { if (!document.hidden && S.me) { revNoticeCheck(); if (Date.now() - (S.revAsked || 0) > 8000) revAsk(true); } });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && S.me) { crewAsk(Date.now() - (S.crewAt || 0) > 8000); revNoticeCheck(); if (Date.now() - (S.revAsked || 0) > 8000) revAsk(true); } });
   // An old page left open after an update: ask for one refresh, so every student has the current version
   function staleCheck() {
     if (S.staleShown || !window.SQ_SERVER_BUILD || typeof SQ_BUILD === 'undefined' || window.SQ_SERVER_BUILD === SQ_BUILD) return;
@@ -16564,6 +16687,7 @@ var SQ_MAPART = (function () {
       (readOnly ? '' : '<button class="help-big help-btn' + (S.help && S.help.open ? ' on' : '') + '" data-act="ask-help" data-node="' + id + '" data-step="' + (helpWhere(c) == null ? '' : helpWhere(c)) + '"><span class="hb-hand" aria-hidden="true">✋</span><span class="sg-t"><b>I’m stuck</b><small>' + (S.help && S.help.open ? 'help is on the way' : 'ask for help') + '</small></span></button>') +
       ((S.boot.settings.videos || {})[id] ? '<button class="side-btn" data-act="quest-video" data-node="' + id + '"><svg class="i"><use href="#i-eye"/></svg><span class="sg-t"><b>Video</b><small>watch it again</small></span></button>' : '') +
       '<div class="side-proj"><span aria-hidden="true">' + projLine(id)[0] + '</span><span><small>This quest’s project</small>' + projLine(id)[1] + '</span></div>' +
+      (readOnly ? '' : '<div id="crew-slot" data-node="' + id + '">' + crewBox(id) + '</div>') +
       '<button class="side-btn" data-act="words" data-node="' + id + '"><svg class="i"><use href="#i-book"/></svg><span class="sg-t"><b>Words</b><small>word bank</small></span></button>' +
       (n.tier >= 6 && !simple() ? '<a class="side-btn" href="#/cards/' + (K.KIT_FOR_BRANCH[n.branch] || (myBuild().kind || 'all')) + '"><svg class="i"><use href="#i-blocks"/></svg><span class="sg-t"><b>Cards</b><small>feature ideas</small></span></a>' : '') +
       (function () {
@@ -18304,14 +18428,14 @@ var SQ_MAPART = (function () {
       }).join('') + '<p class="cs-tnote">Score = average XP of the team</p>');
     }
     var focusIds = (sc.focus || []).filter(function (id) { return R.NODE[id]; }).sort(function (a, b) { return R.NODE[a].tier - R.NODE[b].tier; });
-    var view = sc.view === 'map' ? 'map' : sc.view === 'focus' && focusIds.length ? 'focus' : (sc.view === 'teams' && teams.length ? 'teams' : 'quest');
+    var view = sc.view === 'map' ? 'map' : sc.view === 'focus' && focusIds.length ? 'focus' : (sc.view === 'teams' && teams.length ? 'teams' : sc.view === 'crews' ? 'crews' : 'quest');
     csSet('cs-class', esc(d.cls.name));
     csSet('cs-today', race ? 'Today: Quest ' + race.tier + ' · ' + esc(race.title) + (gcDue ? ' · <span class="cs-due due-' + gcDue.k + '">' + esc(gcDue.t) + '</span>' : '') : 'Scratch Quest');
     csSet('cs-xp', '<svg class="i"><use href="#i-zap"/></svg> <b>' + fmtN(d.classXP) + '</b> class XP' + (d.cls.classGoal ? '<div class="cs-bar sm"><i style="width:' + Math.min(100, Math.round(d.classXP / d.cls.classGoal * 100)) + '%"></i></div>' : ''));
-    csSet('cs-views', [['quest', 'Today\'s quest']].concat(focusIds.length ? [['focus', 'Focus quests']] : []).concat([['map', 'Whole map']]).concat(teams.length ? [['teams', 'Teams']] : []).map(function (v) {
+    csSet('cs-views', [['quest', 'Today\'s quest']].concat(focusIds.length ? [['focus', 'Focus quests']] : []).concat([['map', 'Whole map']]).concat(teams.length ? [['teams', 'Teams']] : []).concat([['crews', 'Team leaderboard']]).map(function (v) {
       return '<button class="cs-chip' + (v[0] === view ? ' on' : '') + '" data-act="cs-view" data-v="' + v[0] + '">' + v[1] + '</button>';
     }).join(''));
-    csSet('cs-quest-pick', view !== 'teams' ? '<label>Today\'s quest <select data-act="cs-quest" aria-label="Quest shown on the track"><option value="">Auto (where most students are)</option>' + R.NODES.map(function (n) {
+    csSet('cs-quest-pick', view !== 'teams' && view !== 'crews' ? '<label>Today\'s quest <select data-act="cs-quest" aria-label="Quest shown on the track"><option value="">Auto (where most students are)</option>' + R.NODES.map(function (n) {
       return '<option value="' + n.id + '"' + (sc.raceQuest === n.id ? ' selected' : '') + '>Quest ' + n.tier + ': ' + esc(title(n.id)) + '</option>'; }).join('') + '</select></label>' : '');
     // ---- the track ("race to the finish") ----
     var stations, groups = {};
@@ -18378,6 +18502,17 @@ var SQ_MAPART = (function () {
               (cd ? '<span class="cs-tcard k-' + cd.k + '" title="' + esc(cd.t) + '">' + esc(cd.t) + '</span>' : '') + '</span></div>';
           }).join('') + '</div></div>';
       }).join('') + '</div>');
+    } else if (view === 'crews') {
+      // student teams, ranked by the XP earned in their quest
+      var kw = d.crews || [], who = {};
+      d.members.forEach(function (m) { who[m.hid] = m; });
+      csSet('cs-race-h', '<svg class="i"><use href="#i-users"/></svg> Team leaderboard');
+      csSet('cs-race-meta', kw.length + ' team' + (kw.length === 1 ? '' : 's') + ' · XP earned in the team\'s quest');
+      csSet('cs-others', '');
+      csSet('cs-race', kw.length ? '<ol class="cs-crews">' + kw.map(function (k, i) {
+        return '<li><span class="cs-tpos">' + (['🥇', '🥈', '🥉'][i] || (i + 1) + '.') + '</span>' + crewBan(k) + '<span class="cs-crew-m">' + k.members.map(function (h) { var m = who[h]; return m ? avatarImgTag(m.avatar, 'cs-av sm') + esc(m.name.split(' ')[0]) : ''; }).join(' ') + '</span>' +
+          '<span class="cs-mq">Quest ' + R.NODE[k.quest].tier + '</span><b class="cs-tscore">' + fmtN(k.xp) + ' XP</b><button class="cs-crew-x" data-act="cs-crew-x" data-id="' + k.id + '" title="Remove this team">×</button></li>';
+      }).join('') + '</ol>' : '<p class="cs-empty">No teams yet. Students can make a team from the side of any quest page: they pick a name and a banner, then invite one or two classmates on the same quest.</p>');
     } else {
       // teams view
       var tg = tRank.map(function (r) { var t = r.t; return { icon: teamDot(t.color), name: t.name, score: r.score, members: d.members.filter(function (m) { return m.team === t.id; }) }; });
@@ -19096,6 +19231,19 @@ var SQ_MAPART = (function () {
       });
       return;
     }
+    if (act === 'crew-new') {
+      var ck = S.crew || {};
+      modal('<h2>Make a team</h2><p class="muted">Pick a name and a banner. Then invite one or two classmates who are on this quest.</p><form data-form="crew-new" class="stack"><label>Team name<input name="name" maxlength="22" required placeholder="The Code Cats"></label>' +
+        '<div class="crew-opts">' + (ck.colors || []).map(function (c, i) { return '<label><input type="radio" name="color" value="' + c + '"' + (i ? '' : ' checked') + '><span class="crew-sw" style="background:' + c + '"></span></label>'; }).join('') + '</div>' +
+        '<div class="crew-opts">' + (ck.icons || []).map(function (c, i) { return '<label><input type="radio" name="icon" value="' + c + '"' + (i ? '' : ' checked') + '><span class="crew-sw">' + c + '</span></label>'; }).join('') + '</div>' +
+        '<div class="row"><button class="btn primary">Make my team</button><button type="button" class="btn" data-act="close-modal">Cancel</button></div></form>');
+      return;
+    }
+    if (act === 'crew-invite') { call('crewInfo').then(function (d) { crewSet(d); crewInviteModal(); }); return; }
+    if (act === 'crew-ask') { t.disabled = true; crewDo('crewInvite', { who: t.getAttribute('data-who') }).then(function () { t.textContent = 'Invited ✓'; }, function () { t.disabled = false; }); return; }
+    if (act === 'crew-yes' || act === 'crew-no') { closeModal(); crewDo('crewAnswer', { id: t.getAttribute('data-id'), yes: act === 'crew-yes' }).then(function () { if (act === 'crew-yes') toast('🎉 You joined the team!'); }); return; }
+    if (act === 'crew-leave') { if (confirm('Leave your team?')) crewDo('crewLeave'); return; }
+    if (act === 'cs-crew-x') { if (confirm('Remove this team? The students keep all their work.')) call('crewRemove', { classId: S.cs.data.cls.id, id: t.getAttribute('data-id') }).then(function () { csLoad(); }); return; }
     if (act === 'cs-bell') { SQ_SOUND.play('doorbell'); toast('🔔 That is the sound when a student asks for help.'); return; }
     if (act === 'cs-help-jump') { var nb = document.getElementById('cs-needhelp'); if (nb) { nb.classList.remove('flash-red'); void nb.offsetWidth; nb.classList.add('flash-red'); } return; }
     if (act === 'cs-arcade') {
@@ -19571,6 +19719,7 @@ var SQ_MAPART = (function () {
     else if (kind === 'data-reconnect') p = call('dataReconnect', { sheet: v.sheet }).then(function (d) { toast('Reconnected: ' + d.current.students + ' students found. Reloading…'); S = { boot: null, avatarTab: 'hair' }; boot(); });
     else if (kind === 'display') p = call('setDisplay', { display: displayFrom(v) }).then(function (res) { S.me = res.student; closeModal(); render(); toast('Display settings saved'); });
     else if (kind === 'stu-display') p = bgSave(call('updateStudent', { email: f.getAttribute('data-email'), display: displayFrom(v) }), 'Display settings saved for this student');
+    else if (kind === 'crew-new') p = crewDo('crewCreate', { name: v.name, color: v.color, icon: v.icon }).then(function () { closeModal(); crewInviteModal(); });
     else if (kind === 'bug') p = call('reportBug', { text: v.text, where: bugWhere(), info: bugInfo() }).then(function () { closeModal(); S.bugs = null; toast('<svg class="i"><use href="#i-check"/></svg> Thanks! Your report was sent to your teacher.'); });
     else if (kind === 'ask-help') p = call('askHelp', { node: f.getAttribute('data-node'), step: /^\d+$/.test(f.getAttribute('data-step')) ? +f.getAttribute('data-step') : (f.getAttribute('data-step') || null), note: v.note }).then(function (res) {
       S.help = res.help; closeModal(); SQ_SOUND.play('pop'); toast('<span class="t-ico">✋</span><div><b>Help is on the way!</b><br>Keep trying while you wait.</div>'); S.keepScroll = true; var y9 = window.scrollY; render(); window.scrollTo(0, y9);

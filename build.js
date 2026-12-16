@@ -56,7 +56,7 @@ const SCRATCHBLOCKS_CDN = 'https://cdn.jsdelivr.net/npm/scratchblocks@3.6.4/buil
 const { minify } = require('./tools/node_modules/terser');
 const minCss = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ').replace(/\s*([{};:,>])\s*/g, '$1').replace(/;}/g, '}').trim();
 const gasBuild = (async () => {
-  const mini = async (code) => (await minify(code, { compress: { passes: 2 }, mangle: true, format: { comments: false } })).code;
+  const mini = async (code) => (await minify(code, { ecma: 2018, compress: { passes: 2, unsafe_arrows: true }, mangle: true, format: { comments: false } })).code;
   const parts = [];
   // Each part ends with a tiny script that records "this file loaded to the end" (HTML comments get stripped by Google, so no comment markers).
   const addPart = (name, body) => parts.push({ name, body: body + '\n<script>(window.SQ_PARTS=window.SQ_PARTS||{})[' + JSON.stringify(name) + ']=1;</script>\n' });

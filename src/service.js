@@ -101,6 +101,25 @@ function SQ_SERVICE(store) {
     store.saveStudent(st);
     return selfView(st);
   }
+  var CREW_COLORS = ['#ef4444', '#f59e0b', '#22a559', '#3b82f6', '#a855f7', '#ec4899'], CREW_ICONS = ['⭐', '🚀', '🐱', '🔥', '⚡', '🐉', '🎮', '🦊'];
+  function crewOf(c, email, q) { return (c.crews || []).filter(function (k) { return k.quest === q && k.members.indexOf(email) >= 0; })[0] || null; }
+  function crewCtx(st) {
+    var c = findClass(st.classId); if (!c) err('Class not found.');
+    c.crews = c.crews || [];
+    var q = R.profile(st.state).current;
+    return { c: c, q: q, mine: crewOf(c, st.email, q) };
+  }
+  // what one student sees: their team for the quest they are on, invites waiting for them, and who they could invite
+  function crewView(st) {
+    var x = crewCtx(st), studs = store.getStudents().filter(function (s) { return s.classId === st.classId && !s.isTeacher; }), by = {};
+    studs.forEach(function (s) { by[s.email] = s; });
+    var names = function (list) { return list.filter(function (e) { return by[e]; }).map(function (e) { return by[e].name.split(' ')[0]; }); };
+    var out = function (k) { return { id: k.id, name: k.name, color: k.color, icon: k.icon, members: names(k.members), invited: names(k.invites) }; };
+    return { quest: x.q, colors: CREW_COLORS, icons: CREW_ICONS, mine: x.mine ? out(x.mine) : null,
+      invites: x.mine ? [] : x.c.crews.filter(function (k) { return k.quest === x.q && k.invites.indexOf(st.email) >= 0 && k.members.length < 3; }).map(out),
+      free: studs.filter(function (s) { return s.email !== st.email && R.profile(s.state).current === x.q && !crewOf(x.c, s.email, x.q) && !(x.mine && x.mine.invites.indexOf(s.email) >= 0); })
+        .map(function (s) { return { hid: memberId(s.email), name: s.name }; }) };
+  }
   function requireStudent(user) {
     var st = store.getStudent(user.email);
     if (!st) err('Join a class first.');
@@ -388,6 +407,54 @@ function SQ_SERVICE(store) {
       var pc = publicClass(findClass(st.classId));
       sig += '|' + (pc ? pc.assess : '');
       return sig === String((args || {}).sig || '') ? { same: true } : { sig: sig, student: selfView(st), cls: pc };
+    },
+    // ---- student teams: a partner or a team of up to 3, picked for one quest at a time ----
+    crewInfo: function (user) { return crewView(requireStudent(user)); },
+    crewCreate: function (user, args) {
+      var st = requireStudent(user), x = crewCtx(st);
+      if (!x.q) err('You have finished every quest!');
+      if (x.mine) err('You are already on a team for this quest.');
+      x.c.crews.push({ id: 'k' + now().toString(36) + Math.floor(Math.random() * 1e4), quest: x.q, name: clean(args.name, 22) || 'Team', color: CREW_COLORS.indexOf(args.color) >= 0 ? args.color : CREW_COLORS[0],
+        icon: CREW_ICONS.indexOf(args.icon) >= 0 ? args.icon : CREW_ICONS[0], members: [st.email], invites: [] });
+      store.saveClass(x.c); return crewView(st);
+    },
+    crewInvite: function (user, args) {
+      var st = requireStudent(user), x = crewCtx(st);
+      if (!x.mine) err('Make a team first.');
+      if (x.mine.members.length + x.mine.invites.length >= 3) err('A team can have 3 people at most.');
+      var who = store.getStudents().filter(function (s) { return s.classId === st.classId && !s.isTeacher && memberId(s.email) === String(args.who); })[0];
+      if (!who || R.profile(who.state).current !== x.q) err('You can only team up with someone on the same quest.');
+      if (crewOf(x.c, who.email, x.q)) err(who.name.split(' ')[0] + ' is already on a team.');
+      if (x.mine.invites.indexOf(who.email) < 0) x.mine.invites.push(who.email);
+      store.saveClass(x.c); return crewView(st);
+    },
+    crewAnswer: function (user, args) {
+      var st = requireStudent(user), x = crewCtx(st);
+      var k = x.c.crews.filter(function (k) { return k.id === args.id && k.invites.indexOf(st.email) >= 0; })[0];
+      if (!k) err('That invite is gone.');
+      k.invites = k.invites.filter(function (e) { return e !== st.email; });
+      if (args.yes) {
+        if (k.quest !== x.q) err('That team is on a different quest.');
+        if (x.mine) err('Leave your team first.');
+        if (k.members.length >= 3) err('That team is full.');
+        k.members.push(st.email);
+      }
+      store.saveClass(x.c); return crewView(st);
+    },
+    crewLeave: function (user) {
+      var st = requireStudent(user), x = crewCtx(st);
+      if (x.mine) {
+        x.mine.members = x.mine.members.filter(function (e) { return e !== st.email; });
+        x.c.crews = x.c.crews.filter(function (k) { return k.members.length; });
+        store.saveClass(x.c);
+      }
+      return crewView(st);
+    },
+    crewRemove: function (user, args) {
+      requireTeacher(user);
+      var c = findClass(args.classId); if (!c) err('Class not found.');
+      c.crews = (c.crews || []).filter(function (k) { return k.id !== args.id; });
+      store.saveClass(c); return { ok: true };
     },
     myHelp: function (user) {
       var st = requireStudent(user), h = store.helpAll()[memberId(st.email)];
@@ -930,10 +997,17 @@ function SQ_SERVICE(store) {
       // team scores (average XP per member) are worked out here, so no student's own XP is sent to the screen
       var teamScore = {};
       (c.teams || []).forEach(function (t) { var ms = members.filter(function (m) { return m.team === t.id; }); teamScore[t.id] = ms.length ? Math.round(ms.reduce(function (a, m) { return a + m.xp; }, 0) / ms.length) : 0; });
+      // student teams, ranked by the XP their members earned in the team's quest
+      var byMail = {}; studs.forEach(function (s) { byMail[s.email] = s; });
+      var crews = (c.crews || []).map(function (k) {
+        var ms = k.members.filter(function (e) { return byMail[e]; });
+        return { id: k.id, name: k.name, color: k.color, icon: k.icon, quest: k.quest, members: ms.map(memberId),
+          xp: ms.reduce(function (a, e) { var o = {}, n = (byMail[e].state.nodes || {})[k.quest]; if (!n) return a; o[k.quest] = n; return a + R.profile({ nodes: o }).xp; }, 0) };
+      }).filter(function (k) { return k.members.length; }).sort(function (a, b) { return b.xp - a.xp; });
       members.forEach(function (m) { delete m.xp; });
       var classXP = studs.reduce(function (a, s) { return a + R.profile(s.state).xp; }, 0);
       return { cls: { id: c.id, name: c.name, code: c.code, classGoal: c.classGoal, screen: c.screen || {}, teams: c.teams || [] },
-        members: members, teamScore: teamScore, wins: wins.slice(0, 10), helpers: helpers, classXP: classXP, race: race, serverNow: now(),
+        members: members, teamScore: teamScore, crews: crews, wins: wins.slice(0, 10), helpers: helpers, classXP: classXP, race: race, serverNow: now(),
         // just a count (no names or details) so the teacher's screen can show a "to review" button
         toReview: studs.reduce(function (a, s) { return a + Object.keys(s.state.nodes || {}).filter(function (id) { return s.state.nodes[id].status === 'submitted'; }).length; }, 0) };
     },
@@ -954,7 +1028,7 @@ function SQ_SERVICE(store) {
         dark: sc.dark === undefined ? !!cur.dark : !!sc.dark,
         showDue: sc.showDue === undefined ? cur.showDue !== false : !!sc.showDue,
         raceQuest: sc.raceQuest === undefined ? cur.raceQuest || '' : (R.NODE[sc.raceQuest] ? sc.raceQuest : ''),
-        view: sc.view === undefined ? (cur.view || 'quest') : (['map', 'teams', 'focus'].indexOf(sc.view) >= 0 ? sc.view : 'quest')
+        view: sc.view === undefined ? (cur.view || 'quest') : (['map', 'teams', 'focus', 'crews'].indexOf(sc.view) >= 0 ? sc.view : 'quest')
       };
       if (args.teams) {
         c.teams = (args.teams || []).slice(0, 8).map(function (t, i) { return { id: 'tm' + i, name: clean(t.name, 24) || ('Team ' + (i + 1)), color: /^#[0-9a-f]{6}$/i.test(t.color || '') ? t.color : '#94a3b8' }; });

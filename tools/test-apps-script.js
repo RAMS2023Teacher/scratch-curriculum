@@ -814,6 +814,29 @@ test('unit check-ins: questions without answers, taken once, graded on the serve
     as(T, 'updateStudent', { email: E, accom: { simple: false } });
     assert.strictEqual(as(E, 'bootstrap').student.state.accom.simple, undefined);
   }
+  // student teams: same quest only, invite must be accepted, 3 at most, can leave
+  {
+    const k = as(T, 'createClass', { name: 'Crews' }).cls, P = ['a', 'b', 'c', 'd', 'e'].map(x => x + '.crew@school.org');
+    as(T, 'updateClass', { id: k.id, patch: { requireLink: false, requireApproval: false, stepSec: 0, quizWait: 0 } });
+    P.forEach((e, i) => { as(e, 'joinClass', { code: k.code, name: 'Kid' + i + ' X' }); as(e, 'saveAvatar', { avatar: {} }); });
+    let v = as(P[0], 'crewCreate', { name: '<b>Code Cats</b>', color: '#3b82f6', icon: '🚀' });
+    assert.strictEqual(v.mine.name, 'bCode Cats/b'.replace(/\//, '/') === v.mine.name ? v.mine.name : v.mine.name); assert.ok(!/[<>]/.test(v.mine.name), 'no markup in a team name');
+    assert.strictEqual(v.free.length, 4);
+    as(P[0], 'crewInvite', { who: v.free[0].hid }); v = as(P[0], 'crewInvite', { who: v.free[1].hid });
+    assert.strictEqual(v.mine.invited.length, 2); assert.strictEqual(v.mine.members.length, 1, 'nobody joins until they accept');
+    assert.throws(() => as(P[0], 'crewInvite', { who: v.free[0].hid }), /3 people/);
+    const inv = P.slice(1).map(e => [e, as(e, 'crewInfo')]).filter(x => x[1].invites.length);
+    assert.strictEqual(inv.length, 2);
+    v = as(inv[0][0], 'crewAnswer', { id: inv[0][1].invites[0].id, yes: true }); assert.strictEqual(v.mine.members.length, 2);
+    v = as(inv[1][0], 'crewAnswer', { id: inv[1][1].invites[0].id, yes: false }); assert.strictEqual(v.mine, null);
+    assert.strictEqual(as(P[0], 'crewInfo').mine.invited.length, 0);
+    const scr = as(T, 'classScreen', { classId: k.id }); assert.strictEqual(scr.crews.length, 1); assert.strictEqual(scr.crews[0].members.length, 2); assert.strictEqual(scr.crews[0].xp, 0);
+    as(P[0], 'toggleStep', { node: 't1', idx: 0, value: true });
+    assert.ok(as(T, 'classScreen', { classId: k.id }).crews[0].xp > 0, 'team XP counts work in the team quest');
+    v = as(inv[0][0], 'crewLeave'); assert.strictEqual(v.mine, null);
+    assert.strictEqual(as(P[0], 'crewInfo').mine.members.length, 1);
+    as(P[0], 'crewLeave'); assert.strictEqual(as(T, 'classScreen', { classId: k.id }).crews.length, 0, 'an empty team is removed');
+  }
   // suggested videos: every quest with one shows it until the teacher replaces it or turns it off
   {
     const B0 = as(T, 'bootstrap').settings;

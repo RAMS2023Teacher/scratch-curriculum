@@ -1839,3 +1839,19 @@ html.simple .p-tools { display: none; }
 .cs-tbar { grid-column: 1 / -1; height: .3em; border-radius: 99px; background: var(--cs-soft); overflow: hidden; display: block; }
 .cs-tbar i { display: block; height: 100%; border-radius: 99px; }
 .cs-tnote { font-size: .72em; color: var(--cs-muted); margin: .4em 0 0; }
+
+/* Student teams: banner, box on the quest page, leaderboard on the Class Screen */
+.crew-ban { display: inline-flex; align-items: center; gap: .4em; max-width: 100%; padding: .3em 1.5em .3em .6em; background: var(--c, #3b82f6); color: #fff; font-weight: 800; border-radius: .35em 0 0 .35em; clip-path: polygon(0 0, 100% 0, calc(100% - .8em) 50%, 100% 100%, 0 100%); }
+.crew-ban i { font-style: normal; background: #fff; border-radius: 50%; width: 1.5em; height: 1.5em; display: inline-grid; place-items: center; flex: none; }
+.crew-ban b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 2px rgba(0,0,0,.45); }
+.crew-box { border: 2px dashed var(--line, #c9c5e8); border-radius: 12px; padding: 10px; margin: 8px 0; display: grid; gap: 6px; }
+.crew-box p { margin: 0; } .crew-box .row { gap: 6px; flex-wrap: wrap; } .crew-inv { display: grid; gap: 4px; }
+.crew-opts { display: flex; flex-wrap: wrap; gap: 8px; } .crew-opts input { position: absolute; opacity: 0; }
+.crew-sw { display: grid; place-items: center; width: 2.4em; height: 2.4em; border-radius: 50%; background: var(--bg2); border: 3px solid transparent; font-size: 1.1em; cursor: pointer; }
+.crew-opts input:checked + .crew-sw { border-color: var(--ink, #1c1340); box-shadow: 0 0 0 2px #fff inset; } .crew-opts input:focus-visible + .crew-sw { outline: 3px solid #f59e0b; }
+.crew-pick { justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--line, #ddd); }
+.cs-crews { list-style: none; margin: .4em 0 0; padding: 0; display: grid; gap: .45em; overflow: auto; }
+.cs-crews li { display: grid; grid-template-columns: 2em minmax(0, auto) 1fr auto auto auto; gap: .6em; align-items: center; background: var(--cs-soft); border-radius: .5em; padding: .35em .6em; font-size: 1.05em; }
+.cs-crew-m { display: flex; flex-wrap: wrap; gap: .2em .5em; align-items: center; min-width: 0; }
+.cs-crew-x { border: 0; background: none; color: var(--cs-muted); cursor: pointer; font-size: 1em; opacity: .35; } .cs-crew-x:hover { opacity: 1; }
+.cs-empty { color: var(--cs-muted); max-width: 34em; }

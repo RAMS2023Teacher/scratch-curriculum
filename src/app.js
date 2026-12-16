@@ -171,10 +171,43 @@
   }
   setInterval(function () {
     if (!S.me || document.hidden) return;
-    staleCheck(); revNoticeCheck(); revAsk(false);
+    staleCheck(); revNoticeCheck(); revAsk(false); if (document.getElementById('crew-slot')) crewAsk(false); crewPop();
   }, 5000);
+  // ---- student teams: a partner or team of up to 3 for the quest you are on ----
+  function crewSet(d) { S.crew = d; S.crewAt = Date.now(); crewPaint(); crewPop(); }
+  function crewAsk(force) {
+    if (!S.me || isTeacher() || S.crewBusy || (!force && Date.now() - (S.crewAt || 0) < 45000)) return;
+    S.crewBusy = true;
+    API.call('crewInfo').then(function (d) { S.crewBusy = false; crewSet(d); }).catch(function () { S.crewBusy = false; S.crewAt = Date.now(); });
+  }
+  function crewDo(action, args) { return call(action, args).then(crewSet); }
+  function crewBan(k) { return '<span class="crew-ban" style="--c:' + esc(k.color) + '"><i>' + esc(k.icon) + '</i><b>' + esc(k.name) + '</b></span>'; }
+  function crewBox(id) {
+    var k = S.crew; if (!k) crewAsk(true);
+    if (!k || k.quest !== id || isTeacher()) return '';
+    var m = k.mine;
+    if (m) return '<div class="crew-box">' + crewBan(m) + '<p class="small">' + esc(m.members.join(', ')) + (m.invited.length ? '<br><span class="muted">Waiting for ' + esc(m.invited.join(', ')) + '</span>' : '') + '</p><div class="row">' +
+      (m.members.length + m.invited.length < 3 ? '<button class="btn small" data-act="crew-invite">Invite</button>' : '') + '<button class="btn small" data-act="crew-leave">Leave team</button></div></div>';
+    return '<div class="crew-box"><b>👥 Partner or team?</b>' + k.invites.map(function (v) {
+      return '<div class="crew-inv">' + crewBan(v) + '<p class="small">' + esc(v.members.join(', ')) + ' invited you.</p><div class="row"><button class="btn small primary" data-act="crew-yes" data-id="' + v.id + '">Join</button><button class="btn small" data-act="crew-no" data-id="' + v.id + '">No thanks</button></div></div>';
+    }).join('') + '<button class="btn small" data-act="crew-new">Make a team</button></div>';
+  }
+  function crewPaint() { var b = document.getElementById('crew-slot'); if (b) b.innerHTML = crewBox(b.getAttribute('data-node')); }
+  // an invite stays up until the student answers it, so nobody misses it
+  function crewPop() {
+    var v = S.crew && S.crew.invites[0];
+    if (!v || isTeacher() || S.arcRun || document.querySelector('.modal-wrap, .fx-wrap')) return;
+    modal('<div class="rev-note"><h2>Team invite!</h2>' + crewBan(v) + '<p><b>' + esc(v.members.join(' and ')) + '</b> invited you to join their team for this quest.</p>' +
+      '<div class="row"><button class="btn primary big" data-act="crew-yes" data-id="' + v.id + '">Join the team</button><button class="btn" data-act="crew-no" data-id="' + v.id + '">No thanks</button></div></div>', 'must');
+  }
+  function crewInviteModal() {
+    var k = S.crew || {}, f = k.free || [];
+    modal('<h2>Invite to ' + esc(k.mine ? k.mine.name : 'your team') + '</h2><p class="muted">You can invite classmates who are on the same quest as you. A team can have up to 3 people. They have to say yes.</p>' +
+      (f.length ? f.map(function (s) { return '<div class="row crew-pick"><b>' + esc(s.name) + '</b><button class="btn small primary" data-act="crew-ask" data-who="' + s.hid + '">Invite</button></div>'; }).join('')
+        : '<p><b>Nobody else on this quest is free right now.</b> Try again later.</p>') + '<div class="row"><button class="btn" data-act="close-modal">Done</button></div>');
+  }
   // coming back to the tab (from Scratch) checks straight away
-  document.addEventListener('visibilitychange', function () { if (!document.hidden && S.me) { revNoticeCheck(); if (Date.now() - (S.revAsked || 0) > 8000) revAsk(true); } });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && S.me) { crewAsk(Date.now() - (S.crewAt || 0) > 8000); revNoticeCheck(); if (Date.now() - (S.revAsked || 0) > 8000) revAsk(true); } });
   // An old page left open after an update: ask for one refresh, so every student has the current version
   function staleCheck() {
     if (S.staleShown || !window.SQ_SERVER_BUILD || typeof SQ_BUILD === 'undefined' || window.SQ_SERVER_BUILD === SQ_BUILD) return;
@@ -933,6 +966,7 @@
       (readOnly ? '' : '<button class="help-big help-btn' + (S.help && S.help.open ? ' on' : '') + '" data-act="ask-help" data-node="' + id + '" data-step="' + (helpWhere(c) == null ? '' : helpWhere(c)) + '"><span class="hb-hand" aria-hidden="true">✋</span><span class="sg-t"><b>I’m stuck</b><small>' + (S.help && S.help.open ? 'help is on the way' : 'ask for help') + '</small></span></button>') +
       ((S.boot.settings.videos || {})[id] ? '<button class="side-btn" data-act="quest-video" data-node="' + id + '"><svg class="i"><use href="#i-eye"/></svg><span class="sg-t"><b>Video</b><small>watch it again</small></span></button>' : '') +
       '<div class="side-proj"><span aria-hidden="true">' + projLine(id)[0] + '</span><span><small>This quest’s project</small>' + projLine(id)[1] + '</span></div>' +
+      (readOnly ? '' : '<div id="crew-slot" data-node="' + id + '">' + crewBox(id) + '</div>') +
       '<button class="side-btn" data-act="words" data-node="' + id + '"><svg class="i"><use href="#i-book"/></svg><span class="sg-t"><b>Words</b><small>word bank</small></span></button>' +
       (n.tier >= 6 && !simple() ? '<a class="side-btn" href="#/cards/' + (K.KIT_FOR_BRANCH[n.branch] || (myBuild().kind || 'all')) + '"><svg class="i"><use href="#i-blocks"/></svg><span class="sg-t"><b>Cards</b><small>feature ideas</small></span></a>' : '') +
       (function () {
@@ -2673,14 +2707,14 @@
       }).join('') + '<p class="cs-tnote">Score = average XP of the team</p>');
     }
     var focusIds = (sc.focus || []).filter(function (id) { return R.NODE[id]; }).sort(function (a, b) { return R.NODE[a].tier - R.NODE[b].tier; });
-    var view = sc.view === 'map' ? 'map' : sc.view === 'focus' && focusIds.length ? 'focus' : (sc.view === 'teams' && teams.length ? 'teams' : 'quest');
+    var view = sc.view === 'map' ? 'map' : sc.view === 'focus' && focusIds.length ? 'focus' : (sc.view === 'teams' && teams.length ? 'teams' : sc.view === 'crews' ? 'crews' : 'quest');
     csSet('cs-class', esc(d.cls.name));
     csSet('cs-today', race ? 'Today: Quest ' + race.tier + ' · ' + esc(race.title) + (gcDue ? ' · <span class="cs-due due-' + gcDue.k + '">' + esc(gcDue.t) + '</span>' : '') : 'Scratch Quest');
     csSet('cs-xp', '<svg class="i"><use href="#i-zap"/></svg> <b>' + fmtN(d.classXP) + '</b> class XP' + (d.cls.classGoal ? '<div class="cs-bar sm"><i style="width:' + Math.min(100, Math.round(d.classXP / d.cls.classGoal * 100)) + '%"></i></div>' : ''));
-    csSet('cs-views', [['quest', 'Today\'s quest']].concat(focusIds.length ? [['focus', 'Focus quests']] : []).concat([['map', 'Whole map']]).concat(teams.length ? [['teams', 'Teams']] : []).map(function (v) {
+    csSet('cs-views', [['quest', 'Today\'s quest']].concat(focusIds.length ? [['focus', 'Focus quests']] : []).concat([['map', 'Whole map']]).concat(teams.length ? [['teams', 'Teams']] : []).concat([['crews', 'Team leaderboard']]).map(function (v) {
       return '<button class="cs-chip' + (v[0] === view ? ' on' : '') + '" data-act="cs-view" data-v="' + v[0] + '">' + v[1] + '</button>';
     }).join(''));
-    csSet('cs-quest-pick', view !== 'teams' ? '<label>Today\'s quest <select data-act="cs-quest" aria-label="Quest shown on the track"><option value="">Auto (where most students are)</option>' + R.NODES.map(function (n) {
+    csSet('cs-quest-pick', view !== 'teams' && view !== 'crews' ? '<label>Today\'s quest <select data-act="cs-quest" aria-label="Quest shown on the track"><option value="">Auto (where most students are)</option>' + R.NODES.map(function (n) {
       return '<option value="' + n.id + '"' + (sc.raceQuest === n.id ? ' selected' : '') + '>Quest ' + n.tier + ': ' + esc(title(n.id)) + '</option>'; }).join('') + '</select></label>' : '');
     // ---- the track ("race to the finish") ----
     var stations, groups = {};
@@ -2747,6 +2781,17 @@
               (cd ? '<span class="cs-tcard k-' + cd.k + '" title="' + esc(cd.t) + '">' + esc(cd.t) + '</span>' : '') + '</span></div>';
           }).join('') + '</div></div>';
       }).join('') + '</div>');
+    } else if (view === 'crews') {
+      // student teams, ranked by the XP earned in their quest
+      var kw = d.crews || [], who = {};
+      d.members.forEach(function (m) { who[m.hid] = m; });
+      csSet('cs-race-h', '<svg class="i"><use href="#i-users"/></svg> Team leaderboard');
+      csSet('cs-race-meta', kw.length + ' team' + (kw.length === 1 ? '' : 's') + ' · XP earned in the team\'s quest');
+      csSet('cs-others', '');
+      csSet('cs-race', kw.length ? '<ol class="cs-crews">' + kw.map(function (k, i) {
+        return '<li><span class="cs-tpos">' + (['🥇', '🥈', '🥉'][i] || (i + 1) + '.') + '</span>' + crewBan(k) + '<span class="cs-crew-m">' + k.members.map(function (h) { var m = who[h]; return m ? avatarImgTag(m.avatar, 'cs-av sm') + esc(m.name.split(' ')[0]) : ''; }).join(' ') + '</span>' +
+          '<span class="cs-mq">Quest ' + R.NODE[k.quest].tier + '</span><b class="cs-tscore">' + fmtN(k.xp) + ' XP</b><button class="cs-crew-x" data-act="cs-crew-x" data-id="' + k.id + '" title="Remove this team">×</button></li>';
+      }).join('') + '</ol>' : '<p class="cs-empty">No teams yet. Students can make a team from the side of any quest page: they pick a name and a banner, then invite one or two classmates on the same quest.</p>');
     } else {
       // teams view
       var tg = tRank.map(function (r) { var t = r.t; return { icon: teamDot(t.color), name: t.name, score: r.score, members: d.members.filter(function (m) { return m.team === t.id; }) }; });
@@ -3465,6 +3510,19 @@
       });
       return;
     }
+    if (act === 'crew-new') {
+      var ck = S.crew || {};
+      modal('<h2>Make a team</h2><p class="muted">Pick a name and a banner. Then invite one or two classmates who are on this quest.</p><form data-form="crew-new" class="stack"><label>Team name<input name="name" maxlength="22" required placeholder="The Code Cats"></label>' +
+        '<div class="crew-opts">' + (ck.colors || []).map(function (c, i) { return '<label><input type="radio" name="color" value="' + c + '"' + (i ? '' : ' checked') + '><span class="crew-sw" style="background:' + c + '"></span></label>'; }).join('') + '</div>' +
+        '<div class="crew-opts">' + (ck.icons || []).map(function (c, i) { return '<label><input type="radio" name="icon" value="' + c + '"' + (i ? '' : ' checked') + '><span class="crew-sw">' + c + '</span></label>'; }).join('') + '</div>' +
+        '<div class="row"><button class="btn primary">Make my team</button><button type="button" class="btn" data-act="close-modal">Cancel</button></div></form>');
+      return;
+    }
+    if (act === 'crew-invite') { call('crewInfo').then(function (d) { crewSet(d); crewInviteModal(); }); return; }
+    if (act === 'crew-ask') { t.disabled = true; crewDo('crewInvite', { who: t.getAttribute('data-who') }).then(function () { t.textContent = 'Invited ✓'; }, function () { t.disabled = false; }); return; }
+    if (act === 'crew-yes' || act === 'crew-no') { closeModal(); crewDo('crewAnswer', { id: t.getAttribute('data-id'), yes: act === 'crew-yes' }).then(function () { if (act === 'crew-yes') toast('🎉 You joined the team!'); }); return; }
+    if (act === 'crew-leave') { if (confirm('Leave your team?')) crewDo('crewLeave'); return; }
+    if (act === 'cs-crew-x') { if (confirm('Remove this team? The students keep all their work.')) call('crewRemove', { classId: S.cs.data.cls.id, id: t.getAttribute('data-id') }).then(function () { csLoad(); }); return; }
     if (act === 'cs-bell') { SQ_SOUND.play('doorbell'); toast('🔔 That is the sound when a student asks for help.'); return; }
     if (act === 'cs-help-jump') { var nb = document.getElementById('cs-needhelp'); if (nb) { nb.classList.remove('flash-red'); void nb.offsetWidth; nb.classList.add('flash-red'); } return; }
     if (act === 'cs-arcade') {
@@ -3940,6 +3998,7 @@
     else if (kind === 'data-reconnect') p = call('dataReconnect', { sheet: v.sheet }).then(function (d) { toast('Reconnected: ' + d.current.students + ' students found. Reloading…'); S = { boot: null, avatarTab: 'hair' }; boot(); });
     else if (kind === 'display') p = call('setDisplay', { display: displayFrom(v) }).then(function (res) { S.me = res.student; closeModal(); render(); toast('Display settings saved'); });
     else if (kind === 'stu-display') p = bgSave(call('updateStudent', { email: f.getAttribute('data-email'), display: displayFrom(v) }), 'Display settings saved for this student');
+    else if (kind === 'crew-new') p = crewDo('crewCreate', { name: v.name, color: v.color, icon: v.icon }).then(function () { closeModal(); crewInviteModal(); });
     else if (kind === 'bug') p = call('reportBug', { text: v.text, where: bugWhere(), info: bugInfo() }).then(function () { closeModal(); S.bugs = null; toast('<svg class="i"><use href="#i-check"/></svg> Thanks! Your report was sent to your teacher.'); });
     else if (kind === 'ask-help') p = call('askHelp', { node: f.getAttribute('data-node'), step: /^\d+$/.test(f.getAttribute('data-step')) ? +f.getAttribute('data-step') : (f.getAttribute('data-step') || null), note: v.note }).then(function (res) {
       S.help = res.help; closeModal(); SQ_SOUND.play('pop'); toast('<span class="t-ico">✋</span><div><b>Help is on the way!</b><br>Keep trying while you wait.</div>'); S.keepScroll = true; var y9 = window.scrollY; render(); window.scrollTo(0, y9);
