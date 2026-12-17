@@ -30,6 +30,10 @@ var SQ_AVATAR = (function () {
     outfit: [
       { id: 'tee', name: 'T-Shirt' }, { id: 'stripes', name: 'Stripes' },
       { id: 'hoodie', name: 'Hoodie', unlock: { level: 2 } }, { id: 'jersey', name: 'Coder Jersey', unlock: { badge: 'root_master' } },
+      { id: 'soccer', name: 'Soccer Kit', unlock: { level: 2 } }, { id: 'hockey', name: 'Hockey Jersey', unlock: { level: 3 } },
+      { id: 'hoops', name: 'Basketball Jersey', unlock: { level: 4 } }, { id: 'football', name: 'Football Jersey', unlock: { level: 5 } },
+      { id: 'baseball', name: 'Baseball Jersey', unlock: { level: 6 } },
+      { id: 'fieldhockey', name: 'Field Hockey Kit', unlock: { level: 3 } }, { id: 'lacrosse', name: 'Lacrosse Pinnie', unlock: { level: 4 } },
       { id: 'knight', name: 'Knight Armor', unlock: { level: 7 } }, { id: 'robe', name: 'Wizard Robe', unlock: { level: 11 } },
       { id: 'space', name: 'Space Suit', unlock: { badge: 'capstone' } }
     ],
@@ -43,6 +47,8 @@ var SQ_AVATAR = (function () {
     extra: [
       { id: 'none', name: 'None' }, { id: 'glasses', name: 'Glasses' }, { id: 'bowtie', name: 'Bow Tie' },
       { id: 'scarf', name: 'Scarf', unlock: { level: 3 } }, { id: 'shades', name: 'Shades', unlock: { level: 4 } },
+      { id: 'fhstick', name: 'Field Hockey Stick', unlock: { level: 3 } }, { id: 'laxstick', name: 'Lacrosse Stick', unlock: { level: 4 } },
+      { id: 'goggles', name: 'Lacrosse Goggles', unlock: { level: 4 } },
       { id: 'cape', name: 'Hero Cape', unlock: { badge: 'root_master' } }, { id: 'medal', name: 'Gold Medal', unlock: { badge: 'champion' } }
     ],
     pet: [
@@ -276,6 +282,35 @@ var SQ_AVATAR = (function () {
       d.push('<path d="' + body + '" fill="' + oc + '"/><path d="M80,134 L100,175 L120,134" fill="' + skinD + '" opacity=".0"/>');
       d.push('<path d="M78,135 L100,178 L122,135" fill="none" stroke="#f5d76e" stroke-width="5"/>');
       [[60, 172], [140, 168], [118, 192], [76, 194]].forEach(function (p) { d.push(star(p[0], p[1], 6, '#f5d76e')); });
+    } else if (o === 'soccer' || o === 'baseball') {
+      // soccer: team color with white stripes; baseball: white with thin pinstripes and buttons
+      var sb = o === 'soccer';
+      defs.push('<clipPath id="' + id + 's"><path d="' + body + '"/></clipPath>');
+      d.push('<path d="' + body + '" fill="' + (sb ? oc : '#f8fafc') + '"/><g clip-path="url(#' + id + 's)">');
+      for (var vx = sb ? 46 : 44; vx < 160; vx += sb ? 30 : 14) d.push('<rect x="' + vx + '" y="130" width="' + (sb ? 14 : 2.5) + '" height="80" fill="' + (sb ? '#fff' : oc) + '" opacity="' + (sb ? '.85' : '.7') + '"/>');
+      d.push('</g>');
+      if (sb) d.push('<path d="M80,134 L100,156 L120,134" fill="' + skinD + '" stroke="' + ocD + '" stroke-width="5" stroke-linejoin="round"/><circle cx="126" cy="166" r="9" fill="#fff" stroke="' + ocD + '" stroke-width="3"/><path d="M126,160 l5,4 -2,6 h-6 l-2,-6 Z" fill="' + ink + '"/>');
+      else d.push('<path d="M82,134 Q100,152 118,134" fill="' + skinD + '" stroke="' + oc + '" stroke-width="5"/><path d="M100,148 V205" stroke="' + oc + '" stroke-width="3"/><circle cx="100" cy="162" r="3" fill="' + ocD + '"/><circle cx="100" cy="178" r="3" fill="' + ocD + '"/><circle cx="100" cy="194" r="3" fill="' + ocD + '"/>');
+    } else if (o === 'hockey') {
+      defs.push('<clipPath id="' + id + 's"><path d="' + body + '"/></clipPath>');
+      d.push('<path d="' + body + '" fill="' + oc + '"/><g clip-path="url(#' + id + 's)"><rect x="30" y="170" width="140" height="18" fill="#fff"/><rect x="30" y="166" width="140" height="4" fill="' + ocD + '"/><rect x="30" y="188" width="140" height="4" fill="' + ocD + '"/></g>');
+      d.push('<path d="M82,134 L100,160 L118,134" fill="' + skinD + '" stroke="#fff" stroke-width="5" stroke-linejoin="round"/><path d="M93,146 L107,150 M94,151 L105,155" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>');
+    } else if (o === 'hoops') {
+      // a tank top: bare shoulders, white trim, a big number
+      d.push('<path d="' + body + '" fill="' + skin + '"/><path d="M62,205 V150 Q66,138 80,134 Q100,160 120,134 Q134,138 138,150 V205 Z" fill="' + oc + '" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>');
+      d.push('<text x="100" y="184" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="28" fill="#fff" stroke="' + ocD + '" stroke-width="1.5">1</text>');
+    } else if (o === 'football') {
+      // wide shoulder pads, shoulder stripes, a big number
+      d.push('<path d="M26,205 C26,150 58,130 100,130 C142,130 174,150 174,205 Z" fill="' + oc + '"/><path d="M34,168 Q46,140 72,134 M166,168 Q154,140 128,134" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>');
+      d.push('<path d="M82,133 Q100,150 118,133" fill="' + skinD + '" stroke="' + ocD + '" stroke-width="5"/><text x="100" y="186" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="30" fill="#fff" stroke="' + ocD + '" stroke-width="1.5">7</text>');
+    } else if (o === 'fieldhockey') {
+      // a polo top with a white collar and side panels
+      d.push('<path d="' + body + '" fill="' + oc + '"/><path d="M44,205 Q44,168 60,148 L72,205 Z M156,205 Q156,168 140,148 L128,205 Z" fill="#fff" opacity=".9"/>');
+      d.push('<path d="M84,134 L100,158 L116,134" fill="' + skinD + '"/><path d="M78,134 L100,164 L88,170 L72,140 Z M122,134 L100,164 L112,170 L128,140 Z" fill="#fff" stroke="' + ocD + '" stroke-width="2" stroke-linejoin="round"/><circle cx="100" cy="178" r="2.5" fill="#fff"/><circle cx="100" cy="190" r="2.5" fill="#fff"/>');
+    } else if (o === 'lacrosse') {
+      // a pinnie: bare shoulders, contrast side stripes, a number
+      d.push('<path d="' + body + '" fill="' + skin + '"/><path d="M58,205 V152 Q64,138 82,134 Q100,152 118,134 Q136,138 142,152 V205 Z" fill="' + oc + '"/><path d="M58,205 V152 Q60,146 64,143 L70,205 Z M142,205 V152 Q140,146 136,143 L130,205 Z" fill="#fff"/>');
+      d.push('<path d="M82,134 Q100,152 118,134" fill="none" stroke="#fff" stroke-width="4"/><text x="100" y="184" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="26" fill="#fff" stroke="' + ocD + '" stroke-width="1.5">12</text>');
     } else if (o === 'tux') {
       d.push('<path d="' + body + '" fill="#1f2937"/><path d="M84,134 L100,190 L116,134 Z" fill="#fff"/><path d="M100,150 L88,143 V157 Z M100,150 L112,143 V157 Z" fill="#e11d48"/><circle cx="100" cy="170" r="2.5" fill="#1f2937"/><circle cx="100" cy="182" r="2.5" fill="#1f2937"/>');
     } else if (o === 'hero') {
@@ -343,6 +378,9 @@ var SQ_AVATAR = (function () {
     var x = av.extra;
     if (x === 'glasses') d.push('<g fill="none" stroke="' + ink + '" stroke-width="3"><circle cx="82" cy="86" r="13"/><circle cx="118" cy="86" r="13"/><path d="M95,86 H105 M69,84 L56,80 M131,84 L144,80"/></g>');
     if (x === 'shades') d.push('<path d="M66,78 H96 V90 Q96,98 86,98 H76 Q66,98 66,90 Z M104,78 H134 V90 Q134,98 124,98 H114 Q104,98 104,90 Z" fill="#111"/><path d="M96,82 H104" stroke="#111" stroke-width="4"/><path d="M70,82 L78,82" stroke="#fff" stroke-width="2" opacity=".6"/>');
+    if (x === 'goggles') d.push('<path d="M54,84 Q100,70 146,84" fill="none" stroke="#111827" stroke-width="5"/><g fill="none" stroke="#e11d48" stroke-width="3.5"><rect x="64" y="72" width="34" height="28" rx="12"/><rect x="102" y="72" width="34" height="28" rx="12"/><path d="M98,86 H102"/><path d="M64,81 H98 M64,92 H98 M102,81 H136 M102,92 H136" stroke-width="1.5"/></g>');
+    if (x === 'fhstick') d.push('<path d="M172,96 L156,172 Q152,188 163,188 Q172,188 172,179" fill="none" stroke="#b45309" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M172,96 L167,120" stroke="#111827" stroke-width="7" stroke-linecap="round"/><circle cx="184" cy="184" r="6" fill="#fff" stroke="#94a3b8" stroke-width="2"/>');
+    if (x === 'laxstick') d.push('<path d="M160,206 L170,128" stroke="#94a3b8" stroke-width="6" stroke-linecap="round"/><path d="M158,128 Q156,96 172,92 Q188,96 184,128 Z" fill="#fff" fill-opacity=".55" stroke="#e11d48" stroke-width="4" stroke-linejoin="round"/><path d="M162,104 H182 M160,114 H184 M166,96 V126 M176,94 V126" stroke="#e11d48" stroke-width="1.5"/><circle cx="171" cy="110" r="5" fill="#facc15" stroke="#ca8a04" stroke-width="1.5"/>');
     if (x === 'scarf') d.push('<path d="M70,128 Q100,146 130,128 L132,140 Q100,158 68,140 Z" fill="#f43f5e"/><rect x="112" y="138" width="14" height="34" rx="4" fill="#e11d48"/>');
     if (x === 'bowtie') d.push('<path d="M100,140 L84,131 V149 Z M100,140 L116,131 V149 Z" fill="#e11d48"/><circle cx="100" cy="140" r="4" fill="#9f1239"/>');
     if (x === 'medal') d.push('<path d="M88,134 L100,162 L112,134" fill="none" stroke="#2563eb" stroke-width="6"/><circle cx="100" cy="168" r="11" fill="#facc15" stroke="#ca8a04" stroke-width="3"/>' + star(100, 168, 6, '#fff7c2'));
