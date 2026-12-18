@@ -1870,3 +1870,5 @@ html.simple .p-tools { display: none; }
 @keyframes linkpulse { 50% { box-shadow: 0 0 0 7px color-mix(in srgb, #facc15 40%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .link-box { animation: none !important; } }
 .gc-fork { display: inline-block; margin-left: 4px; padding: 0 7px; border-radius: 99px; font-size: .72rem; font-weight: 800; background: color-mix(in srgb, #9a5cd6 18%, var(--card)); color: var(--ink); white-space: nowrap; }
+.share-vid { display: flex; width: 100%; justify-content: center; gap: 8px; margin: 10px 0; border: 2px solid #7c5cff; font-weight: 800; }
+.share-vid small { font-weight: 600; opacity: .75; }
