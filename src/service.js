@@ -146,6 +146,9 @@ function SQ_SERVICE(store) {
   function settings() { var s = store.getSettings() || {}; s.videos = s.videos || {}; s.starters = s.starters || {}; return s; }
   // Suggested YouTube video for each quest (the teacher approved this list). A teacher's own link replaces
   // one; saving an empty box turns that quest's video off (stored as '').
+  // The school network blocks YouTube for students, so no YouTube video is sent to the page (the suggested
+  // list and any YouTube link a teacher saved are kept, just not shown). Set to false when YouTube is allowed again.
+  var YT_BLOCKED = true;
   var YT = 'https://www.youtube.com/watch?v=';
   var VIDEO_DEFAULTS = { t1: '9jTPZfhuVro', t2: 'YQU4XMjdXHE', t3: '4HUToB-DeS4', t4: 'Ux16AWWQuj0', t5: 'S366IjGSuAI', g1: '7NN5v2wSL4U', g2: 'wK4cIXF99-o', g3: '9zn9t48cCug', g4: 'Oaf5fvXRAWw',
     s1: 'MtSLr5twIZw', s2: 'yTeBzdzU5zY', s3: 'vQt4EhX0Bbo', s4: 'UrRiQVcxCUM', a1: 'Fl6mATyM5s8', a2: 'EdahTCrAvfU', a4: 'JqUUaT-lwKc', m2: 'rfklBqvDl-s' };
@@ -153,9 +156,9 @@ function SQ_SERVICE(store) {
   function settingsOut(s) {
     var o = {}, v = {}, d = {}, k;
     for (k in s) o[k] = s[k];
-    for (k in VIDEO_DEFAULTS) { d[k] = YT + VIDEO_DEFAULTS[k]; v[k] = d[k]; }
-    for (k in s.videos) { if (s.videos[k]) v[k] = s.videos[k]; else delete v[k]; }
-    o.videos = v; o.videoDefaults = d;
+    if (!YT_BLOCKED) for (k in VIDEO_DEFAULTS) { d[k] = YT + VIDEO_DEFAULTS[k]; v[k] = d[k]; }
+    for (k in s.videos) { if (s.videos[k] && !(YT_BLOCKED && /youtu\.?be/i.test(s.videos[k]))) v[k] = s.videos[k]; else delete v[k]; }
+    o.videos = v; o.videoDefaults = d; o.ytBlocked = YT_BLOCKED;
     return o;
   }
 

@@ -804,7 +804,7 @@
   }
   // How to turn in, drawn as four small pictures of the Scratch buttons (not photos)
   // the teacher's own video on sharing a project and turning it in, shown on every turn-in card
-  var SHARE_VIDEO = 'https://www.youtube.com/watch?v=C5CuWq-NAA0';
+  var SHARE_VIDEO = 'https://vimeo.com/1256564111';
   function shareHow() {
     var bar = function (inner) { return '<div class="sh-bar"><i class="sh-logo"></i>' + inner + '</div>'; };
     var step = function (n, t, pic, note) { return '<li><div class="sh-n">' + n + '</div><div class="sh-pic" aria-hidden="true">' + pic + '</div><b class="say">' + t + '</b><span class="say">' + note + '</span></li>'; };
@@ -2570,6 +2570,7 @@
         h += '<div class="card lesson-item" style="--c:' + B.color + '"><div class="eyebrow">' + SQ_ICONS.branch(n.branch) + ' ' + esc(B.name) + (Ls.project ? ' · ' + esc(Ls.project.name) + ' ' + esc(Ls.project.part) : '') + '</div><h3>' + esc(Ls.title) + '</h3>' +
           '<p class="small">' + esc(Ls.skill) + ' · ' + esc(Ls.minutes) + ' min</p>' + (SQ_UBD.lessons[n.id] ? '<p class="ubd-mini"><b>EQ:</b> ' + esc(SQ_UBD.lessons[n.id].eq) + '</p>' : '') + '<p class="muted small">' + notesHTML(Ls.teacherNotes) + '</p>' +
           '<form class="row" data-form="video" data-node="' + n.id + '"><input name="url" placeholder="Video link (optional)" value="' + esc(vids[n.id] || '') + '"><button class="btn small">Save</button><a class="btn small ghost" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=' + encodeURIComponent('Scratch 3 tutorial for kids ' + Ls.skill) + '">Find a video</a></form>' +
+          (S.boot.settings.ytBlocked ? '<p class="muted small">YouTube is blocked for students right now, so YouTube links are not shown. Vimeo, Google Drive and Loom links work.</p>' : '') +
           (function () { var dv = (S.boot.settings.videoDefaults || {})[n.id]; return !dv ? '' : vids[n.id] === dv ? '<p class="muted small">▶ Suggested video (same for every class). Paste a different link to replace it, or clear the box and Save to show no video.</p>' : '<p class="muted small"><button class="linklike" data-act="video-default" data-node="' + n.id + '">Use the suggested video</button></p>'; })() +
           (Ls.starter ? '<form class="row" data-form="starter" data-node="' + n.id + '"><input name="url" placeholder="Starter project link (for absent students)" value="' + esc((S.boot.settings.starters || {})[n.id] || '') + '"><button class="btn small">Save</button></form><p class="muted small"><svg class="i"><use href="#i-briefcase"/></svg> Starter should contain: ' + esc(Ls.starter.contains) + '</p>' : '') +
           stdChips(n.id) + '<a class="btn small ghost" href="#/t/lesson/' + n.id + '"><svg class="i"><use href="#i-eye"/></svg> Preview</a></div>';

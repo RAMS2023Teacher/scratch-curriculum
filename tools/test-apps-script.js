@@ -853,12 +853,12 @@ test('unit check-ins: questions without answers, taken once, graded on the serve
   }
   // suggested videos: every quest with one shows it until the teacher replaces it or turns it off
   {
+    // while the school blocks YouTube, no YouTube video reaches the page: not the suggested ones, not a teacher's link
     const B0 = as(T, 'bootstrap').settings;
-    assert.ok(/youtube\.com\/watch\?v=9jTPZfhuVro$/.test(B0.videos.t1)); assert.strictEqual(B0.videos.t1, B0.videoDefaults.t1);
-    assert.strictEqual(as(T, 'setVideo', { node: 't1', url: 'https://youtu.be/abcdefghijk' }).settings.videos.t1, 'https://youtu.be/abcdefghijk');
+    assert.ok(B0.ytBlocked && !Object.keys(B0.videos).length && !Object.keys(B0.videoDefaults).length);
+    assert.strictEqual(as(T, 'setVideo', { node: 't1', url: 'https://youtu.be/abcdefghijk' }).settings.videos.t1, undefined);
+    assert.strictEqual(as(T, 'setVideo', { node: 't1', url: 'https://vimeo.com/1256564111' }).settings.videos.t1, 'https://vimeo.com/1256564111', 'other video sites still show');
     assert.strictEqual(as(T, 'setVideo', { node: 't1', url: '' }).settings.videos.t1, undefined, 'an empty box means no video');
-    assert.strictEqual(as(T, 'bootstrap').settings.videos.t1, undefined, 'and it stays off');
-    assert.strictEqual(as(T, 'setVideo', { node: 't1', useDefault: true }).settings.videos.t1, B0.videoDefaults.t1);
     assert.strictEqual(as(T, 'bootstrap').settings.videos.m1, undefined, 'quests with no suggestion have none');
   }
   as.keepCheck = true; const fresh = as(T, 'createClass', { name: 'Fresh' }).cls; as.keepCheck = false;
