@@ -170,6 +170,7 @@
     }).catch(function () { S.revAsking = false; });
   }
   setInterval(function () {
+    revPoll();
     if (!S.me || document.hidden) return;
     staleCheck(); revNoticeCheck(); revAsk(false); if (document.getElementById('crew-slot')) crewAsk(false); crewPop();
   }, 5000);
@@ -181,6 +182,24 @@
     modal('<div class="rev-note"><div class="rv-ico">✅</div><h2>One more step: Google Classroom</h2><p>Your quest is turned in here. Now tell Google Classroom, or it will still say <b>Missing</b>.</p>' +
       '<ol class="gc-steps"><li>Click the button below.</li><li>In Classroom, click <b>Mark as done</b> (or <b>Turn in</b>).</li><li>Come back to this tab.</li></ol>' +
       '<a class="btn primary big" href="' + esc(link) + '" target="_blank" rel="noopener">Open the assignment in Classroom</a></div>');
+  }
+  // The review queue looks for new work by itself every 30 seconds. If the teacher is in the middle of
+  // reviewing, it only shows a "new work" button, so nothing they are typing or scoring is lost.
+  function revPoll() {
+    var r = route();
+    if (r[0] !== 't' || r[1] !== 'review' || !S.teacher || S.revPolling || document.hidden || Date.now() - (S.revPolled || 0) < 30000) return;
+    S.revPolling = true; S.revPolled = Date.now();
+    var keys = function () { return pendingList(true).map(function (x) { return x.s.email + '|' + x.id; }); }, was = keys();
+    API.call('teacherData').then(function (d) {
+      S.revPolling = false;
+      var old = S.teacher; S.teacher = d; revApplyLocal();
+      var fresh = keys().filter(function (k) { return was.indexOf(k) < 0; }).length;
+      if (!fresh || route()[1] !== 'review') { if (!fresh) S.teacher = old; return; }
+      var a = document.activeElement, busy = document.querySelector('.modal-wrap') || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || was.length;
+      var st = document.getElementById('rv-status');
+      if (busy && st) st.innerHTML = '<button class="btn primary small" data-act="rv-fresh">📥 ' + fresh + ' new to review · Show</button>';
+      else { var y = window.scrollY; render(); window.scrollTo(0, y); }
+    }).catch(function () { S.revPolling = false; });
   }
   // ---- student teams: a partner or team of up to 3 for the quest you are on ----
   function crewSet(d) { S.crew = d; S.crewAt = Date.now(); crewPaint(); crewPop(); }
@@ -1216,6 +1235,7 @@
     if (colorKey) h += '<div class="av-sub">' + ({ hairColor: 'Hair color', outfitColor: 'Outfit color', bgColor: 'Background color' })[colorKey] + '</div><div class="swatches">' + A.COLORS[colorKey].map(function (c) {
       return swatch(colorKey, c, d[colorKey] === c, A.isUnlocked(A.COLOR_UNLOCK[c], p));
     }).join('') + '</div>';
+    if (tab === 'outfit' && A.NUMBERED[d.outfit]) h += '<div class="av-sub">Jersey number</div><input class="av-num" type="number" min="0" max="99" inputmode="numeric" aria-label="Jersey number, 0 to 99" value="' + esc(d.num == null ? '' : d.num) + '" placeholder="0 to 99">';
     h += '<div class="av-sub">' + (tab === 'title' ? 'Titles show under your name' : 'Style') + '</div><div class="item-grid">';
     A.CATALOG[tab].forEach(function (item) {
       if (!shopOn() && item.unlock && item.unlock.price) return;
@@ -2717,6 +2737,9 @@
     }
     var focusIds = (sc.focus || []).filter(function (id) { return R.NODE[id]; }).sort(function (a, b) { return R.NODE[a].tier - R.NODE[b].tier; });
     var view = sc.view === 'map' ? 'map' : sc.view === 'focus' && focusIds.length ? 'focus' : (sc.view === 'teams' && teams.length ? 'teams' : sc.view === 'crews' ? 'crews' : 'quest');
+    // on a timer, the screen flips between the focus quests (or today's quest) and the team leaderboard
+    if (sc.cycle) view = csPhase(sc) ? 'crews' : (focusIds.length ? 'focus' : 'quest');
+    S.csPhase = csPhase(sc);
     csSet('cs-class', esc(d.cls.name));
     csSet('cs-today', race ? 'Today: Quest ' + race.tier + ' · ' + esc(race.title) + (gcDue ? ' · <span class="cs-due due-' + gcDue.k + '">' + esc(gcDue.t) + '</span>' : '') : 'Scratch Quest');
     csSet('cs-xp', '<svg class="i"><use href="#i-zap"/></svg> <b>' + fmtN(d.classXP) + '</b> class XP' + (d.cls.classGoal ? '<div class="cs-bar sm"><i style="width:' + Math.min(100, Math.round(d.classXP / d.cls.classGoal * 100)) + '%"></i></div>' : ''));
@@ -2916,10 +2939,12 @@
   function csHM(t) { var d = new Date(t), h = d.getHours(), m = d.getMinutes(); return ((h + 11) % 12 + 1) + ':' + (m < 10 ? '0' : '') + m + ' ' + (h < 12 ? 'AM' : 'PM'); }
   // The clock card. With an end time set, the big number is the time left in class (one clock, not two):
   // orange in the last 5 minutes, red at the bell. Without one, it shows the time and asks when class ends.
+  function csPhase(sc) { return sc.cycle ? Math.floor(csNow() / 1000 / sc.cycle) % 2 : 0; }
   function csTick() {
     var card = document.getElementById('cs-timecard');
     if (!card) return;
     var c = csClock(), sc = (S.cs && S.cs.data.cls.screen) || {}, left = csLeft();
+    if (sc.cycle && csPhase(sc) !== S.csPhase && !document.querySelector('.modal-wrap')) { var rr = document.getElementById('cs-race'); if (rr) rr.__src = null; csPaint(false); }
     if (left && left.ms < -3 * 3600e3) left = null; // an end time from an earlier class: ignore it
     card.classList.toggle('counting', !!left);
     card.classList.toggle('warn', !!left && left.ms > 0 && left.ms <= 5 * 60e3);
@@ -3038,6 +3063,7 @@
       '<div class="row"><button type="button" class="btn small" data-act="cs-q-random"><svg class="i"><use href="#i-dice"/></svg> A unit essential question</button><button type="button" class="btn small ghost" data-act="cs-q-clear">Use the quest’s essential question</button></div>' +
       '<h3>Show</h3><label class="switch"><input type="checkbox" name="showWins"' + (sc.showWins !== false ? ' checked' : '') + '> <svg class="i"><use href="#i-sparkles"/></svg> Recent wins</label>' +
       '<label class="switch"><input type="checkbox" name="showHelpers"' + (sc.showHelpers !== false ? ' checked' : '') + '> <svg class="i"><use href="#i-help"/></svg> Who to ask for help</label>' +
+      '<label>Switch between Focus quests and the Team leaderboard by itself <select name="cycle">' + [[0, 'Off'], [15, 'Every 15 seconds'], [30, 'Every 30 seconds'], [60, 'Every minute'], [120, 'Every 2 minutes']].map(function (o) { return '<option value="' + o[0] + '"' + ((sc.cycle || 0) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
       '<label class="switch"><input type="checkbox" name="showDue"' + (sc.showDue !== false ? ' checked' : '') + '> <svg class="i"><use href="#i-clock"/></svg> Due date colors and the Due dates card (from Google Classroom)</label>' +
       '<label class="switch"><input type="checkbox" name="dark"' + (sc.dark ? ' checked' : '') + '> Dark screen (try it if the room is bright or the projector is dim)</label>' +
       '<h3><svg class="i"><use href="#i-users"/></svg> Teams</h3><div class="row"><select id="cs-nteams">' + [0, 2, 3, 4, 5, 6, 7, 8].map(function (n) { return '<option value="' + n + '"' + (n === teams.length ? ' selected' : '') + '>' + (n ? n + ' teams' : 'No teams') + '</option>'; }).join('') + '</select>' +
@@ -3521,6 +3547,7 @@
       });
       return;
     }
+    if (act === 'rv-fresh') { render(); return; }
     if (act === 'crew-new') {
       var ck = S.crew || {};
       modal('<h2>Make a team</h2><p class="muted">Pick a name and a banner. Then invite one or two classmates who are on this quest.</p><form data-form="crew-new" class="stack"><label>Team name<input name="name" maxlength="22" required placeholder="The Code Cats"></label>' +
@@ -3909,6 +3936,7 @@
     }
   });
   document.addEventListener('change', function (e) {
+    if (e.target.classList && e.target.classList.contains('av-num') && S.avatarDraft) { var nv = parseInt(e.target.value, 10); if (nv >= 0 && nv <= 99) S.avatarDraft.num = String(nv); else delete S.avatarDraft.num; var ny = window.scrollY; render(); window.scrollTo(0, ny); return; }
     var t = e.target;
     var act = t.getAttribute && t.getAttribute('data-act');
     if (act === 'step' || act === 'challenge') {
@@ -4069,7 +4097,7 @@
       var tOf = {};
       Array.prototype.forEach.call(f.querySelectorAll('[data-temail]'), function (sel) { if (sel.value !== '') tOf[sel.getAttribute('data-temail')] = 'tm' + sel.value; });
       var vNow = (S.cs.data.cls.screen || {}).view;
-      p = csSave({ agenda: v.agenda, question: v.question, focus: fsel, view: fsel.length ? 'focus' : (vNow === 'focus' ? 'quest' : vNow), showWins: !!v.showWins, showDue: !!v.showDue, showHelpers: !!v.showHelpers, dark: !!v.dark }, { teams: T2, teamOf: tOf }).then(function () { closeModal(); toast('<svg class="i"><use href="#i-monitor"/></svg> Screen updated'); });
+      p = csSave({ agenda: v.agenda, question: v.question, focus: fsel, view: fsel.length ? 'focus' : (vNow === 'focus' ? 'quest' : vNow), showWins: !!v.showWins, showDue: !!v.showDue, cycle: +v.cycle || 0, showHelpers: !!v.showHelpers, dark: !!v.dark }, { teams: T2, teamOf: tOf }).then(function () { closeModal(); toast('<svg class="i"><use href="#i-monitor"/></svg> Screen updated'); });
     } else if (kind === 'gc-import') p = gcImport(f.getAttribute('data-course'), v.classId, v.nameStyle);
     else if (kind === 'gc-post') {
       var tiers = []; for (var tt = 1; tt <= R.MAX_TIER; tt++) if (v['t' + tt]) tiers.push(tt);

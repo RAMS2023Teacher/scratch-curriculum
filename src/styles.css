@@ -1857,3 +1857,5 @@ html.simple .p-tools { display: none; }
 .cs-empty { color: var(--cs-muted); max-width: 34em; }
 
 .gc-steps { text-align: left; display: inline-block; margin: .2em auto .8em; padding-left: 1.4em; }
+
+.av-num { width: 7em; font-size: 1.2rem; font-weight: 800; text-align: center; padding: 6px 8px; border: 2px solid var(--line); border-radius: 10px; background: var(--bg2); color: var(--ink); }

@@ -1862,6 +1862,8 @@ html.simple .p-tools { display: none; }
 
 .gc-steps { text-align: left; display: inline-block; margin: .2em auto .8em; padding-left: 1.4em; }
 
+.av-num { width: 7em; font-size: 1.2rem; font-weight: 800; text-align: center; padding: 6px 8px; border: 2px solid var(--line); border-radius: 10px; background: var(--bg2); color: var(--ink); }
+
 </style>
 
 <div id="app"><div style="padding:60px 16px;text-align:center;font:18px/1.5 system-ui,sans-serif;color:#555">Loading Scratch Quest…</div></div>
@@ -12030,6 +12032,7 @@ var SQ_AVATAR = (function () {
       var v = av[c];
       if (COLORS[c].indexOf(v) >= 0 && isUnlocked(COLOR_UNLOCK[v], prof)) out[c] = v;
     });
+    if (/^\d{1,2}$/.test(String(av.num))) out.num = String(av.num);
     return out;
   }
   // Every unlockable item, for "what you unlocked" notifications
@@ -12154,6 +12157,7 @@ var SQ_AVATAR = (function () {
     var body = 'M36,205 C36,154 64,132 100,132 C136,132 164,154 164,205 Z';
     d.push('<rect x="88" y="112" width="24" height="26" rx="8" fill="' + skinD + '"/>'); // neck
     var o = av.outfit || 'tee';
+    var num = function (dflt) { return /^\d{1,2}$/.test(String(av.num)) ? String(av.num) : dflt; }; // the student's own jersey number
     if (o === 'knight') {
       d.push('<path d="' + body + '" fill="#b8c1cc"/><path d="M60,160 H140 M56,180 H144" stroke="#8b96a3" stroke-width="4"/>');
       d.push('<path d="M80,136 L100,160 L120,136" fill="none" stroke="#e9c46a" stroke-width="5"/><circle cx="100" cy="182" r="10" fill="' + oc + '" stroke="#e9c46a" stroke-width="3"/>');
@@ -12177,11 +12181,11 @@ var SQ_AVATAR = (function () {
     } else if (o === 'hoops') {
       // a tank top: bare shoulders, white trim, a big number
       d.push('<path d="' + body + '" fill="' + skin + '"/><path d="M62,205 V150 Q66,138 80,134 Q100,160 120,134 Q134,138 138,150 V205 Z" fill="' + oc + '" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>');
-      d.push('<text x="100" y="184" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="28" fill="#fff" stroke="' + ocD + '" stroke-width="1.5">1</text>');
+      d.push('<text x="100" y="184" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="28" fill="#fff" stroke="' + ocD + '" stroke-width="1.5">' + num(1) + '</text>');
     } else if (o === 'football') {
       // wide shoulder pads, shoulder stripes, a big number
       d.push('<path d="M26,205 C26,150 58,130 100,130 C142,130 174,150 174,205 Z" fill="' + oc + '"/><path d="M34,168 Q46,140 72,134 M166,168 Q154,140 128,134" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>');
-      d.push('<path d="M82,133 Q100,150 118,133" fill="' + skinD + '" stroke="' + ocD + '" stroke-width="5"/><text x="100" y="186" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="30" fill="#fff" stroke="' + ocD + '" stroke-width="1.5">7</text>');
+      d.push('<path d="M82,133 Q100,150 118,133" fill="' + skinD + '" stroke="' + ocD + '" stroke-width="5"/><text x="100" y="186" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="30" fill="#fff" stroke="' + ocD + '" stroke-width="1.5">' + num(7) + '</text>');
     } else if (o === 'fieldhockey') {
       // a polo top with a white collar and side panels
       d.push('<path d="' + body + '" fill="' + oc + '"/><path d="M44,205 Q44,168 60,148 L72,205 Z M156,205 Q156,168 140,148 L128,205 Z" fill="#fff" opacity=".9"/>');
@@ -12189,7 +12193,7 @@ var SQ_AVATAR = (function () {
     } else if (o === 'lacrosse') {
       // a pinnie: bare shoulders, contrast side stripes, a number
       d.push('<path d="' + body + '" fill="' + skin + '"/><path d="M58,205 V152 Q64,138 82,134 Q100,152 118,134 Q136,138 142,152 V205 Z" fill="' + oc + '"/><path d="M58,205 V152 Q60,146 64,143 L70,205 Z M142,205 V152 Q140,146 136,143 L130,205 Z" fill="#fff"/>');
-      d.push('<path d="M82,134 Q100,152 118,134" fill="none" stroke="#fff" stroke-width="4"/><text x="100" y="184" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="26" fill="#fff" stroke="' + ocD + '" stroke-width="1.5">12</text>');
+      d.push('<path d="M82,134 Q100,152 118,134" fill="none" stroke="#fff" stroke-width="4"/><text x="100" y="184" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="26" fill="#fff" stroke="' + ocD + '" stroke-width="1.5">' + num(12) + '</text>');
     } else if (o === 'tux') {
       d.push('<path d="' + body + '" fill="#1f2937"/><path d="M84,134 L100,190 L116,134 Z" fill="#fff"/><path d="M100,150 L88,143 V157 Z M100,150 L112,143 V157 Z" fill="#e11d48"/><circle cx="100" cy="170" r="2.5" fill="#1f2937"/><circle cx="100" cy="182" r="2.5" fill="#1f2937"/>');
     } else if (o === 'hero') {
@@ -12349,6 +12353,7 @@ var SQ_AVATAR = (function () {
   }
   function titleText(av) { var t = itemOf('title', (av || {}).title); return t && t.id !== 'none' ? t.name : ''; }
   return { RARITY: RARITY, SHOP: SHOP, priceOf: priceOf, itemOf: itemOf, coinsFor: coinsFor, titleText: titleText, titleCard: titleCard, CATALOG: CATALOG, COLORS: COLORS, COLOR_UNLOCK: COLOR_UNLOCK, DEFAULT: DEFAULT, svg: svg,
+    NUMBERED: { hoops: 1, football: 1, lacrosse: 1 },
     isUnlocked: isUnlocked, unlockText: unlockText, sanitize: sanitize, randomAvatar: randomAvatar, allUnlockables: allUnlockables };
 })();
 
@@ -13535,6 +13540,7 @@ function SQ_SERVICE(store) {
         showWins: sc.showWins === undefined ? cur.showWins !== false : !!sc.showWins,
         dark: sc.dark === undefined ? !!cur.dark : !!sc.dark,
         showDue: sc.showDue === undefined ? cur.showDue !== false : !!sc.showDue,
+        cycle: sc.cycle === undefined ? cur.cycle || 0 : ([15, 30, 60, 120].indexOf(+sc.cycle) >= 0 ? +sc.cycle : 0),
         raceQuest: sc.raceQuest === undefined ? cur.raceQuest || '' : (R.NODE[sc.raceQuest] ? sc.raceQuest : ''),
         view: sc.view === undefined ? (cur.view || 'quest') : (['map', 'teams', 'focus', 'crews'].indexOf(sc.view) >= 0 ? sc.view : 'quest')
       };
@@ -14953,7 +14959,7 @@ var SQ_SOUND = (function () {
 })();
 
 
-var SQ_BUILD = "2026-12-17T14:20";
+var SQ_BUILD = "2026-12-18T13:58";
 var SQ_BLOCKS_PT = {"commands":{"MOTION_MOVESTEPS":"mova %1 passos","MOTION_TURNRIGHT":"gire @turnRight %1 graus","MOTION_TURNLEFT":"gire @turnLeft %1 graus","MOTION_POINTINDIRECTION":"aponte para a direção %1","MOTION_POINTTOWARDS":"aponte para %1","MOTION_GOTOXY":"vá para x: %1 y: %2","MOTION_GOTO":"vá para %1","MOTION_GLIDESECSTOXY":"deslize por %1 segs. até x: %2 y: %3","MOTION_GLIDETO":"deslize por %1 segs. até %2","MOTION_CHANGEXBY":"adicione %1 a x","MOTION_SETX":"mude x para %1","MOTION_CHANGEYBY":"adicione %1 a y","MOTION_SETY":"mude y para %1","MOTION_SETROTATIONSTYLE":"defina o estilo de rotação para %1","LOOKS_SAYFORSECS":"diga %1 por %2 segundos","LOOKS_SAY":"diga %1","LOOKS_THINKFORSECS":"pense %1 por %2 segundos","LOOKS_THINK":"pense %1","LOOKS_SHOW":"mostre","LOOKS_HIDE":"esconda","LOOKS_SWITCHCOSTUMETO":"mude para a fantasia %1","LOOKS_NEXTCOSTUME":"próxima fantasia","LOOKS_NEXTBACKDROP_BLOCK":"próximo cenário","LOOKS_SWITCHBACKDROPTO":"mude para o cenário %1","LOOKS_SWITCHBACKDROPTOANDWAIT":"mude para o cenário %1 e espere","LOOKS_CHANGEEFFECTBY":"mude %2 ao efeito %1","LOOKS_SETEFFECTTO":"defina o efeito %1 como %2","LOOKS_CLEARGRAPHICEFFECTS":"remova os efeitos gráficos","LOOKS_CHANGESIZEBY":"mude %1 no tamanho","LOOKS_SETSIZETO":"defina o tamanho como %1 %","LOOKS_GOTOFRONTBACK":"vá para a camada %1","LOOKS_GOFORWARDBACKWARDLAYERS":"vá para %1 %2 camadas","SOUND_PLAY":"toque o som %1","SOUND_CHANGEEFFECTBY":"mude  %2 no efeito %1","SOUND_SETEFFECTO":"mude o efeito %1 para %2","SOUND_CLEAREFFECTS":"remova os efeitos sonoros","SOUND_PLAYUNTILDONE":"toque o som %1 até o fim","SOUND_STOPALLSOUNDS":"pare todos os sons","music.playDrumForBeats":"toque instrumento %1 por %2 batidas","music.restForBeats":"pausa por %1 batidas","music.playNoteForBeats":"toque a nota %1 por %2 batidas","music.setInstrument":"mudar instrumento para %1","SOUND_CHANGEVOLUMEBY":"mude volume em %1","SOUND_SETVOLUMETO":"mude o volume para %1%","music.changeTempo":"alterar ritmo por %1","music.setTempo":"ajuste ritmo para %1","pen.clear":"apague tudo","pen.stamp":"carimbe","pen.penDown":"use a caneta","pen.penUp":"levante a caneta","pen.setColor":"mude a cor da caneta para %1","pen.changeHue":"adicione %1 a cor da caneta","pen.setColorParam":"mude %1 da caneta para %2","pen.changeColorParam":"adicione %2 %1 da caneta","pen.setHue":"mude a cor da caneta para %1","pen.changeShade":"adicione %1 a tonalidade da caneta","pen.setShade":"mude a tonalidade da caneta para %1","pen.changeSize":"adicione %1 ao tamanho da caneta","pen.setSize":"mude o tamanho da caneta para %1","EVENT_WHENFLAGCLICKED":"quando @greenFlag for clicado","EVENT_WHENKEYPRESSED":"quando a tecla %1 for pressionada","EVENT_WHENTHISSPRITECLICKED":"quando este ator for clicado","EVENT_WHENSTAGECLICKED":"quando o palco for clicado","EVENT_WHENBACKDROPSWITCHESTO":"quando o cenário mudar para %1","EVENT_WHENGREATERTHAN":"quando %1 > %2","EVENT_WHENBROADCASTRECEIVED":"quando eu receber %1","EVENT_BROADCAST":"transmita %1","EVENT_BROADCASTANDWAIT":"transmita %1 e espere","CONTROL_WAIT":"espere %1 seg","CONTROL_REPEAT":"repita %1 vezes","CONTROL_FOREVER":"sempre","CONTROL_IF":"se %1 então","CONTROL_WAITUNTIL":"espere até que %1","CONTROL_REPEATUNTIL":"repita até que %1","CONTROL_STOP":"pare %1","CONTROL_STARTASCLONE":"quando eu começar como um clone","CONTROL_CREATECLONEOF":"crie clone de %1","CONTROL_DELETETHISCLONE":"apague este clone","SENSING_ASKANDWAIT":"pergunte %1 e espere","videoSensing.videoToggle":"mude vídeo para %1","videoSensing.setVideoTransparency":"ajuste transparência do vídeo para %1","videoSensing.whenMotionGreaterThan":"quando detectar sensor de vídeo > %1","SENSING_RESETTIMER":"zere o cronômetro","DATA_SETVARIABLETO":"mude %1 para %2","DATA_CHANGEVARIABLEBY":"adicione %2 a %1","DATA_SHOWVARIABLE":"mostre a variável %1","DATA_HIDEVARIABLE":"esconda a variável %1","DATA_ADDTOLIST":"adicione %1 a %2","DATA_DELETEOFLIST":"apague %1 de %2","DATA_DELETEALLOFLIST":"apague todos os itens de %1","MOTION_IFONEDGEBOUNCE":"se tocar na borda, volte","DATA_INSERTATLIST":"insira %1 na posição %2 de %3","DATA_REPLACEITEMOFLIST":"substitua o item %1 de %2 por %3","DATA_SHOWLIST":"mostre a lista %1","DATA_HIDELIST":"esconda a lista %1","SENSING_OF_XPOSITION":"posição x","SENSING_OF_YPOSITION":"posição y","SENSING_OF_DIRECTION":"direção","SENSING_OF_COSTUMENUMBER":"n° da fantasia","LOOKS_COSTUMENUMBERNAME":"fantasia %1","SENSING_OF_SIZE":"tamanho","SENSING_OF_BACKDROPNAME":"nome do cenário","LOOKS_BACKDROPNUMBERNAME":"cenário %1","SENSING_OF_BACKDROPNUMBER":"n° do cenário","SOUND_VOLUME":"volume","music.getTempo":"ritmo","SENSING_TOUCHINGOBJECT":"tocando em %1?","SENSING_TOUCHINGCOLOR":"tocando na cor %1?","SENSING_COLORISTOUCHINGCOLOR":"a cor %1 está tocando na cor %2?","SENSING_DISTANCETO":"distância até %1","SENSING_ANSWER":"resposta","SENSING_KEYPRESSED":"tecla %1 pressionada?","SENSING_MOUSEDOWN":"mouse pressionado?","SENSING_MOUSEX":"posição x do mouse","SENSING_MOUSEY":"posição y do mouse","SENSING_SETDRAGMODE":"defina modo de arrasto para %1","SENSING_LOUDNESS":"ruído","videoSensing.videoOn":"vídeo %1 para %2","SENSING_TIMER":"cronômetro","SENSING_OF":"%1 de %2","SENSING_CURRENT":"%1 atual","SENSING_DAYSSINCE2000":"número de dias desde 2000","SENSING_USERNAME":"nome de usuário","OPERATORS_ADD":"%1 + %2","OPERATORS_SUBTRACT":"%1 - %2","OPERATORS_MULTIPLY":"%1 * %2","OPERATORS_DIVIDE":"%1 / %2","OPERATORS_RANDOM":"número aleatório entre %1 e %2","OPERATORS_LT":"%1 < %2","OPERATORS_EQUALS":"%1 = %2","OPERATORS_GT":"%1 > %2","OPERATORS_AND":"%1 e %2","OPERATORS_OR":"%1 ou %2","OPERATORS_NOT":"não %1","OPERATORS_JOIN":"junte %1 com %2","OPERATORS_LETTEROF":"letra %1 de %2","OPERATORS_LENGTH":"tamanho de %1","OPERATORS_MOD":"resto de %1 por %2","OPERATORS_ROUND":"arredondamento de %1","OPERATORS_MATHOP":"%1 de %2","OPERATORS_CONTAINS":"%1 contém %2?","DATA_ITEMOFLIST":"item %1 de %2","DATA_ITEMNUMOFLIST":"item # de %1 em %2","DATA_LENGTHOFLIST":"tamanho de %1","DATA_LISTCONTAINSITEM":"%1 contém %2?","CONTROL_ELSE":"senão","SENSING_USERID":"id do usuário","SENSING_LOUD":"alto?","text2speech.speakAndWaitBlock":"falar %1","text2speech.setVoiceBlock":"defina a voz para %1","text2speech.setLanguageBlock":"defina o idioma como %1","translate.translateBlock":"traduza %1 para %2","translate.viewerLanguage":"idioma","makeymakey.whenKeyPressed":"quando a tecla %1 for pressionada","makeymakey.whenKeysPressedInOrder":"quando %1 forem pressionados em ordem","microbit.whenButtonPressed":"quando o botão %1 for pressionado","microbit.isButtonPressed":"botão %1 pressionado?","microbit.whenGesture":"quando %1","microbit.displaySymbol":"exiba %1","microbit.displayText":"exiba o texto %1","microbit.clearDisplay":"limpe a tela","microbit.whenTilted":"quando inclinado para %1","microbit.isTilted":"inclinado para %1?","microbit.tiltAngle":"ângulo de inclinação para %1","microbit.whenPinConnected":"quando o pino %1 for conectado","ev3.motorTurnClockwise":"gire o motor %1 nesse sentido por %2 segundos","ev3.motorTurnCounterClockwise":"gire o motor %1 naquele sentido por %2 segundos","ev3.motorSetPower":"defina potência do motor %1 em %2 %","ev3.getMotorPosition":"posição do motor %1","ev3.whenButtonPressed":"quando botão %1 for pressionado","ev3.whenDistanceLessThan":"quando distância < %1","ev3.whenBrightnessLessThan":"quando brilho < %1","ev3.buttonPressed":"botão %1 pressionado?","ev3.getDistance":"distância","ev3.getBrightness":"brilho","ev3.beepNote":"som de bip %1 por %2 segundos","wedo2.motorOn":"ligue o motor %1","wedo2.motorOff":"desligue o motor %1","wedo2.startMotorPower":"defina a potência de %1 como %2","wedo2.setMotorDirection":"defina a direção de %1 como %2","wedo2.whenDistance":"quando distância %1 %2","wedo2.getDistance":"distância","wedo2.motorOnFor":"ligue o motor %1 por %2 segundos","wedo2.setLightHue":"defina a cor como %1","wedo2.playNoteFor":"toque a nota %1 por %2 segundos","wedo2.whenTilted":"quando inclinado para %1","wedo2.isTilted":"inclinado para %1?","wedo2.getTiltAngle":"ângulo de inclinação %1","gdxfor.whenGesture":"quando %1","gdxfor.whenForcePushedOrPulled":"quando o sensor de força estiver sendo %1","gdxfor.getForce":"força","gdxfor.whenTilted":"quando inclinado para %1","gdxfor.isTilted":"inclinado para %1?","gdxfor.getTilt":"ângulo de inclinação para %1","gdxfor.isFreeFalling":"caindo?","gdxfor.getSpin":"velocidade de rotação %1","gdxfor.getAcceleration":"aceleração %1","boost.motorOnFor":"ligue o motor %1 por %2 segundos","boost.motorOnForRotation":"ligue o motor %1 por %2 rotações","boost.motorOn":"ligue o motor %1","boost.motorOff":"desligue o motor %1","boost.setMotorPower":"mude a velocidade do motor %1 para %2 %","boost.setMotorDirection":"mude a direção do motor %1 para %2","boost.getMotorPosition":"posição do motor %1","boost.whenColor":"quando um bloco %1 for visto","boost.seeingColor":"vendo bloco %1?","boost.whenTilted":"quando inclinado para %1","boost.getTiltAngle":"ângulo de inclinação %1","boost.setLightHue":"defina a cor como %1"},"dropdowns":{},"ignorelt":[],"soundEffects":["tom","balanço esquerda/direita"],"microbitWhen":["mover","agitar","pular"],"osis":["outros scripts no ator"],"definePrefix":["defina"],"defineSuffix":[],"palette":{"Motion":"Movimento","Looks":"Aparência","Sound":"Som","Events":"Eventos","Control":"Controle","Sensing":"Sensores","Operators":"Operadores","Variables":"Variáveis","My Blocks":"Meus Blocos"},"math":["módulo","arredondamento para baixo de","arredondamento para cima de","raiz quadrada","sen","cos","tg","arcsen","arccos","arctg","ln","logaritmo","e elevado à","10 elevado à"],"aliases":{},"name":"Português Brasileiro","percentTranslated":100};
 
 /* Scratch Quest — page translation for students (Brazilian Portuguese).
@@ -15937,6 +15943,7 @@ var SQ_MAPART = (function () {
     }).catch(function () { S.revAsking = false; });
   }
   setInterval(function () {
+    revPoll();
     if (!S.me || document.hidden) return;
     staleCheck(); revNoticeCheck(); revAsk(false); if (document.getElementById('crew-slot')) crewAsk(false); crewPop();
   }, 5000);
@@ -15948,6 +15955,24 @@ var SQ_MAPART = (function () {
     modal('<div class="rev-note"><div class="rv-ico">✅</div><h2>One more step: Google Classroom</h2><p>Your quest is turned in here. Now tell Google Classroom, or it will still say <b>Missing</b>.</p>' +
       '<ol class="gc-steps"><li>Click the button below.</li><li>In Classroom, click <b>Mark as done</b> (or <b>Turn in</b>).</li><li>Come back to this tab.</li></ol>' +
       '<a class="btn primary big" href="' + esc(link) + '" target="_blank" rel="noopener">Open the assignment in Classroom</a></div>');
+  }
+  // The review queue looks for new work by itself every 30 seconds. If the teacher is in the middle of
+  // reviewing, it only shows a "new work" button, so nothing they are typing or scoring is lost.
+  function revPoll() {
+    var r = route();
+    if (r[0] !== 't' || r[1] !== 'review' || !S.teacher || S.revPolling || document.hidden || Date.now() - (S.revPolled || 0) < 30000) return;
+    S.revPolling = true; S.revPolled = Date.now();
+    var keys = function () { return pendingList(true).map(function (x) { return x.s.email + '|' + x.id; }); }, was = keys();
+    API.call('teacherData').then(function (d) {
+      S.revPolling = false;
+      var old = S.teacher; S.teacher = d; revApplyLocal();
+      var fresh = keys().filter(function (k) { return was.indexOf(k) < 0; }).length;
+      if (!fresh || route()[1] !== 'review') { if (!fresh) S.teacher = old; return; }
+      var a = document.activeElement, busy = document.querySelector('.modal-wrap') || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || was.length;
+      var st = document.getElementById('rv-status');
+      if (busy && st) st.innerHTML = '<button class="btn primary small" data-act="rv-fresh">📥 ' + fresh + ' new to review · Show</button>';
+      else { var y = window.scrollY; render(); window.scrollTo(0, y); }
+    }).catch(function () { S.revPolling = false; });
   }
   // ---- student teams: a partner or team of up to 3 for the quest you are on ----
   function crewSet(d) { S.crew = d; S.crewAt = Date.now(); crewPaint(); crewPop(); }
@@ -16983,6 +17008,7 @@ var SQ_MAPART = (function () {
     if (colorKey) h += '<div class="av-sub">' + ({ hairColor: 'Hair color', outfitColor: 'Outfit color', bgColor: 'Background color' })[colorKey] + '</div><div class="swatches">' + A.COLORS[colorKey].map(function (c) {
       return swatch(colorKey, c, d[colorKey] === c, A.isUnlocked(A.COLOR_UNLOCK[c], p));
     }).join('') + '</div>';
+    if (tab === 'outfit' && A.NUMBERED[d.outfit]) h += '<div class="av-sub">Jersey number</div><input class="av-num" type="number" min="0" max="99" inputmode="numeric" aria-label="Jersey number, 0 to 99" value="' + esc(d.num == null ? '' : d.num) + '" placeholder="0 to 99">';
     h += '<div class="av-sub">' + (tab === 'title' ? 'Titles show under your name' : 'Style') + '</div><div class="item-grid">';
     A.CATALOG[tab].forEach(function (item) {
       if (!shopOn() && item.unlock && item.unlock.price) return;
@@ -18484,6 +18510,9 @@ var SQ_MAPART = (function () {
     }
     var focusIds = (sc.focus || []).filter(function (id) { return R.NODE[id]; }).sort(function (a, b) { return R.NODE[a].tier - R.NODE[b].tier; });
     var view = sc.view === 'map' ? 'map' : sc.view === 'focus' && focusIds.length ? 'focus' : (sc.view === 'teams' && teams.length ? 'teams' : sc.view === 'crews' ? 'crews' : 'quest');
+    // on a timer, the screen flips between the focus quests (or today's quest) and the team leaderboard
+    if (sc.cycle) view = csPhase(sc) ? 'crews' : (focusIds.length ? 'focus' : 'quest');
+    S.csPhase = csPhase(sc);
     csSet('cs-class', esc(d.cls.name));
     csSet('cs-today', race ? 'Today: Quest ' + race.tier + ' · ' + esc(race.title) + (gcDue ? ' · <span class="cs-due due-' + gcDue.k + '">' + esc(gcDue.t) + '</span>' : '') : 'Scratch Quest');
     csSet('cs-xp', '<svg class="i"><use href="#i-zap"/></svg> <b>' + fmtN(d.classXP) + '</b> class XP' + (d.cls.classGoal ? '<div class="cs-bar sm"><i style="width:' + Math.min(100, Math.round(d.classXP / d.cls.classGoal * 100)) + '%"></i></div>' : ''));
@@ -18683,10 +18712,12 @@ var SQ_MAPART = (function () {
   function csHM(t) { var d = new Date(t), h = d.getHours(), m = d.getMinutes(); return ((h + 11) % 12 + 1) + ':' + (m < 10 ? '0' : '') + m + ' ' + (h < 12 ? 'AM' : 'PM'); }
   // The clock card. With an end time set, the big number is the time left in class (one clock, not two):
   // orange in the last 5 minutes, red at the bell. Without one, it shows the time and asks when class ends.
+  function csPhase(sc) { return sc.cycle ? Math.floor(csNow() / 1000 / sc.cycle) % 2 : 0; }
   function csTick() {
     var card = document.getElementById('cs-timecard');
     if (!card) return;
     var c = csClock(), sc = (S.cs && S.cs.data.cls.screen) || {}, left = csLeft();
+    if (sc.cycle && csPhase(sc) !== S.csPhase && !document.querySelector('.modal-wrap')) { var rr = document.getElementById('cs-race'); if (rr) rr.__src = null; csPaint(false); }
     if (left && left.ms < -3 * 3600e3) left = null; // an end time from an earlier class: ignore it
     card.classList.toggle('counting', !!left);
     card.classList.toggle('warn', !!left && left.ms > 0 && left.ms <= 5 * 60e3);
@@ -18805,6 +18836,7 @@ var SQ_MAPART = (function () {
       '<div class="row"><button type="button" class="btn small" data-act="cs-q-random"><svg class="i"><use href="#i-dice"/></svg> A unit essential question</button><button type="button" class="btn small ghost" data-act="cs-q-clear">Use the quest’s essential question</button></div>' +
       '<h3>Show</h3><label class="switch"><input type="checkbox" name="showWins"' + (sc.showWins !== false ? ' checked' : '') + '> <svg class="i"><use href="#i-sparkles"/></svg> Recent wins</label>' +
       '<label class="switch"><input type="checkbox" name="showHelpers"' + (sc.showHelpers !== false ? ' checked' : '') + '> <svg class="i"><use href="#i-help"/></svg> Who to ask for help</label>' +
+      '<label>Switch between Focus quests and the Team leaderboard by itself <select name="cycle">' + [[0, 'Off'], [15, 'Every 15 seconds'], [30, 'Every 30 seconds'], [60, 'Every minute'], [120, 'Every 2 minutes']].map(function (o) { return '<option value="' + o[0] + '"' + ((sc.cycle || 0) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
       '<label class="switch"><input type="checkbox" name="showDue"' + (sc.showDue !== false ? ' checked' : '') + '> <svg class="i"><use href="#i-clock"/></svg> Due date colors and the Due dates card (from Google Classroom)</label>' +
       '<label class="switch"><input type="checkbox" name="dark"' + (sc.dark ? ' checked' : '') + '> Dark screen (try it if the room is bright or the projector is dim)</label>' +
       '<h3><svg class="i"><use href="#i-users"/></svg> Teams</h3><div class="row"><select id="cs-nteams">' + [0, 2, 3, 4, 5, 6, 7, 8].map(function (n) { return '<option value="' + n + '"' + (n === teams.length ? ' selected' : '') + '>' + (n ? n + ' teams' : 'No teams') + '</option>'; }).join('') + '</select>' +
@@ -19288,6 +19320,7 @@ var SQ_MAPART = (function () {
       });
       return;
     }
+    if (act === 'rv-fresh') { render(); return; }
     if (act === 'crew-new') {
       var ck = S.crew || {};
       modal('<h2>Make a team</h2><p class="muted">Pick a name and a banner. Then invite one or two classmates who are on this quest.</p><form data-form="crew-new" class="stack"><label>Team name<input name="name" maxlength="22" required placeholder="The Code Cats"></label>' +
@@ -19676,6 +19709,7 @@ var SQ_MAPART = (function () {
     }
   });
   document.addEventListener('change', function (e) {
+    if (e.target.classList && e.target.classList.contains('av-num') && S.avatarDraft) { var nv = parseInt(e.target.value, 10); if (nv >= 0 && nv <= 99) S.avatarDraft.num = String(nv); else delete S.avatarDraft.num; var ny = window.scrollY; render(); window.scrollTo(0, ny); return; }
     var t = e.target;
     var act = t.getAttribute && t.getAttribute('data-act');
     if (act === 'step' || act === 'challenge') {
@@ -19836,7 +19870,7 @@ var SQ_MAPART = (function () {
       var tOf = {};
       Array.prototype.forEach.call(f.querySelectorAll('[data-temail]'), function (sel) { if (sel.value !== '') tOf[sel.getAttribute('data-temail')] = 'tm' + sel.value; });
       var vNow = (S.cs.data.cls.screen || {}).view;
-      p = csSave({ agenda: v.agenda, question: v.question, focus: fsel, view: fsel.length ? 'focus' : (vNow === 'focus' ? 'quest' : vNow), showWins: !!v.showWins, showDue: !!v.showDue, showHelpers: !!v.showHelpers, dark: !!v.dark }, { teams: T2, teamOf: tOf }).then(function () { closeModal(); toast('<svg class="i"><use href="#i-monitor"/></svg> Screen updated'); });
+      p = csSave({ agenda: v.agenda, question: v.question, focus: fsel, view: fsel.length ? 'focus' : (vNow === 'focus' ? 'quest' : vNow), showWins: !!v.showWins, showDue: !!v.showDue, cycle: +v.cycle || 0, showHelpers: !!v.showHelpers, dark: !!v.dark }, { teams: T2, teamOf: tOf }).then(function () { closeModal(); toast('<svg class="i"><use href="#i-monitor"/></svg> Screen updated'); });
     } else if (kind === 'gc-import') p = gcImport(f.getAttribute('data-course'), v.classId, v.nameStyle);
     else if (kind === 'gc-post') {
       var tiers = []; for (var tt = 1; tt <= R.MAX_TIER; tt++) if (v['t' + tt]) tiers.push(tt);

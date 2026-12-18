@@ -151,6 +151,7 @@ var SQ_AVATAR = (function () {
       var v = av[c];
       if (COLORS[c].indexOf(v) >= 0 && isUnlocked(COLOR_UNLOCK[v], prof)) out[c] = v;
     });
+    if (/^\d{1,2}$/.test(String(av.num))) out.num = String(av.num);
     return out;
   }
   // Every unlockable item, for "what you unlocked" notifications
@@ -275,6 +276,7 @@ var SQ_AVATAR = (function () {
     var body = 'M36,205 C36,154 64,132 100,132 C136,132 164,154 164,205 Z';
     d.push('<rect x="88" y="112" width="24" height="26" rx="8" fill="' + skinD + '"/>'); // neck
     var o = av.outfit || 'tee';
+    var num = function (dflt) { return /^\d{1,2}$/.test(String(av.num)) ? String(av.num) : dflt; }; // the student's own jersey number
     if (o === 'knight') {
       d.push('<path d="' + body + '" fill="#b8c1cc"/><path d="M60,160 H140 M56,180 H144" stroke="#8b96a3" stroke-width="4"/>');
       d.push('<path d="M80,136 L100,160 L120,136" fill="none" stroke="#e9c46a" stroke-width="5"/><circle cx="100" cy="182" r="10" fill="' + oc + '" stroke="#e9c46a" stroke-width="3"/>');
@@ -298,11 +300,11 @@ var SQ_AVATAR = (function () {
     } else if (o === 'hoops') {
       // a tank top: bare shoulders, white trim, a big number
       d.push('<path d="' + body + '" fill="' + skin + '"/><path d="M62,205 V150 Q66,138 80,134 Q100,160 120,134 Q134,138 138,150 V205 Z" fill="' + oc + '" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>');
-      d.push('<text x="100" y="184" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="28" fill="#fff" stroke="' + ocD + '" stroke-width="1.5">1</text>');
+      d.push('<text x="100" y="184" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="28" fill="#fff" stroke="' + ocD + '" stroke-width="1.5">' + num(1) + '</text>');
     } else if (o === 'football') {
       // wide shoulder pads, shoulder stripes, a big number
       d.push('<path d="M26,205 C26,150 58,130 100,130 C142,130 174,150 174,205 Z" fill="' + oc + '"/><path d="M34,168 Q46,140 72,134 M166,168 Q154,140 128,134" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>');
-      d.push('<path d="M82,133 Q100,150 118,133" fill="' + skinD + '" stroke="' + ocD + '" stroke-width="5"/><text x="100" y="186" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="30" fill="#fff" stroke="' + ocD + '" stroke-width="1.5">7</text>');
+      d.push('<path d="M82,133 Q100,150 118,133" fill="' + skinD + '" stroke="' + ocD + '" stroke-width="5"/><text x="100" y="186" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="30" fill="#fff" stroke="' + ocD + '" stroke-width="1.5">' + num(7) + '</text>');
     } else if (o === 'fieldhockey') {
       // a polo top with a white collar and side panels
       d.push('<path d="' + body + '" fill="' + oc + '"/><path d="M44,205 Q44,168 60,148 L72,205 Z M156,205 Q156,168 140,148 L128,205 Z" fill="#fff" opacity=".9"/>');
@@ -310,7 +312,7 @@ var SQ_AVATAR = (function () {
     } else if (o === 'lacrosse') {
       // a pinnie: bare shoulders, contrast side stripes, a number
       d.push('<path d="' + body + '" fill="' + skin + '"/><path d="M58,205 V152 Q64,138 82,134 Q100,152 118,134 Q136,138 142,152 V205 Z" fill="' + oc + '"/><path d="M58,205 V152 Q60,146 64,143 L70,205 Z M142,205 V152 Q140,146 136,143 L130,205 Z" fill="#fff"/>');
-      d.push('<path d="M82,134 Q100,152 118,134" fill="none" stroke="#fff" stroke-width="4"/><text x="100" y="184" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="26" fill="#fff" stroke="' + ocD + '" stroke-width="1.5">12</text>');
+      d.push('<path d="M82,134 Q100,152 118,134" fill="none" stroke="#fff" stroke-width="4"/><text x="100" y="184" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="26" fill="#fff" stroke="' + ocD + '" stroke-width="1.5">' + num(12) + '</text>');
     } else if (o === 'tux') {
       d.push('<path d="' + body + '" fill="#1f2937"/><path d="M84,134 L100,190 L116,134 Z" fill="#fff"/><path d="M100,150 L88,143 V157 Z M100,150 L112,143 V157 Z" fill="#e11d48"/><circle cx="100" cy="170" r="2.5" fill="#1f2937"/><circle cx="100" cy="182" r="2.5" fill="#1f2937"/>');
     } else if (o === 'hero') {
@@ -470,5 +472,6 @@ var SQ_AVATAR = (function () {
   }
   function titleText(av) { var t = itemOf('title', (av || {}).title); return t && t.id !== 'none' ? t.name : ''; }
   return { RARITY: RARITY, SHOP: SHOP, priceOf: priceOf, itemOf: itemOf, coinsFor: coinsFor, titleText: titleText, titleCard: titleCard, CATALOG: CATALOG, COLORS: COLORS, COLOR_UNLOCK: COLOR_UNLOCK, DEFAULT: DEFAULT, svg: svg,
+    NUMBERED: { hoops: 1, football: 1, lacrosse: 1 },
     isUnlocked: isUnlocked, unlockText: unlockText, sanitize: sanitize, randomAvatar: randomAvatar, allUnlockables: allUnlockables };
 })();

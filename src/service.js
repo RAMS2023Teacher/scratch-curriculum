@@ -1028,6 +1028,7 @@ function SQ_SERVICE(store) {
         showWins: sc.showWins === undefined ? cur.showWins !== false : !!sc.showWins,
         dark: sc.dark === undefined ? !!cur.dark : !!sc.dark,
         showDue: sc.showDue === undefined ? cur.showDue !== false : !!sc.showDue,
+        cycle: sc.cycle === undefined ? cur.cycle || 0 : ([15, 30, 60, 120].indexOf(+sc.cycle) >= 0 ? +sc.cycle : 0),
         raceQuest: sc.raceQuest === undefined ? cur.raceQuest || '' : (R.NODE[sc.raceQuest] ? sc.raceQuest : ''),
         view: sc.view === undefined ? (cur.view || 'quest') : (['map', 'teams', 'focus', 'crews'].indexOf(sc.view) >= 0 ? sc.view : 'quest')
       };
