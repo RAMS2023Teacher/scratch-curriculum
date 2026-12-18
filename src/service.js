@@ -43,7 +43,7 @@ function SQ_SERVICE(store) {
     return { id: c.id, name: c.name, code: c.code, openThrough: c.openThrough, requireApproval: c.requireApproval,
       requireLink: c.requireLink, showLeaderboard: c.showLeaderboard, classGoal: c.classGoal, archived: c.archived, sounds: c.sounds !== false, shop: c.shop !== false, arcade: arcadeInfo(c),
       stepSec: c.stepSec, stepCheck: !!c.stepCheck, quizWait: c.quizWait, inOrder: c.inOrder !== false, nudgeSec: c.nudgeSec, moveOn: c.moveOn !== false, testOut: c.testOut !== false, wizards: c.wizards !== false, assess: c.assess === 'pre' || c.assess === 'post' ? c.assess : 'off',
-      gc: Object.keys(c.posted || {}).reduce(function (o, t) { if (c.posted[t] && c.posted[t].link) o[t] = c.posted[t].link; return o; }, {}),
+      gc: Object.keys(c.posted || {}).reduce(function (o, t) { var p = c.posted[t]; if (p && p.link && !(p.fork && p.fork[p.fork.length - 1] !== Number(t))) o[t] = p.link; return o; }, {}),
       due: Object.keys(c.posted || {}).reduce(function (o, t) { if (c.posted[t] && c.posted[t].due) o[t] = c.posted[t].due; return o; }, {}) };
   }
   // What students may know about the arcade: its live mode, closing time and pass rules
@@ -78,7 +78,7 @@ function SQ_SERVICE(store) {
   function teacherClass(c) {
     var o = publicClass(c);
     o.courseId = c.courseId || null; o.courseName = c.courseName || ''; o.courseLink = c.courseLink || '';
-    o.posted = c.posted || {}; o.gcTopic = c.gcTopic || 'Scratch Quest'; o.gcUnit = c.gcUnit || ''; o.gcWord = c.gcWord === undefined ? 'Quest' : c.gcWord; o.gcPoints = c.gcPoints === undefined || c.gcPoints === '' ? R.POINTS.lesson : c.gcPoints; o.gcPointsProject = c.gcPointsProject === undefined ? R.POINTS.project : c.gcPointsProject; o.gcPublish = !!c.gcPublish; o.nameStyle = c.nameStyle || 'initial'; o.syncedAt = c.syncedAt || null;
+    o.posted = c.posted || {}; o.gcForks = c.gcForks !== false; o.gcTopic = c.gcTopic || 'Scratch Quest'; o.gcUnit = c.gcUnit || ''; o.gcWord = c.gcWord === undefined ? 'Quest' : c.gcWord; o.gcPoints = c.gcPoints === undefined || c.gcPoints === '' ? R.POINTS.lesson : c.gcPoints; o.gcPointsProject = c.gcPointsProject === undefined ? R.POINTS.project : c.gcPointsProject; o.gcPublish = !!c.gcPublish; o.nameStyle = c.nameStyle || 'initial'; o.syncedAt = c.syncedAt || null;
     return o;
   }
   function selfView(st) {

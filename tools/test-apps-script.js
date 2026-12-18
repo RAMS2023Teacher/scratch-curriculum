@@ -109,7 +109,7 @@ test('a student not on any roster still has to join with a code', () => {
   assert.ok(!b.student);
 });
 test('posting quests creates assignments with deep links, a topic, and no duplicates', () => {
-  const r = as(T, 'classroomPost', { classId, tiers: [1, 6], points: 10, due: '2030-12-01' });
+  const r = as(T, 'classroomPost', { classId, tiers: [1, 6], forks: false, points: 10, due: '2030-12-01' });
   assert.strictEqual(r.results.filter(x => x.posted).length, 2);
   const [q1, q6] = created.coursework;
   assert.strictEqual(q1.title, 'Quest 1: Hello, Sprite!');
@@ -241,7 +241,7 @@ test('posting explains itself when one class’s Classroom is the problem', () =
   // the saved topic was deleted in Classroom: posting finds or remakes it instead of failing
   const n0 = created.coursework.length, nt = created.topics.length;
   created.topics.splice(0, created.topics.length);
-  let r = as(T, 'classroomPost', { classId, tiers: [10] });
+  let r = as(T, 'classroomPost', { classId, tiers: [10], forks: false });
   assert.ok(r.results[0].posted, 'posted even though the old topic was gone');
   assert.strictEqual(created.coursework.length, n0 + 1); assert.strictEqual(created.topics.length, 1);
   // the linked Classroom class is archived: one clear sentence, not "API call failed"
@@ -329,10 +329,10 @@ test('send grades: approved quests get full points on the student’s own Classr
   as(T, 'review', { email: 'maya.lopez@school.org', node: 't1', approve: true, score: 99 });
   assert.strictEqual(as('maya.lopez@school.org', 'bootstrap').student.state.nodes.t1.grade.points, 10);
   // project quests are posted at 15 points, lessons at 5, unless the teacher changes them
-  as(T, 'classroomPost', { classId, tiers: [7, 8] });
+  as(T, 'classroomPost', { classId, tiers: [7, 8], forks: false });
   const [q7, q8] = created.coursework.slice(-2);
   assert.deepStrictEqual([q7.maxPoints, q8.maxPoints], [15, 5]);
-  as(T, 'classroomPost', { classId, tiers: [11, 12], lessonPoints: 4, projectPoints: 20 });
+  as(T, 'classroomPost', { classId, tiers: [11, 12], forks: false, lessonPoints: 4, projectPoints: 20 });
   assert.deepStrictEqual(created.coursework.slice(-2).map(w => w.maxPoints), [20, 4]);
   const cls = as(T, 'teacherData').classes.find(c => c.id === classId);
   assert.deepStrictEqual([cls.gcPoints, cls.gcPointsProject], [4, 20], 'the points are remembered for the class');
@@ -916,6 +916,62 @@ test('review: many decisions save together in one request', () => {
   assert.strictEqual(as('ben@school.org', 'bootstrap').student.state.nodes.t1.status, 'done');
   const cy = as('cy@school.org', 'bootstrap').student.state.nodes.t1;
   assert.strictEqual(cy.status, 'returned'); assert.strictEqual(cy.feedback, 'Test it.');
+});
+test('forks: one Classroom assignment and one grade, whichever path a student takes', () => {
+  const cls = () => as(T, 'teacherData').classes.find(c => c.id === classId);
+  const M = 'maya.lopez@school.org', L = 'liam.chen@school.org';
+  // quests 6 and 7 were posted one at a time above: with the fork switch on they stay that way (never both kinds)
+  let r = as(T, 'classroomPost', { classId, tiers: [6, 7], forks: true });
+  assert.ok(r.results.every(x => x.skipped) && !cls().posted[6].fork);
+  // "Make them one assignment": both are deleted and one is posted for the fork, worth both quests' points
+  r = as(T, 'classroomReplace', { classId, tier: 6, merge: true, publish: true, lessonPoints: 5, projectPoints: 15 });
+  assert.ok(r.results.length === 1 && r.results[0].posted, JSON.stringify(r.results));
+  let p = cls().posted;
+  assert.strictEqual(p[6].id, p[7].id); assert.deepStrictEqual([p[6].points, p[7].points, p[6].total], [5, 15, 20]);
+  const fw = created.coursework.find(w => w.id === p[6].id);
+  assert.strictEqual(fw.maxPoints, 20); assert.ok(/6–7/.test(fw.title) && /ONE path/.test(fw.description), fw.title);
+  assert.strictEqual(fw.materials.length, 1, 'one link, to the student’s own quest map');
+  // the fork switch is on by default: quests 10-11 are still posted singly from above, a fresh class would get one
+  // students see the Classroom link only on the fork's last quest (one "Mark as done" reminder)
+  const gcl = as(M, 'bootstrap').cls.gc; assert.ok(!gcl[6] && gcl[7]);
+  // a due date set on either quest is the fork's due date
+  as(T, 'classroomSetDue', { classId, tier: 7, due: '2031-01-15' });
+  assert.deepStrictEqual([cls().posted[6].due, cls().posted[7].due], ['2031-01-15', '2031-01-15']);
+  assert.strictEqual(as(M, 'bootstrap').cls.due[6], '2031-01-15');
+  // Maya takes the game path, Liam the story path
+  const work = (who, id) => { const Lq = ctx.SQ_LESSONS[id];
+    Lq.steps.forEach((x, i) => { if (!x.stretch && !x.wrap) as(who, 'toggleStep', { node: id, idx: i, value: true, confirmed: true }); });
+    Lq.quiz.forEach((q, i) => as(who, 'answerQuiz', { node: id, q: i, choice: q.answer })); };
+  const pass = (who, ids, score) => ids.forEach(id => {
+    const st = as(who, 'bootstrap').student.state.nodes[id];
+    if (st && st.status === 'done') return;
+    work(who, id);
+    as(who, 'submitLesson', { node: id, link: 'https://scratch.mit.edu/projects/1' });
+    as(T, 'review', { email: who, node: id, approve: true, score: score && score[id] });
+  });
+  pass(M, ['t1', 't2', 't3', 't4', 't5', 'g1']);
+  pass(L, ['t1', 't2', 't3', 't4', 't5', 's1', 's2'], { s1: 4, s2: 12 });
+  // half a path is no grade; the second quest handed in is "waiting"; nothing goes to Classroom yet
+  r = as(T, 'classroomGrades', { classId, tiers: [6, 7] });
+  assert.strictEqual(r.results.length, 1, 'one row for the fork');
+  assert.ok(!created.grades[fw.id + '|u-' + M], 'one quest of two: no grade');
+  assert.strictEqual(created.grades[fw.id + '|u-' + L].grade, 16, 'story path: 4 of 5 + 12 of 15');
+  work(M, 'g2');
+  as(M, 'submitLesson', { node: 'g2', link: 'https://scratch.mit.edu/projects/1' });
+  r = as(T, 'classroomGrades', { classId, tiers: [6], late50: true });
+  assert.strictEqual(r.results[0].waiting, 1); assert.ok(!created.grades[fw.id + '|u-' + M]);
+  as(T, 'review', { email: M, node: 'g2', approve: true });
+  as(T, 'classroomGrades', { classId, tiers: [7] });
+  assert.strictEqual(created.grades[fw.id + '|u-' + M].grade, 20, 'game path, full marks: the same assignment');
+  // points changed in Classroom: the grade is scaled, and the shares follow
+  fw.maxPoints = 40;
+  as(T, 'classroomCheck', { classId });
+  assert.deepStrictEqual([cls().posted[6].points, cls().posted[7].points, cls().posted[7].total], [10, 30, 40]);
+  as(T, 'classroomGrades', { classId, tiers: [6] });
+  assert.strictEqual(created.grades[fw.id + '|u-' + L].grade, 32);
+  // update: a fork is renamed and re-pointed once
+  r = as(T, 'classroomUpdate', { classId, tiers: [6, 7], rename: true, points: { 6: 5, 7: 15 } });
+  assert.deepStrictEqual([r.updated, r.failed], [[6, 7], []]); assert.strictEqual(fw.maxPoints, 20);
 });
 test('delete class needs the class code, then removes its students everywhere', () => {
   const code = as(T, 'teacherData').classes.find(c => c.id === classId).code;

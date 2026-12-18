@@ -1869,6 +1869,17 @@ html.simple .p-tools { display: none; }
 
 .av-num { width: 7em; font-size: 1.2rem; font-weight: 800; text-align: center; padding: 6px 8px; border: 2px solid var(--line); border-radius: 10px; background: var(--bg2); color: var(--ink); }
 
+/* the box where the Scratch link goes: hard to miss, calms down once a link is in it */
+.link-box { display: block; position: relative; margin: 18px 0 12px; padding: 16px 14px 14px; border: 3px dashed #f59e0b; border-radius: 14px; background: color-mix(in srgb, #facc15 16%, var(--card)); font-weight: 800; }
+.link-box input { margin-top: 8px; font-size: 1.05rem; padding: 12px; border: 2px solid #f59e0b; background: var(--card); color: var(--ink); }
+.link-box:has(input:placeholder-shown) { animation: linkpulse 1.6s ease-in-out infinite; }
+.link-box:not(:has(input:placeholder-shown)) { border-style: solid; border-color: #22a55b; background: color-mix(in srgb, #22a55b 10%, var(--card)); }
+.link-box:not(:has(input:placeholder-shown)) .link-tag { background: #22a55b; }
+.link-tag { position: absolute; top: -13px; left: 12px; padding: 2px 10px; border-radius: 99px; background: #b45309; color: #fff; font-size: .8rem; font-weight: 800; }
+@keyframes linkpulse { 50% { box-shadow: 0 0 0 7px color-mix(in srgb, #facc15 40%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .link-box { animation: none !important; } }
+.gc-fork { display: inline-block; margin-left: 4px; padding: 0 7px; border-radius: 99px; font-size: .72rem; font-weight: 800; background: color-mix(in srgb, #9a5cd6 18%, var(--card)); color: var(--ink); white-space: nowrap; }
+
 </style>
 </head>
 <body>
@@ -12059,6 +12070,7 @@ var SQ_AVATAR = (function () {
   }
 
   // ---------------- drawing -----------------
+  /*@client: the drawing code is left out of the server copy to save room*/
   function svg(av, size, opts) {
     av = av || DEFAULT;
     opts = opts || {};
@@ -12178,12 +12190,12 @@ var SQ_AVATAR = (function () {
       d.push('<path d="' + body + '" fill="' + (sb ? oc : '#f8fafc') + '"/><g clip-path="url(#' + id + 's)">');
       for (var vx = sb ? 46 : 44; vx < 160; vx += sb ? 30 : 14) d.push('<rect x="' + vx + '" y="130" width="' + (sb ? 14 : 2.5) + '" height="80" fill="' + (sb ? '#fff' : oc) + '" opacity="' + (sb ? '.85' : '.7') + '"/>');
       d.push('</g>');
-      if (sb) d.push('<path d="M80,134 L100,156 L120,134" fill="' + skinD + '" stroke="' + ocD + '" stroke-width="5" stroke-linejoin="round"/><circle cx="126" cy="166" r="9" fill="#fff" stroke="' + ocD + '" stroke-width="3"/><path d="M126,160 l5,4 -2,6 h-6 l-2,-6 Z" fill="' + ink + '"/>');
+      if (sb) d.push('<path d="M80,134 L100,156 L120,134" fill="' + skinD + '" stroke="' + ocD + '" stroke-width="5" stroke-linejoin="round"/><circle cx="126" cy="166" r="9" fill="#fff" stroke="' + ocD + '" stroke-width="3"/><path d="M126,160 l5,4 -2,6 h-6 l-2,-6 Z" fill="' + ink + '"/><text x="76" y="178" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="20" fill="#fff" stroke="' + ocD + '" stroke-width="3" paint-order="stroke">' + num(10) + '</text>');
       else d.push('<path d="M82,134 Q100,152 118,134" fill="' + skinD + '" stroke="' + oc + '" stroke-width="5"/><path d="M100,148 V205" stroke="' + oc + '" stroke-width="3"/><circle cx="100" cy="162" r="3" fill="' + ocD + '"/><circle cx="100" cy="178" r="3" fill="' + ocD + '"/><circle cx="100" cy="194" r="3" fill="' + ocD + '"/>');
     } else if (o === 'hockey') {
       defs.push('<clipPath id="' + id + 's"><path d="' + body + '"/></clipPath>');
       d.push('<path d="' + body + '" fill="' + oc + '"/><g clip-path="url(#' + id + 's)"><rect x="30" y="170" width="140" height="18" fill="#fff"/><rect x="30" y="166" width="140" height="4" fill="' + ocD + '"/><rect x="30" y="188" width="140" height="4" fill="' + ocD + '"/></g>');
-      d.push('<path d="M82,134 L100,160 L118,134" fill="' + skinD + '" stroke="#fff" stroke-width="5" stroke-linejoin="round"/><path d="M93,146 L107,150 M94,151 L105,155" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>');
+      d.push('<path d="M82,134 L100,160 L118,134" fill="' + skinD + '" stroke="#fff" stroke-width="5" stroke-linejoin="round"/><path d="M93,146 L107,150 M94,151 L105,155" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/><text x="100" y="187" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="19" fill="' + ocD + '">' + num(9) + '</text>');
     } else if (o === 'hoops') {
       // a tank top: bare shoulders, white trim, a big number
       d.push('<path d="' + body + '" fill="' + skin + '"/><path d="M62,205 V150 Q66,138 80,134 Q100,160 120,134 Q134,138 138,150 V205 Z" fill="' + oc + '" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>');
@@ -12337,6 +12349,7 @@ var SQ_AVATAR = (function () {
       (opts.title ? ' role="img" aria-label="' + String(opts.title).replace(/"/g, '') + '"' : ' aria-hidden="true"') + '><defs>' + defs.join('') + '</defs>' + d.join('') + '</svg>';
   }
 
+  /*@end*/
   function star(cx, cy, r, fill, stroke) {
     var pts = [];
     for (var i = 0; i < 10; i++) {
@@ -12359,7 +12372,7 @@ var SQ_AVATAR = (function () {
   }
   function titleText(av) { var t = itemOf('title', (av || {}).title); return t && t.id !== 'none' ? t.name : ''; }
   return { RARITY: RARITY, SHOP: SHOP, priceOf: priceOf, itemOf: itemOf, coinsFor: coinsFor, titleText: titleText, titleCard: titleCard, CATALOG: CATALOG, COLORS: COLORS, COLOR_UNLOCK: COLOR_UNLOCK, DEFAULT: DEFAULT, svg: svg,
-    NUMBERED: { hoops: 1, football: 1, lacrosse: 1 },
+    NUMBERED: { hoops: 1, football: 1, lacrosse: 1, soccer: 1, hockey: 1 },
     isUnlocked: isUnlocked, unlockText: unlockText, sanitize: sanitize, randomAvatar: randomAvatar, allUnlockables: allUnlockables };
 })();
 
@@ -12561,7 +12574,7 @@ function SQ_SERVICE(store) {
     return { id: c.id, name: c.name, code: c.code, openThrough: c.openThrough, requireApproval: c.requireApproval,
       requireLink: c.requireLink, showLeaderboard: c.showLeaderboard, classGoal: c.classGoal, archived: c.archived, sounds: c.sounds !== false, shop: c.shop !== false, arcade: arcadeInfo(c),
       stepSec: c.stepSec, stepCheck: !!c.stepCheck, quizWait: c.quizWait, inOrder: c.inOrder !== false, nudgeSec: c.nudgeSec, moveOn: c.moveOn !== false, testOut: c.testOut !== false, wizards: c.wizards !== false, assess: c.assess === 'pre' || c.assess === 'post' ? c.assess : 'off',
-      gc: Object.keys(c.posted || {}).reduce(function (o, t) { if (c.posted[t] && c.posted[t].link) o[t] = c.posted[t].link; return o; }, {}),
+      gc: Object.keys(c.posted || {}).reduce(function (o, t) { var p = c.posted[t]; if (p && p.link && !(p.fork && p.fork[p.fork.length - 1] !== Number(t))) o[t] = p.link; return o; }, {}),
       due: Object.keys(c.posted || {}).reduce(function (o, t) { if (c.posted[t] && c.posted[t].due) o[t] = c.posted[t].due; return o; }, {}) };
   }
   // What students may know about the arcade: its live mode, closing time and pass rules
@@ -12596,7 +12609,7 @@ function SQ_SERVICE(store) {
   function teacherClass(c) {
     var o = publicClass(c);
     o.courseId = c.courseId || null; o.courseName = c.courseName || ''; o.courseLink = c.courseLink || '';
-    o.posted = c.posted || {}; o.gcTopic = c.gcTopic || 'Scratch Quest'; o.gcUnit = c.gcUnit || ''; o.gcWord = c.gcWord === undefined ? 'Quest' : c.gcWord; o.gcPoints = c.gcPoints === undefined || c.gcPoints === '' ? R.POINTS.lesson : c.gcPoints; o.gcPointsProject = c.gcPointsProject === undefined ? R.POINTS.project : c.gcPointsProject; o.gcPublish = !!c.gcPublish; o.nameStyle = c.nameStyle || 'initial'; o.syncedAt = c.syncedAt || null;
+    o.posted = c.posted || {}; o.gcForks = c.gcForks !== false; o.gcTopic = c.gcTopic || 'Scratch Quest'; o.gcUnit = c.gcUnit || ''; o.gcWord = c.gcWord === undefined ? 'Quest' : c.gcWord; o.gcPoints = c.gcPoints === undefined || c.gcPoints === '' ? R.POINTS.lesson : c.gcPoints; o.gcPointsProject = c.gcPointsProject === undefined ? R.POINTS.project : c.gcPointsProject; o.gcPublish = !!c.gcPublish; o.nameStyle = c.nameStyle || 'initial'; o.syncedAt = c.syncedAt || null;
     return o;
   }
   function selfView(st) {
@@ -13725,7 +13738,7 @@ function SQ_CLASSROOM(store, gc) {
 
   // Classroom actions talk to Google for many seconds, so they run outside the line students save in.
   // When they finish, only the Classroom fields are written, onto a fresh copy of the class.
-  var GC_FIELDS = ['posted', 'topicId', 'topicName', 'gcTopic', 'gcUnit', 'gcWord', 'gcPoints', 'gcPointsProject', 'gcPublish'];
+  var GC_FIELDS = ['posted', 'topicId', 'topicName', 'gcTopic', 'gcUnit', 'gcWord', 'gcPoints', 'gcPointsProject', 'gcPublish', 'gcForks'];
   function commit(cls) {
     var put = function (fresh) { GC_FIELDS.forEach(function (k) { if (cls[k] === undefined) delete fresh[k]; else fresh[k] = cls[k]; }); };
     if (store.changeClass) store.changeClass(cls.id, put); else store.saveClass(cls);
@@ -13773,6 +13786,7 @@ function SQ_CLASSROOM(store, gc) {
     if (a.projectPoints !== undefined) cls.gcPointsProject = a.projectPoints === '' ? '' : Math.max(0, Math.min(1000, Math.round(Number(a.projectPoints) || 0)));
     if (a.points !== undefined && a.lessonPoints === undefined) cls.gcPoints = a.points === '' ? '' : Math.max(0, Math.min(1000, Math.round(Number(a.points) || 0)));
     if (a.publish !== undefined) cls.gcPublish = !!a.publish;
+    if (a.forks !== undefined) cls.gcForks = !!a.forks;
   }
   // Take students out of a class without deleting their progress
   function takeOut(list, classId, at) {
@@ -13802,6 +13816,30 @@ function SQ_CLASSROOM(store, gc) {
     if (nodes.length === 1) return SQ_LESSONS[nodes[0].id].title;
     return 'Choose your path: ' + nodes.map(function (n) { return R.BRANCHES[n.branch].name.replace(/ II$/, ''); }).join(', ');
   }
+  // A fork is the run of quests where students pick a road (Quests 6-7 and 10-11). Posted as ONE assignment,
+  // it is kept under each of its quest numbers: the same Classroom id, this quest's share of the points
+  // in `points`, the whole assignment's points in `total`, and the quest numbers in `fork`.
+  var FORKS = (function () {
+    var out = [], run = null;
+    for (var t = 1; t <= R.MAX_TIER + 1; t++) {
+      var many = R.NODES.filter(function (n) { return n.tier === t; }).length > 1;
+      if (many) { if (!run) out.push(run = []); run.push(t); } else run = null;
+    }
+    return out;
+  })();
+  function forkOf(t) { return FORKS.filter(function (f) { return f.indexOf(Number(t)) >= 0; })[0] || null; }
+  function span(f) { return f[0] + '–' + f[f.length - 1]; }
+  function qName(t, p) { return 'Quest' + (p && p.fork ? 's ' + span(p.fork) : ' ' + t); }
+  function slotTitle(t, p) { return p && p.fork ? tierTitle(p.fork[0]) + ' (' + p.fork.length + ' quests)' : tierTitle(t); }
+  // every quest number that shares this posted assignment
+  function mates(cls, t) { var p = (cls.posted || {})[t]; return p && p.fork ? p.fork.filter(function (x) { return cls.posted[x] && cls.posted[x].id === p.id; }) : [Number(t)]; }
+  // one entry per Classroom assignment (a fork's first quest number stands for it)
+  function slots(cls, tiers) {
+    var seen = {};
+    return tiers.map(Number).sort(function (a, b) { return a - b; }).filter(function (t) { var p = (cls.posted || {})[t]; if (!p || !p.id || seen[p.id]) return false; seen[p.id] = 1; return true; })
+      .map(function (t) { return mates(cls, t)[0]; });
+  }
+  function half(x) { return Math.round(x * 2) / 2; }
   function questUrl(id) {
     var base = gc.appUrl() || '';
     return base ? base + (base.indexOf('?') >= 0 ? '&' : '?') + 'quest=' + id : '';
@@ -13879,12 +13917,12 @@ function SQ_CLASSROOM(store, gc) {
       var x = String(args.due || ''), due = dueParts(x);
       try { gc.patchCourseWork(cls.courseId, p.id, due ? { dueDate: due.dueDate, dueTime: due.dueTime } : {}, ['dueDate', 'dueTime']); }
       catch (e) {
-        if (/^GONE/.test(e.message)) { delete cls.posted[args.tier]; commit(cls); }
+        if (/^GONE/.test(e.message)) { mates(cls, args.tier).forEach(function (m) { delete cls.posted[m]; }); commit(cls); }
         err(gcFail(e, 'Quest ' + args.tier).replace(/^Quest \d+: /, ''));
       }
-      p.due = x;
+      mates(cls, args.tier).forEach(function (m) { cls.posted[m].due = x; });
       commit(cls);
-      return { tier: Number(args.tier), due: x };
+      return { tier: Number(args.tier), due: x, posted: cls.posted };
     },
 
     // Change assignments already posted: rename them with the current label and unit number, file them under
@@ -13904,32 +13942,42 @@ function SQ_CLASSROOM(store, gc) {
         cls.topicName = topic; topicId = cls.topicId;
       }
       var out = { updated: [], failed: [] };
-      (args.tiers || []).map(Number).sort(function (a, b) { return a - b; }).forEach(function (t) {
-        var p = (cls.posted || {})[t];
-        if (!p) { out.failed.push('Quest ' + t + ': not posted yet.'); return; }
-        var body = {}, mask = [], keep = {};
-        if (args.rename) { body.title = label(t) + ': ' + tierTitle(t); mask.push('title'); }
+      var asked = (args.tiers || []).map(Number);
+      asked.filter(function (t) { return !(cls.posted || {})[t]; }).forEach(function (t) { out.failed.push('Quest ' + t + ': not posted yet.'); });
+      slots(cls, asked).forEach(function (t) {
+        var p = cls.posted[t], ms = mates(cls, t), Q = qName(t, p);
+        var body = {}, mask = [], keep = {}, share = null;
+        if (args.rename) { body.title = label(p.fork ? span(p.fork) : t) + ': ' + slotTitle(t, p); mask.push('title'); }
         if (topicId) { body.topicId = topicId; mask.push('topicId'); }
-        var pts = args.points && args.points[t] !== undefined && args.points[t] !== '' ? Math.round(Number(args.points[t])) : null;
-        if (pts !== null) {
-          if (!(pts >= 1 && pts <= 1000)) { out.failed.push('Quest ' + t + ': points must be 1 to 1000.'); return; }
-          body.maxPoints = pts; mask.push('maxPoints'); keep.points = pts;
+        // a fork's points are its quests' points added up
+        var given = ms.filter(function (m) { return args.points && args.points[m] !== undefined && args.points[m] !== ''; });
+        if (given.length) {
+          share = {};
+          ms.forEach(function (m) { share[m] = given.indexOf(m) >= 0 ? Math.round(Number(args.points[m])) : (cls.posted[m].points || 0); });
+          var pts = ms.reduce(function (n, m) { return n + share[m]; }, 0);
+          if (ms.some(function (m) { return !(share[m] >= (p.fork ? 0 : 1)); }) || !(pts >= 1 && pts <= 1000)) { out.failed.push(Q + ': points must be 1 to 1000.'); return; }
+          body.maxPoints = pts; mask.push('maxPoints');
         }
-        if (args.dues && args.dues[t] !== undefined) {
-          var due;
-          try { due = dueParts(args.dues[t]); } catch (e) { out.failed.push('Quest ' + t + ': ' + e.message); return; }
+        var dts = ms.filter(function (m) { return args.dues && args.dues[m] !== undefined; });
+        if (dts.length) {
+          var due, dv = dts.map(function (m) { return args.dues[m]; }).sort().pop();
+          try { due = dueParts(dv); } catch (e) { out.failed.push(Q + ': ' + e.message); return; }
           if (due) { body.dueDate = due.dueDate; body.dueTime = due.dueTime; }
           mask.push('dueDate', 'dueTime'); keep.due = due ? due.text : '';
         }
-        if (!mask.length) { out.failed.push('Quest ' + t + ': nothing to change.'); return; }
+        if (!mask.length) { out.failed.push(Q + ': nothing to change.'); return; }
         try {
           gc.patchCourseWork(cls.courseId, p.id, body, mask);
-          for (var k in keep) p[k] = keep[k];
-          if (body.title) p.title = body.title;
-          out.updated.push(t);
+          ms.forEach(function (m) {
+            var e = cls.posted[m];
+            for (var k in keep) e[k] = keep[k];
+            if (body.title) e.title = body.title;
+            if (share) { e.points = share[m]; if (e.fork) e.total = body.maxPoints; }
+            out.updated.push(m);
+          });
         } catch (e) {
-          if (/^GONE/.test(e.message)) delete cls.posted[t];
-          out.failed.push(gcFail(e, 'Quest ' + t));
+          if (/^GONE/.test(e.message)) ms.forEach(function (m) { delete cls.posted[m]; });
+          out.failed.push(gcFail(e, Q));
         }
       });
       commit(cls);
@@ -13945,10 +13993,18 @@ function SQ_CLASSROOM(store, gc) {
       if (!p) err('Quest ' + t + ' is not posted yet.');
       try { gc.deleteCourseWork(cls.courseId, p.id); }
       catch (e) { err(gcFail(e, 'Quest ' + t).replace('Change it in Classroom.', 'Delete it in Classroom, then post it again here.')); }
-      delete cls.posted[t];
+      var ms = mates(cls, t);
+      ms.forEach(function (m) { delete cls.posted[m]; });
+      // "one grade for the fork": the other quests of the fork that were posted one by one go too
+      if (args.merge && forkOf(t)) forkOf(t).forEach(function (m) {
+        var q = cls.posted[m];
+        if (!q || q.fork) return;
+        try { gc.deleteCourseWork(cls.courseId, q.id); delete cls.posted[m]; } catch (e) { if (/^GONE/.test(e.message)) delete cls.posted[m]; }
+      });
       commit(cls);
       var a = {}; for (var k in args) a[k] = args[k];
-      a.tiers = [t]; a.repost = true;
+      a.tiers = args.merge && forkOf(t) ? forkOf(t) : ms; a.repost = true;
+      if (args.merge) a.forks = true;
       return api.classroomPost(user, a);
     },
 
@@ -13959,11 +14015,17 @@ function SQ_CLASSROOM(store, gc) {
       var cls = findClass(args.classId);
       if (!cls || !cls.courseId) err('Link this class to Google Classroom first.');
       var gone = [], changed = 0;
-      Object.keys(cls.posted || {}).forEach(function (t) {
-        var p = cls.posted[t], w = gc.getCourseWork(cls.courseId, p.id);
-        if (!w) { gone.push(Number(t)); delete cls.posted[t]; return; }
-        if (w.state !== p.state || (w.maxPoints || 0) !== (p.points || 0) || (w.due || '') !== (p.due || '')) { p.state = w.state; p.points = w.maxPoints || 0; p.due = w.due || ''; changed++; }
-        if (w.link) p.link = w.link;
+      slots(cls, Object.keys(cls.posted || {})).forEach(function (t) {
+        var p = cls.posted[t], ms = mates(cls, t), w = gc.getCourseWork(cls.courseId, p.id);
+        if (!w) { ms.forEach(function (m) { gone.push(m); delete cls.posted[m]; }); return; }
+        var was = p.fork ? (p.total || 0) : (p.points || 0), pts = w.maxPoints || 0;
+        if (w.state !== p.state || pts !== was || (w.due || '') !== (p.due || '')) changed++;
+        ms.forEach(function (m) {
+          var e = cls.posted[m];
+          e.state = w.state; e.due = w.due || '';
+          if (e.fork) { if (pts !== was) e.points = was ? half(e.points / was * pts) : half(pts / ms.length); e.total = pts; } else e.points = pts;
+          if (w.link) e.link = w.link;
+        });
       });
       commit(cls);
       return { gone: gone, changed: changed, posted: cls.posted };
@@ -13989,7 +14051,7 @@ function SQ_CLASSROOM(store, gc) {
       var cls = findClass(args.classId);
       if (!cls || !cls.courseId) err('Link this class to Google Classroom first.');
       var posted = cls.posted || {};
-      var tiers = (args.tiers && args.tiers.length ? args.tiers : Object.keys(posted)).map(Number).filter(function (t) { return posted[t] && posted[t].id; }).sort(function (a, b) { return a - b; });
+      var tiers = slots(cls, args.tiers && args.tiers.length ? args.tiers : Object.keys(posted));
       if (!tiers.length) err('Post a quest to Classroom first. Grades can only go to assignments Scratch Quest posted.');
       var byUser = {};
       gc.listStudents(cls.courseId).forEach(function (p) { if (p.userId && p.email) byUser[p.userId] = String(p.email).toLowerCase(); });
@@ -13997,7 +14059,7 @@ function SQ_CLASSROOM(store, gc) {
       store.getStudents().forEach(function (s) { if (s.classId === cls.id && !s.isTeacher) mine[s.email] = s; });
       var started = now(), out = [], partial = false, dd = new Date(now()), today = dd.getFullYear() + '-' + ('0' + (dd.getMonth() + 1)).slice(-2) + '-' + ('0' + dd.getDate()).slice(-2);
       tiers.forEach(function (t) {
-        var row = { tier: t, title: tierTitle(t), late: 0, graded: 0, returned: 0, same: 0, waiting: 0, notDone: 0, failed: 0, points: 0, note: '' };
+        var row = { tier: t, fork: posted[t].fork || null, title: slotTitle(t, posted[t]), late: 0, graded: 0, returned: 0, same: 0, waiting: 0, notDone: 0, failed: 0, points: 0, note: '' };
         out.push(row);
         if (partial || now() - started > 270e3) { partial = true; row.note = 'Not sent yet: run it again to finish.'; return; }
         var cw = gc.getCourseWork(cls.courseId, posted[t].id);
@@ -14006,15 +14068,39 @@ function SQ_CLASSROOM(store, gc) {
         if (!cw.maxPoints) { row.note = 'This assignment has no points in Classroom, so there is no grade to send. Give it points in Classroom first.'; return; }
         if (cw.state === 'DRAFT') { row.note = 'This assignment is still a draft in Classroom. Assign it first.'; return; }
         var nodes = R.NODES.filter(function (n) { return n.tier === t; });
+        // a fork: one list of quests for each road. It is finished when EVERY quest on ONE road is approved.
+        var roads = null;
+        if (posted[t].fork) {
+          var fk = mates(cls, t), by = {};
+          R.NODES.forEach(function (n) { if (fk.indexOf(n.tier) >= 0) (by[n.branch] = by[n.branch] || []).push(n); });
+          roads = Object.keys(by).map(function (b) { return by[b]; });
+        }
         var subs = gc.listSubmissions(cls.courseId, posted[t].id);
         for (var i = 0; i < subs.length; i++) {
           if (now() - started > 270e3) { partial = true; row.note = 'Stopped early (Google time limit): run it again to finish.'; break; }
           var sub = subs[i], st = mine[byUser[sub.userId]];
           if (!st) continue;
           var ns = nodes.map(function (n) { return st.state.nodes[n.id]; }).filter(Boolean);
-          var done = ns.some(function (x) { return x.status === 'done'; });
+          var done = ns.some(function (x) { return x.status === 'done'; }), grade = null, handed = false;
+          if (roads) {
+            // the grade is the road's quest scores added up, scaled to the assignment; the better road if two are finished
+            done = false;
+            roads.forEach(function (rd) {
+              var xs = rd.map(function (n) { return st.state.nodes[n.id] || {}; });
+              if (xs.every(function (x) { return x.status === 'done' || x.status === 'submitted'; })) handed = true;
+              if (!xs.every(function (x) { return x.status === 'done'; })) return;
+              var got = 0, of = 0;
+              xs.forEach(function (x, k) {
+                var mx = (posted[rd[k].tier] || {}).points || 1, g = x.grade;
+                of += mx; got += g && g.max > 0 ? g.points / g.max * mx : mx;
+              });
+              var v = half(got / of * cw.maxPoints);
+              if (grade === null || v > grade) grade = v;
+              done = true;
+            });
+          }
           if (!done) {
-            if (ns.some(function (x) { return x.status === 'submitted'; })) { row.waiting++; continue; }
+            if (roads ? handed : ns.some(function (x) { return x.status === 'submitted'; })) { row.waiting++; continue; }
             row.notDone++;
             // past due and not turned in: half credit, unless a grade is already there (never replaces one you typed)
             if (args.late50 && posted[t].due && posted[t].due < today && sub.assignedGrade == null && !sub.draftGrade) {
@@ -14026,8 +14112,8 @@ function SQ_CLASSROOM(store, gc) {
             continue;
           }
           // the score given when approving (scaled if Classroom's points were changed); full points if none was given
-          var gr = ns.filter(function (x) { return x.status === 'done'; })[0].grade;
-          var grade = gr && gr.max > 0 ? (gr.max === cw.maxPoints ? gr.points : Math.round(gr.points / gr.max * cw.maxPoints * 2) / 2) : cw.maxPoints;
+          var gr = roads ? null : ns.filter(function (x) { return x.status === 'done'; })[0].grade;
+          if (grade === null) grade = gr && gr.max > 0 ? (gr.max === cw.maxPoints ? gr.points : Math.round(gr.points / gr.max * cw.maxPoints * 2) / 2) : cw.maxPoints;
           var needReturn = !!args.returnGrades && sub.state !== 'RETURNED';
           if (sub.assignedGrade === grade && !needReturn) { row.same++; continue; }
           try {
@@ -14091,37 +14177,54 @@ function SQ_CLASSROOM(store, gc) {
       cls.gcTopic = topic; cls.gcUnit = unit; cls.gcWord = word;
       var label = function (t) { return (word ? word + ' ' : '') + (unit ? unit + '.' : '') + t; };
       var results = [], courseWhy;
+      var useForks = args.forks === undefined ? cls.gcForks !== false : !!args.forks, doneFork = {};
       tiers.sort(function (a, b) { return a - b; }).forEach(function (t) {
+        var fk = useForks ? forkOf(t) : null;
+        // a fork with a quest already posted on its own stays one assignment per quest (two kinds would grade it twice)
+        if (fk && fk.some(function (m) { return cls.posted[m] && !cls.posted[m].fork; })) fk = null;
+        if (fk) { if (doneFork[fk[0]]) return; doneFork[fk[0]] = 1; t = fk[0]; }
+        var Q = fk ? 'Quests ' + span(fk) : 'Quest ' + t;
         // already posted: post again only if the assignment was deleted in Classroom (or the teacher asked to repost)
         if (cls.posted[t] && !args.repost) {
           var there;
           try { there = gc.getCourseWork(cls.courseId, cls.posted[t].id); }
-          catch (e) { results.push({ tier: t, failed: true, error: gcFail(e, 'Quest ' + t + ' (checking the old assignment)') }); return; }
+          catch (e) { results.push({ tier: t, failed: true, error: gcFail(e, Q + ' (checking the old assignment)') }); return; }
           if (there) { results.push({ tier: t, skipped: true, link: cls.posted[t].link }); return; }
-          delete cls.posted[t];
+          mates(cls, t).forEach(function (m) { delete cls.posted[m]; });
         }
         var nodes = R.NODES.filter(function (n) { return n.tier === t; });
         var fork = nodes.length > 1;
-        var desc = fork
+        var desc = fk
+          ? 'Choose ONE path and do all ' + fk.length + ' of its quests. You get one grade for the whole path.\n' + nodes.map(function (n) {
+              var road = R.NODES.filter(function (x) { return x.branch === n.branch && fk.indexOf(x.tier) >= 0; });
+              return '• ' + R.BRANCHES[n.branch].name + ': ' + road.map(function (x) { return SQ_LESSONS[x.id].title; }).join(', then ');
+            }).join('\n')
+          : fork
           ? 'Choose ONE path and do that quest:\n' + nodes.map(function (n) { var L = SQ_LESSONS[n.id]; return '• ' + R.BRANCHES[n.branch].name + ': ' + L.title + ' (' + L.mission + ')'; }).join('\n')
           : SQ_LESSONS[nodes[0].id].mission;
-        desc += '\n\nOpen the link below to start the quest in Scratch Quest. Turn it in there when you finish. ' +
+        desc += fk ? '\n\nOpen the link below to go to your quest map in Scratch Quest. Turn each quest in there when you finish it.'
+          : '\n\nOpen the link below to start the quest in Scratch Quest. Turn it in there when you finish. ' +
           (fork ? 'Pick the path you want.' : 'About ' + SQ_LESSONS[nodes[0].id].minutes + ' minutes.');
         var materials = nodes.map(function (n) {
           var url = questUrl(n.id);
           return url ? { link: { url: url, title: (fork ? R.BRANCHES[n.branch].name + ': ' : '') + SQ_LESSONS[n.id].title + ' — Scratch Quest' } } : null;
         }).filter(Boolean);
-        var cw = { title: label(t) + ': ' + tierTitle(t), description: desc, workType: 'ASSIGNMENT', state: state, topicId: cls.topicId, materials: materials };
-        var pts = tierPoints(t);
+        // a fork's link opens the student's own quest map, since each student is on a different road
+        if (fk) materials = gc.appUrl() ? [{ link: { url: gc.appUrl(), title: 'Scratch Quest' } }] : [];
+        var cw = { title: fk ? label(span(fk)) + ': ' + tierTitle(t) + ' (' + fk.length + ' quests)' : label(t) + ': ' + tierTitle(t), description: desc, workType: 'ASSIGNMENT', state: state, topicId: cls.topicId, materials: materials };
+        var pts = fk ? fk.reduce(function (n, m) { return n + tierPoints(m); }, 0) : tierPoints(t);
         if (pts) cw.maxPoints = pts;
         var due;
-        try { due = dueFor(t); } catch (e) { results.push({ tier: t, failed: true, error: 'Quest ' + t + ': ' + e.message }); return; }
+        // a fork is due when its last quest is due
+        try { due = fk ? dueParts(fk.map(function (m) { return (args.dues && args.dues[m]) || ''; }).sort().pop() || args.due) : dueFor(t); }
+        catch (e) { results.push({ tier: t, failed: true, error: Q + ': ' + e.message }); return; }
         if (due) { cw.dueDate = due.dueDate; cw.dueTime = due.dueTime; }
         var made;
         try { made = gc.createCourseWork(cls.courseId, cw); }
-        catch (e) { results.push({ tier: t, failed: true, error: courseWhy === undefined ? (courseWhy = courseProblem(cls)) || gcFail(e, 'Quest ' + t) : courseWhy || gcFail(e, 'Quest ' + t) }); return; }
-        cls.posted[t] = { id: made.id, link: made.link || '', state: state, at: now(), points: pts, due: due ? due.text : '' };
-        results.push({ tier: t, posted: true, link: made.link || '' });
+        catch (e) { results.push({ tier: t, failed: true, error: courseWhy === undefined ? (courseWhy = courseProblem(cls)) || gcFail(e, Q) : courseWhy || gcFail(e, Q) }); return; }
+        if (fk) fk.forEach(function (m) { cls.posted[m] = { id: made.id, link: made.link || '', state: state, at: now(), points: tierPoints(m), total: pts, fork: fk, due: due ? due.text : '' }; });
+        else cls.posted[t] = { id: made.id, link: made.link || '', state: state, at: now(), points: pts, due: due ? due.text : '' };
+        results.push({ tier: t, fork: fk, posted: true, link: made.link || '' });
       });
       commit(cls);
       return { results: results, posted: cls.posted, topic: topic };
@@ -14965,7 +15068,7 @@ var SQ_SOUND = (function () {
 })();
 
 
-var SQ_BUILD = "2026-12-18T13:58";
+var SQ_BUILD = "2026-12-18T14:14";
 var SQ_BLOCKS_PT = {"commands":{"MOTION_MOVESTEPS":"mova %1 passos","MOTION_TURNRIGHT":"gire @turnRight %1 graus","MOTION_TURNLEFT":"gire @turnLeft %1 graus","MOTION_POINTINDIRECTION":"aponte para a direção %1","MOTION_POINTTOWARDS":"aponte para %1","MOTION_GOTOXY":"vá para x: %1 y: %2","MOTION_GOTO":"vá para %1","MOTION_GLIDESECSTOXY":"deslize por %1 segs. até x: %2 y: %3","MOTION_GLIDETO":"deslize por %1 segs. até %2","MOTION_CHANGEXBY":"adicione %1 a x","MOTION_SETX":"mude x para %1","MOTION_CHANGEYBY":"adicione %1 a y","MOTION_SETY":"mude y para %1","MOTION_SETROTATIONSTYLE":"defina o estilo de rotação para %1","LOOKS_SAYFORSECS":"diga %1 por %2 segundos","LOOKS_SAY":"diga %1","LOOKS_THINKFORSECS":"pense %1 por %2 segundos","LOOKS_THINK":"pense %1","LOOKS_SHOW":"mostre","LOOKS_HIDE":"esconda","LOOKS_SWITCHCOSTUMETO":"mude para a fantasia %1","LOOKS_NEXTCOSTUME":"próxima fantasia","LOOKS_NEXTBACKDROP_BLOCK":"próximo cenário","LOOKS_SWITCHBACKDROPTO":"mude para o cenário %1","LOOKS_SWITCHBACKDROPTOANDWAIT":"mude para o cenário %1 e espere","LOOKS_CHANGEEFFECTBY":"mude %2 ao efeito %1","LOOKS_SETEFFECTTO":"defina o efeito %1 como %2","LOOKS_CLEARGRAPHICEFFECTS":"remova os efeitos gráficos","LOOKS_CHANGESIZEBY":"mude %1 no tamanho","LOOKS_SETSIZETO":"defina o tamanho como %1 %","LOOKS_GOTOFRONTBACK":"vá para a camada %1","LOOKS_GOFORWARDBACKWARDLAYERS":"vá para %1 %2 camadas","SOUND_PLAY":"toque o som %1","SOUND_CHANGEEFFECTBY":"mude  %2 no efeito %1","SOUND_SETEFFECTO":"mude o efeito %1 para %2","SOUND_CLEAREFFECTS":"remova os efeitos sonoros","SOUND_PLAYUNTILDONE":"toque o som %1 até o fim","SOUND_STOPALLSOUNDS":"pare todos os sons","music.playDrumForBeats":"toque instrumento %1 por %2 batidas","music.restForBeats":"pausa por %1 batidas","music.playNoteForBeats":"toque a nota %1 por %2 batidas","music.setInstrument":"mudar instrumento para %1","SOUND_CHANGEVOLUMEBY":"mude volume em %1","SOUND_SETVOLUMETO":"mude o volume para %1%","music.changeTempo":"alterar ritmo por %1","music.setTempo":"ajuste ritmo para %1","pen.clear":"apague tudo","pen.stamp":"carimbe","pen.penDown":"use a caneta","pen.penUp":"levante a caneta","pen.setColor":"mude a cor da caneta para %1","pen.changeHue":"adicione %1 a cor da caneta","pen.setColorParam":"mude %1 da caneta para %2","pen.changeColorParam":"adicione %2 %1 da caneta","pen.setHue":"mude a cor da caneta para %1","pen.changeShade":"adicione %1 a tonalidade da caneta","pen.setShade":"mude a tonalidade da caneta para %1","pen.changeSize":"adicione %1 ao tamanho da caneta","pen.setSize":"mude o tamanho da caneta para %1","EVENT_WHENFLAGCLICKED":"quando @greenFlag for clicado","EVENT_WHENKEYPRESSED":"quando a tecla %1 for pressionada","EVENT_WHENTHISSPRITECLICKED":"quando este ator for clicado","EVENT_WHENSTAGECLICKED":"quando o palco for clicado","EVENT_WHENBACKDROPSWITCHESTO":"quando o cenário mudar para %1","EVENT_WHENGREATERTHAN":"quando %1 > %2","EVENT_WHENBROADCASTRECEIVED":"quando eu receber %1","EVENT_BROADCAST":"transmita %1","EVENT_BROADCASTANDWAIT":"transmita %1 e espere","CONTROL_WAIT":"espere %1 seg","CONTROL_REPEAT":"repita %1 vezes","CONTROL_FOREVER":"sempre","CONTROL_IF":"se %1 então","CONTROL_WAITUNTIL":"espere até que %1","CONTROL_REPEATUNTIL":"repita até que %1","CONTROL_STOP":"pare %1","CONTROL_STARTASCLONE":"quando eu começar como um clone","CONTROL_CREATECLONEOF":"crie clone de %1","CONTROL_DELETETHISCLONE":"apague este clone","SENSING_ASKANDWAIT":"pergunte %1 e espere","videoSensing.videoToggle":"mude vídeo para %1","videoSensing.setVideoTransparency":"ajuste transparência do vídeo para %1","videoSensing.whenMotionGreaterThan":"quando detectar sensor de vídeo > %1","SENSING_RESETTIMER":"zere o cronômetro","DATA_SETVARIABLETO":"mude %1 para %2","DATA_CHANGEVARIABLEBY":"adicione %2 a %1","DATA_SHOWVARIABLE":"mostre a variável %1","DATA_HIDEVARIABLE":"esconda a variável %1","DATA_ADDTOLIST":"adicione %1 a %2","DATA_DELETEOFLIST":"apague %1 de %2","DATA_DELETEALLOFLIST":"apague todos os itens de %1","MOTION_IFONEDGEBOUNCE":"se tocar na borda, volte","DATA_INSERTATLIST":"insira %1 na posição %2 de %3","DATA_REPLACEITEMOFLIST":"substitua o item %1 de %2 por %3","DATA_SHOWLIST":"mostre a lista %1","DATA_HIDELIST":"esconda a lista %1","SENSING_OF_XPOSITION":"posição x","SENSING_OF_YPOSITION":"posição y","SENSING_OF_DIRECTION":"direção","SENSING_OF_COSTUMENUMBER":"n° da fantasia","LOOKS_COSTUMENUMBERNAME":"fantasia %1","SENSING_OF_SIZE":"tamanho","SENSING_OF_BACKDROPNAME":"nome do cenário","LOOKS_BACKDROPNUMBERNAME":"cenário %1","SENSING_OF_BACKDROPNUMBER":"n° do cenário","SOUND_VOLUME":"volume","music.getTempo":"ritmo","SENSING_TOUCHINGOBJECT":"tocando em %1?","SENSING_TOUCHINGCOLOR":"tocando na cor %1?","SENSING_COLORISTOUCHINGCOLOR":"a cor %1 está tocando na cor %2?","SENSING_DISTANCETO":"distância até %1","SENSING_ANSWER":"resposta","SENSING_KEYPRESSED":"tecla %1 pressionada?","SENSING_MOUSEDOWN":"mouse pressionado?","SENSING_MOUSEX":"posição x do mouse","SENSING_MOUSEY":"posição y do mouse","SENSING_SETDRAGMODE":"defina modo de arrasto para %1","SENSING_LOUDNESS":"ruído","videoSensing.videoOn":"vídeo %1 para %2","SENSING_TIMER":"cronômetro","SENSING_OF":"%1 de %2","SENSING_CURRENT":"%1 atual","SENSING_DAYSSINCE2000":"número de dias desde 2000","SENSING_USERNAME":"nome de usuário","OPERATORS_ADD":"%1 + %2","OPERATORS_SUBTRACT":"%1 - %2","OPERATORS_MULTIPLY":"%1 * %2","OPERATORS_DIVIDE":"%1 / %2","OPERATORS_RANDOM":"número aleatório entre %1 e %2","OPERATORS_LT":"%1 < %2","OPERATORS_EQUALS":"%1 = %2","OPERATORS_GT":"%1 > %2","OPERATORS_AND":"%1 e %2","OPERATORS_OR":"%1 ou %2","OPERATORS_NOT":"não %1","OPERATORS_JOIN":"junte %1 com %2","OPERATORS_LETTEROF":"letra %1 de %2","OPERATORS_LENGTH":"tamanho de %1","OPERATORS_MOD":"resto de %1 por %2","OPERATORS_ROUND":"arredondamento de %1","OPERATORS_MATHOP":"%1 de %2","OPERATORS_CONTAINS":"%1 contém %2?","DATA_ITEMOFLIST":"item %1 de %2","DATA_ITEMNUMOFLIST":"item # de %1 em %2","DATA_LENGTHOFLIST":"tamanho de %1","DATA_LISTCONTAINSITEM":"%1 contém %2?","CONTROL_ELSE":"senão","SENSING_USERID":"id do usuário","SENSING_LOUD":"alto?","text2speech.speakAndWaitBlock":"falar %1","text2speech.setVoiceBlock":"defina a voz para %1","text2speech.setLanguageBlock":"defina o idioma como %1","translate.translateBlock":"traduza %1 para %2","translate.viewerLanguage":"idioma","makeymakey.whenKeyPressed":"quando a tecla %1 for pressionada","makeymakey.whenKeysPressedInOrder":"quando %1 forem pressionados em ordem","microbit.whenButtonPressed":"quando o botão %1 for pressionado","microbit.isButtonPressed":"botão %1 pressionado?","microbit.whenGesture":"quando %1","microbit.displaySymbol":"exiba %1","microbit.displayText":"exiba o texto %1","microbit.clearDisplay":"limpe a tela","microbit.whenTilted":"quando inclinado para %1","microbit.isTilted":"inclinado para %1?","microbit.tiltAngle":"ângulo de inclinação para %1","microbit.whenPinConnected":"quando o pino %1 for conectado","ev3.motorTurnClockwise":"gire o motor %1 nesse sentido por %2 segundos","ev3.motorTurnCounterClockwise":"gire o motor %1 naquele sentido por %2 segundos","ev3.motorSetPower":"defina potência do motor %1 em %2 %","ev3.getMotorPosition":"posição do motor %1","ev3.whenButtonPressed":"quando botão %1 for pressionado","ev3.whenDistanceLessThan":"quando distância < %1","ev3.whenBrightnessLessThan":"quando brilho < %1","ev3.buttonPressed":"botão %1 pressionado?","ev3.getDistance":"distância","ev3.getBrightness":"brilho","ev3.beepNote":"som de bip %1 por %2 segundos","wedo2.motorOn":"ligue o motor %1","wedo2.motorOff":"desligue o motor %1","wedo2.startMotorPower":"defina a potência de %1 como %2","wedo2.setMotorDirection":"defina a direção de %1 como %2","wedo2.whenDistance":"quando distância %1 %2","wedo2.getDistance":"distância","wedo2.motorOnFor":"ligue o motor %1 por %2 segundos","wedo2.setLightHue":"defina a cor como %1","wedo2.playNoteFor":"toque a nota %1 por %2 segundos","wedo2.whenTilted":"quando inclinado para %1","wedo2.isTilted":"inclinado para %1?","wedo2.getTiltAngle":"ângulo de inclinação %1","gdxfor.whenGesture":"quando %1","gdxfor.whenForcePushedOrPulled":"quando o sensor de força estiver sendo %1","gdxfor.getForce":"força","gdxfor.whenTilted":"quando inclinado para %1","gdxfor.isTilted":"inclinado para %1?","gdxfor.getTilt":"ângulo de inclinação para %1","gdxfor.isFreeFalling":"caindo?","gdxfor.getSpin":"velocidade de rotação %1","gdxfor.getAcceleration":"aceleração %1","boost.motorOnFor":"ligue o motor %1 por %2 segundos","boost.motorOnForRotation":"ligue o motor %1 por %2 rotações","boost.motorOn":"ligue o motor %1","boost.motorOff":"desligue o motor %1","boost.setMotorPower":"mude a velocidade do motor %1 para %2 %","boost.setMotorDirection":"mude a direção do motor %1 para %2","boost.getMotorPosition":"posição do motor %1","boost.whenColor":"quando um bloco %1 for visto","boost.seeingColor":"vendo bloco %1?","boost.whenTilted":"quando inclinado para %1","boost.getTiltAngle":"ângulo de inclinação %1","boost.setLightHue":"defina a cor como %1"},"dropdowns":{},"ignorelt":[],"soundEffects":["tom","balanço esquerda/direita"],"microbitWhen":["mover","agitar","pular"],"osis":["outros scripts no ator"],"definePrefix":["defina"],"defineSuffix":[],"palette":{"Motion":"Movimento","Looks":"Aparência","Sound":"Som","Events":"Eventos","Control":"Controle","Sensing":"Sensores","Operators":"Operadores","Variables":"Variáveis","My Blocks":"Meus Blocos"},"math":["módulo","arredondamento para baixo de","arredondamento para cima de","raiz quadrada","sen","cos","tg","arcsen","arccos","arctg","ln","logaritmo","e elevado à","10 elevado à"],"aliases":{},"name":"Português Brasileiro","percentTranslated":100};
 
 /* Scratch Quest — page translation for students (Brazilian Portuguese).
@@ -16505,7 +16608,7 @@ var SQ_MAPART = (function () {
       if (frozen) {
         h += (ns.link ? '<p>Your project: <a href="' + esc(ns.link) + '" target="_blank" rel="noopener">' + esc(ns.link) + '</a></p>' : '') + (ns.reflection ? '<p class="muted">“' + esc(ns.reflection) + '”</p>' : '');
       } else {
-        h += '<form data-form="submit" data-node="' + id + '"><label>Link to your Scratch project ' + (S.cls.requireLink ? '' : '<span class="muted">(optional — or show your teacher)</span>') + '<input name="link" type="url" placeholder="https://scratch.mit.edu/projects/…" value="' + esc(ns.link || '') + '"></label>' +
+        h += '<form data-form="submit" data-node="' + id + '"><label class="link-box">Link to your Scratch project ' + (S.cls.requireLink ? '' : '<span class="muted">(optional — or show your teacher)</span>') + '<input name="link" type="url" placeholder="https://scratch.mit.edu/projects/…" value="' + esc(ns.link || '') + '"></label>' +
           '<label>Reflection: What was tricky? What are you proud of?<textarea name="reflection" rows="3" maxlength="600">' + esc(ns.reflection || '') + '</textarea></label>' +
           '<button class="btn primary big"' + (ready ? '' : ' disabled') + '>' + (status === 'returned' ? 'Turn in again' : 'Turn in quest') + ' <svg class="i"><use href="#i-check"/></svg></button>' +
           (ready ? '' : '<p class="muted small">Check off every step and answer the Quick Check first.</p>') + '</form>';
@@ -16881,7 +16984,7 @@ var SQ_MAPART = (function () {
           (function () { var ws = Ls.steps.filter(function (x) { return x.wrap; })[0]; return ws ? '<details class="p-more"><summary><svg class="i"><use href="#i-book"/></svg> Tell me more</summary><div class="p-text say">' + ws.text + '</div></details>' : ''; })() +
           ((tested(ns) ? Ls.testOut.spec : Ls.checklist) ? '<div class="checklist"><b class="say">Check your project has:</b>' + (tested(ns) ? Ls.testOut.spec : simple() ? Ls.checklist.slice(0, SIMPLE_MAX) : Ls.checklist).map(function (x, j) { return '<label class="check small-check"><input type="checkbox" data-need="checklist"' + (ns.link ? ' checked' : '') + '><span class="box"></span><span class="say">' + esc(x) + '</span></label>'; }).join('') + '</div>' : '') +
           '<p class="p-text say">' + esc(Ls.submit) + '</p>' +
-          '<form data-form="submit" data-node="' + id + '"><label>Paste your Scratch link ' + (S.cls.requireLink || tested(ns) ? '' : '<span class="muted">(or just show your teacher)</span>') + '<input name="link" type="url" placeholder="https://scratch.mit.edu/projects/…" value="' + esc(ns.link || '') + '"' + (S.cls.requireLink || tested(ns) ? ' data-need="paste your Scratch link"' : '') + '></label>' +
+          '<form data-form="submit" data-node="' + id + '"><label class="link-box"><span class="link-tag">👇 Paste your link here</span>Paste your Scratch link ' + (S.cls.requireLink || tested(ns) ? '' : '<span class="muted">(or just show your teacher)</span>') + '<input name="link" type="url" placeholder="https://scratch.mit.edu/projects/…" value="' + esc(ns.link || '') + '"' + (S.cls.requireLink || tested(ns) ? ' data-need="paste your Scratch link"' : '') + '></label>' +
           (simple() ? '' : '<label>One thing you\'re proud of <span class="muted">(optional)</span><input name="reflection" maxlength="300" value="' + esc(ns.reflection || '') + '"></label>') +
           '<p class="lock-note" hidden></p><div class="p-nav">' + backBtn + '<button class="btn primary big" data-lock-btn>' + (status === 'returned' ? 'Turn in again' : 'Turn it in!') + ' <small>+' + R.XP.lesson + ' XP</small></button></div></form></div>' + rateBox(id);
       }
@@ -18123,7 +18226,7 @@ var SQ_MAPART = (function () {
           if (!r) return '<tr><td><b>' + esc(c.name) + '</b></td><td colspan="4" class="muted">' + (k === i && !done ? '<span class="spinner sm"></span> sending…' : 'waiting') + '</td></tr>';
           if (r.error) return '<tr><td><b>' + esc(c.name) + '</b><div class="small gc-note">' + esc(r.error) + '</div></td><td colspan="4">not sent</td></tr>';
           var sum = function (f) { return r.results.reduce(function (a, x) { return a + (x[f] || 0); }, 0); }, notes = r.results.filter(function (x) { return x.note || x.failed; });
-          return '<tr><td><b>' + esc(c.name) + '</b>' + notes.map(function (x) { return '<div class="small gc-note">Quest ' + x.tier + ': ' + esc(x.note || (x.failed + ' could not be saved')) + '</div>'; }).join('') + (r.partial ? '<div class="small gc-note">Not finished: send again.</div>' : '') + '</td>' +
+          return '<tr><td><b>' + esc(c.name) + '</b>' + notes.map(function (x) { return '<div class="small gc-note">Quest' + (x.fork ? 's ' + gcSpan(x.fork) : ' ' + x.tier) + ': ' + esc(x.note || (x.failed + ' could not be saved')) + '</div>'; }).join('') + (r.partial ? '<div class="small gc-note">Not finished: send again.</div>' : '') + '</td>' +
             '<td>' + sum('graded') + '</td><td>' + sum('same') + '</td><td>' + sum('waiting') + '</td><td>' + sum('notDone') + '</td></tr>';
         }).join('') + '</table>' + (done ? '<p class="small muted">' + (ret ? 'Grades were returned, so students can see them.' : 'Grades are in Classroom as drafts-with-grades. Return them there (or tick “Also return them”) for students to see.') + '</p><div class="row"><button class="btn primary" data-act="close-modal">OK</button></div>' : '<p class="small muted">Keep this window open. One class at a time.</p>'), 'wide must');
     };
@@ -18887,15 +18990,20 @@ var SQ_MAPART = (function () {
           '<label>Label <input name="word" maxlength="20" placeholder="Lesson" value="' + esc(c.gcWord === undefined ? 'Quest' : c.gcWord) + '" class="tiny-input wide" data-act="gc-name"></label></div>' +
           '<p class="small gc-preview">Assignments will be titled like: <b id="gc-preview">' + esc(gcLabel(c.gcWord === undefined ? 'Quest' : c.gcWord, c.gcUnit || '', 3) + ': ' + title('t3')) + '</b></p><div class="gc-tiers">';
         for (var t = 1; t <= R.MAX_TIER; t++) {
-          var p = posted[t];
+          var p = posted[t], fkT = gcFork(t);
+          // a fork counts as one assignment when it is posted that way, or will be (switch on, nothing posted one by one)
+          if (fkT && !(p ? p.fork : c.gcForks !== false && !fkT.some(function (m) { return posted[m] && !posted[m].fork; }))) fkT = null;
           // each quest has its own due date box (shown once the quest is ticked)
-          h += '<div class="gc-tier' + (p ? ' posted' : '') + '"><label class="gc-pick"' + (p ? ' title="Already posted. Tick it to post it again if you deleted it in Classroom (it won’t make a copy if it is still there)."' : '') + '><input type="checkbox" name="t' + t + '"' + (p ? ' data-posted="1"' : '') + '><span class="gc-num">' + (c.gcUnit ? esc(c.gcUnit) + '.' : '') + t + '</span><span class="gc-t">' + tierTitleUI(t) + '</span><span class="gc-pts' + (R.tierIsProject(t) ? ' proj' : '') + '" data-proj="' + (R.tierIsProject(t) ? 1 : 0) + '">' + (p && p.points ? p.points : R.tierIsProject(t) ? c.gcPointsProject : c.gcPoints) + ' pts</span></label>' +
+          h += '<div class="gc-tier' + (p ? ' posted' : '') + '"><label class="gc-pick"' + (p ? ' title="Already posted. Tick it to post it again if you deleted it in Classroom (it won’t make a copy if it is still there)."' : '') + '><input type="checkbox" name="t' + t + '"' + (p ? ' data-posted="1"' : '') + (fkT ? ' data-fork="' + fkT.join(',') + '"' : '') + '><span class="gc-num">' + (c.gcUnit ? esc(c.gcUnit) + '.' : '') + t + '</span><span class="gc-t">' + tierTitleUI(t) + (fkT ? ' <span class="gc-fork">one grade for Quests ' + gcSpan(fkT) + '</span>' : '') + '</span><span class="gc-pts' + (R.tierIsProject(t) ? ' proj' : '') + '" data-proj="' + (R.tierIsProject(t) ? 1 : 0) + '">' + (p && p.points ? p.points : R.tierIsProject(t) ? c.gcPointsProject : c.gcPoints) + ' pts</span></label>' +
             (p ? '<span class="gc-done"><span class="row gc-made"><a class="small" href="' + esc(p.link || '#') + '" target="_blank" rel="noopener">' + (p.state === 'PUBLISHED' ? '<svg class="i"><use href="#i-check-circle"/></svg> Posted' : '<svg class="i"><use href="#i-pencil"/></svg> Draft') + ' <svg class="i"><use href="#i-external"/></svg></a><button type="button" class="linklike small" data-act="gc-replace" data-class="' + c.id + '" data-tier="' + t + '" title="Delete this assignment in Classroom and post a fresh one with the settings above">Replace</button></span>' + '<label class="gc-due-posted small"><span>Due</span><input type="date" min="' + isoDay(new Date()) + '" data-act="gc-due-set" data-class="' + c.id + '" data-tier="' + t + '" value="' + esc(p.due || '') + '" aria-label="Due date for quest ' + t + ' in Classroom"></label></span>'
               : '<label class="gc-due"><span>Due</span><input type="date" min="' + isoDay(new Date()) + '" name="d' + t + '" aria-label="Due date for quest ' + t + '"></label>') + '</div>';
         }
-        h += '</div><div class="gc-cal"></div>' + (Object.keys(posted).length ? '<p class="small muted gc-check-row">Deleted an assignment in Classroom? Tick it and post again, or <button type="button" class="btn small" data-act="gc-check" data-class="' + c.id + '"><svg class="i"><use href="#i-refresh"/></svg> Check Classroom</button> to unlock deleted ones and pick up changes made there.</p>' : '') +
+        h += '</div>' + (c.gcForks !== false ? GC_FORKS.filter(function (fk) { return fk.some(function (m) { return posted[m] && !posted[m].fork; }); }).map(function (fk) {
+          return '<p class="small gc-note">Quests ' + gcSpan(fk) + ' are posted one quest at a time, so each student gets a grade for every quest on their path. <button type="button" class="linklike small" data-act="gc-replace" data-merge="1" data-class="' + c.id + '" data-tier="' + fk.filter(function (m) { return posted[m]; })[0] + '">Make them one assignment</button></p>';
+        }).join('') : '') + '<div class="gc-cal"></div>' + (Object.keys(posted).length ? '<p class="small muted gc-check-row">Deleted an assignment in Classroom? Tick it and post again, or <button type="button" class="btn small" data-act="gc-check" data-class="' + c.id + '"><svg class="i"><use href="#i-refresh"/></svg> Check Classroom</button> to unlock deleted ones and pick up changes made there.</p>' : '') +
           '<div class="row gc-opts"><button type="button" class="btn small ghost" data-act="gc-select" data-n="5">Select the next 5</button>' +
           '<label class="switch"><input type="checkbox" name="publish" data-act="gc-pref"' + (c.gcPublish ? ' checked' : '') + '> Publish now (otherwise saved as drafts for you to review)</label>' +
+          '<label class="switch" title="Whichever path a student takes, the whole class has the same assignment and one grade for it"><input type="checkbox" name="forks" data-act="gc-pref"' + (c.gcForks !== false ? ' checked' : '') + '> One assignment for each fork (Quests ' + GC_FORKS.map(gcSpan).join(' and ') + ')</label>' +
           '<label title="Points for each lesson quest">Lesson points <input type="number" name="lessonPoints" min="0" max="1000" class="tiny-input" data-act="gc-pref" value="' + esc(c.gcPoints) + '"></label>' +
           '<label title="Points for a quest that finishes a project (Part 2 of a project, Capstone, Showcase)">Project points <input type="number" name="projectPoints" min="0" max="1000" class="tiny-input" data-act="gc-pref" value="' + esc(c.gcPointsProject) + '"></label>' +
           '<label title="Fills the due date of every ticked quest that has none yet">Same due date for all <input type="date" name="due" class="tiny-input" data-act="gc-due-all"></label></div>' +
@@ -18951,7 +19059,7 @@ var SQ_MAPART = (function () {
     if (r) {
       h += '<p class="small muted">Sent ' + new Date(r.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + (r.partial ? ' · <b>not finished: click Send again</b>' : '') + '</p><table class="gc-grade-table"><tr><th>Quest</th><th>Points</th><th>Sent</th><th>Already there</th><th>Waiting for review</th><th>Not finished</th></tr>' +
         r.results.map(function (x) {
-          return '<tr><td><b>' + gcLabel(c.gcWord === undefined ? 'Quest' : c.gcWord, c.gcUnit || '', x.tier) + '</b> ' + esc(x.title) + (x.note ? '<div class="small gc-note">' + esc(x.note) + '</div>' : '') + (x.failed ? '<div class="small gc-note">' + x.failed + ' could not be saved. Click Send again.</div>' : '') + '</td>' +
+          return '<tr><td><b>' + gcLabel(c.gcWord === undefined ? 'Quest' : c.gcWord, c.gcUnit || '', x.fork ? gcSpan(x.fork) : x.tier) + '</b> ' + esc(x.title) + (x.note ? '<div class="small gc-note">' + esc(x.note) + '</div>' : '') + (x.failed ? '<div class="small gc-note">' + x.failed + ' could not be saved. Click Send again.</div>' : '') + '</td>' +
             '<td>' + (x.points || '–') + '</td><td>' + x.graded + (x.returned ? ' <span class="muted">(' + x.returned + ' returned)</span>' : '') + '</td><td>' + x.same + '</td><td>' + (x.waiting ? '<a href="#/t/review">' + x.waiting + '</a>' : 0) + '</td><td>' + x.notDone + (x.late ? ' <span class="muted">(' + x.late + ' given 50%)</span>' : '') + '</td></tr>';
         }).join('') + '</table>';
     }
@@ -19074,14 +19182,18 @@ var SQ_MAPART = (function () {
     clearTimeout(S.gcPrefT);
     S.gcPrefT = setTimeout(function () {
       var el = f.elements, cid = f.getAttribute('data-class');
-      var prefs = { classId: cid, topic: el.topic.value, unit: el.unit.value, word: el.word.value, lessonPoints: el.lessonPoints.value, projectPoints: el.projectPoints.value, publish: el.publish.checked };
+      var prefs = { classId: cid, topic: el.topic.value, unit: el.unit.value, word: el.word.value, lessonPoints: el.lessonPoints.value, projectPoints: el.projectPoints.value, publish: el.publish.checked, forks: el.forks.checked };
       call('classroomPrefs', prefs).then(function () {
         var c = (S.teacher.classes || []).filter(function (k) { return k.id === cid; })[0];
-        if (c) { c.gcTopic = prefs.topic || c.gcTopic; c.gcUnit = prefs.unit; c.gcWord = prefs.word; c.gcPoints = +prefs.lessonPoints || 0; c.gcPointsProject = +prefs.projectPoints || 0; c.gcPublish = prefs.publish; }
+        if (c) { c.gcTopic = prefs.topic || c.gcTopic; c.gcUnit = prefs.unit; c.gcWord = prefs.word; c.gcPoints = +prefs.lessonPoints || 0; c.gcPointsProject = +prefs.projectPoints || 0; c.gcPublish = prefs.publish; if ((c.gcForks !== false) !== prefs.forks) { c.gcForks = prefs.forks; var y0 = window.scrollY; render(); window.scrollTo(0, y0); return; } }
         var n = f.querySelector('.gc-saved'); if (n) { n.textContent = '✓ Saved for this class. Topic, unit number, label, points and publish are remembered.'; }
       }).catch(function () { });
     }, 700);
   }
+  // forks: the runs of quests where students pick a road
+  var GC_FORKS = (function () { var o = [], run = null, t; for (t = 1; t <= R.MAX_TIER + 1; t++) { if (R.NODES.filter(function (n) { return n.tier === t; }).length > 1) { if (!run) o.push(run = []); run.push(t); } else run = null; } return o; })();
+  function gcFork(t) { return GC_FORKS.filter(function (f) { return f.indexOf(+t) >= 0; })[0] || null; }
+  function gcSpan(f) { return f[0] + '–' + f[f.length - 1]; }
   function gcLabel(word, unit, t) { word = String(word || '').trim(); unit = String(unit || '').trim(); return (word ? word + ' ' : '') + (unit ? unit + '.' : '') + t; }
   function tierTitleUI(t) {
     var nodes = R.NODES.filter(function (n) { return n.tier === t; });
@@ -19462,13 +19574,15 @@ var SQ_MAPART = (function () {
     if (act === 'gc-update') { gcUpdateModal(t.getAttribute('data-class')); return; }
     if (act === 'gc-replace') {
       var rf = document.querySelector('form[data-form="gc-post"]'), rcid = t.getAttribute('data-class'), rt2 = +t.getAttribute('data-tier');
-      ask('Replace Quest ' + rt2 + ' in Classroom? The old assignment is deleted (with anything students turned in on it in Classroom, and grades sent to it) and a fresh one is posted with the name, unit, points and due date set above. Use this when Google won’t let you change the old one.', 'Replace it', true).then(function (ok) {
+      var rmg = t.getAttribute('data-merge'), rcl = (S.teacher.classes || []).filter(function (k) { return k.id === rcid; })[0], rpf = rcl && rcl.posted && rcl.posted[rt2] && rcl.posted[rt2].fork;
+      var rQ = rmg ? 'Quests ' + gcSpan(gcFork(rt2)) : rpf ? 'Quests ' + gcSpan(rpf) : 'Quest ' + rt2;
+      ask((rmg ? 'Make ' + rQ + ' one assignment in Classroom? The assignments posted for each quest are deleted' : 'Replace ' + rQ + ' in Classroom? The old assignment is deleted') + ' (with anything students turned in on it in Classroom, and grades sent to it) and a fresh one is posted with the name, unit, points and due date set above.' + (rmg ? ' Send grades again afterwards.' : ' Use this when Google won’t let you change the old one.'), rmg ? 'Make one assignment' : 'Replace it', true).then(function (ok) {
         if (!ok) return;
         var ev = rf ? rf.elements : {}, rowDue = document.querySelector('[data-act="gc-due-set"][data-tier="' + rt2 + '"]'), dd = {};
         if (rowDue && rowDue.value) dd[rt2] = rowDue.value;
-        call('classroomReplace', { classId: rcid, tier: rt2, publish: ev.publish && ev.publish.checked, topic: ev.topic && ev.topic.value, unit: ev.unit && ev.unit.value, word: ev.word && ev.word.value, lessonPoints: ev.lessonPoints && ev.lessonPoints.value, projectPoints: ev.projectPoints && ev.projectPoints.value, dues: dd }).then(function (r) {
+        call('classroomReplace', { classId: rcid, tier: rt2, merge: !!rmg, forks: ev.forks ? ev.forks.checked : undefined, publish: ev.publish && ev.publish.checked, topic: ev.topic && ev.topic.value, unit: ev.unit && ev.unit.value, word: ev.word && ev.word.value, lessonPoints: ev.lessonPoints && ev.lessonPoints.value, projectPoints: ev.projectPoints && ev.projectPoints.value, dues: dd }).then(function (r) {
           var f = r.results.filter(function (x) { return x.failed; })[0];
-          toast(f ? '<svg class="i"><use href="#i-alert"/></svg> ' + esc(f.error) : '<svg class="i"><use href="#i-refresh"/></svg> Quest ' + rt2 + ' replaced in Classroom.', f ? 'warn' : '');
+          toast(f ? '<svg class="i"><use href="#i-alert"/></svg> ' + esc(f.error) : '<svg class="i"><use href="#i-refresh"/></svg> ' + rQ + (rmg ? ' are now one assignment in Classroom.' : ' replaced in Classroom.'), f ? 'warn' : '');
           return loadTeacher();
         }).then(function () { var y = window.scrollY; render(); window.scrollTo(0, y); }).catch(function () { loadTeacher().then(render); });
       });
@@ -19521,6 +19635,7 @@ var SQ_MAPART = (function () {
     if (act === 'gc-select') {
       var boxes = Array.prototype.filter.call(t.closest('form').querySelectorAll('.gc-tier input[type=checkbox]'), function (x) { return !x.disabled && !x.hasAttribute('data-posted'); });
       boxes.forEach(function (x, i) { x.checked = i < +t.getAttribute('data-n'); });
+      boxes.forEach(function (x) { if (x.checked && x.getAttribute('data-fork')) x.getAttribute('data-fork').split(',').forEach(function (m) { var o = x.form.elements['t' + m]; if (o && !o.hasAttribute('data-posted')) o.checked = true; }); });
       return;
     }
     if (act === 'gc-unlink') {
@@ -19769,10 +19884,12 @@ var SQ_MAPART = (function () {
       var dEl = e.target, dCls = (S.teacher.classes || []).filter(function (k) { return k.id === dEl.getAttribute('data-class'); })[0], dT = dEl.getAttribute('data-tier');
       var was = dCls && dCls.posted[dT] ? dCls.posted[dT].due || '' : '';
       if (dCls && dCls.posted[dT]) dCls.posted[dT].due = dEl.value;
-      call('classroomSetDue', { classId: dEl.getAttribute('data-class'), tier: dT, due: dEl.value }).then(function () {
+      call('classroomSetDue', { classId: dEl.getAttribute('data-class'), tier: dT, due: dEl.value }).then(function (r) {
+        if (dCls && r && r.posted) { dCls.posted = r.posted; (r.posted[dT] && r.posted[dT].fork || []).forEach(function (m) { var o = document.querySelector('[data-act="gc-due-set"][data-tier="' + m + '"]'); if (o) o.value = dEl.value; }); }
         toast('<svg class="i"><use href="#i-check-circle"/></svg> ' + (dEl.value ? 'Due ' + esc(fmtDue(dEl.value)) : 'Due date removed') + ' in Classroom');
       }).catch(function () { dEl.value = was; if (dCls && dCls.posted[dT]) dCls.posted[dT].due = was; });
     }
+    if (e.target.getAttribute && e.target.getAttribute('data-fork') && e.target.form) e.target.getAttribute('data-fork').split(',').forEach(function (m) { var o = e.target.form.elements['t' + m]; if (o) o.checked = e.target.checked; });
     if (e.target.closest && e.target.closest('form[data-form="gc-post"]') && (e.target.type === 'date' || e.target.type === 'checkbox') && !e.target.closest('.gc-cal')) setTimeout(gcCalDraw, 0);
     var ckf = e.target.closest && e.target.closest('form[data-form="check"]');
     if (ckf && e.target.type === 'radio') { S.checkAns = S.checkAns || {}; S.checkAns[+e.target.name.slice(1)] = +e.target.value; }
@@ -19882,7 +19999,7 @@ var SQ_MAPART = (function () {
       var tiers = []; for (var tt = 1; tt <= R.MAX_TIER; tt++) if (v['t' + tt]) tiers.push(tt);
       if (!tiers.length) { toast('Tick at least one quest to post.'); done(); return; }
       var dues = {}; tiers.forEach(function (x) { if (v['d' + x]) dues[x] = v['d' + x]; });
-      p = call('classroomPost', { classId: f.getAttribute('data-class'), tiers: tiers, publish: !!v.publish, lessonPoints: v.lessonPoints, projectPoints: v.projectPoints, due: v.due, dues: dues, topic: v.topic, unit: v.unit, word: v.word }).then(function (r) {
+      p = call('classroomPost', { classId: f.getAttribute('data-class'), tiers: tiers, publish: !!v.publish, lessonPoints: v.lessonPoints, projectPoints: v.projectPoints, due: v.due, dues: dues, forks: !!v.forks, topic: v.topic, unit: v.unit, word: v.word }).then(function (r) {
         var n = r.results.filter(function (x) { return x.posted; }).length, still = r.results.filter(function (x) { return x.skipped; }).map(function (x) { return x.tier; });
         var bad = r.results.filter(function (x) { return x.failed; });
         if (bad.length) {

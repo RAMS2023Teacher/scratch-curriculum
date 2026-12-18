@@ -172,6 +172,7 @@ var SQ_AVATAR = (function () {
   }
 
   // ---------------- drawing -----------------
+  /*@client: the drawing code is left out of the server copy to save room*/
   function svg(av, size, opts) {
     av = av || DEFAULT;
     opts = opts || {};
@@ -291,12 +292,12 @@ var SQ_AVATAR = (function () {
       d.push('<path d="' + body + '" fill="' + (sb ? oc : '#f8fafc') + '"/><g clip-path="url(#' + id + 's)">');
       for (var vx = sb ? 46 : 44; vx < 160; vx += sb ? 30 : 14) d.push('<rect x="' + vx + '" y="130" width="' + (sb ? 14 : 2.5) + '" height="80" fill="' + (sb ? '#fff' : oc) + '" opacity="' + (sb ? '.85' : '.7') + '"/>');
       d.push('</g>');
-      if (sb) d.push('<path d="M80,134 L100,156 L120,134" fill="' + skinD + '" stroke="' + ocD + '" stroke-width="5" stroke-linejoin="round"/><circle cx="126" cy="166" r="9" fill="#fff" stroke="' + ocD + '" stroke-width="3"/><path d="M126,160 l5,4 -2,6 h-6 l-2,-6 Z" fill="' + ink + '"/>');
+      if (sb) d.push('<path d="M80,134 L100,156 L120,134" fill="' + skinD + '" stroke="' + ocD + '" stroke-width="5" stroke-linejoin="round"/><circle cx="126" cy="166" r="9" fill="#fff" stroke="' + ocD + '" stroke-width="3"/><path d="M126,160 l5,4 -2,6 h-6 l-2,-6 Z" fill="' + ink + '"/><text x="76" y="178" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="20" fill="#fff" stroke="' + ocD + '" stroke-width="3" paint-order="stroke">' + num(10) + '</text>');
       else d.push('<path d="M82,134 Q100,152 118,134" fill="' + skinD + '" stroke="' + oc + '" stroke-width="5"/><path d="M100,148 V205" stroke="' + oc + '" stroke-width="3"/><circle cx="100" cy="162" r="3" fill="' + ocD + '"/><circle cx="100" cy="178" r="3" fill="' + ocD + '"/><circle cx="100" cy="194" r="3" fill="' + ocD + '"/>');
     } else if (o === 'hockey') {
       defs.push('<clipPath id="' + id + 's"><path d="' + body + '"/></clipPath>');
       d.push('<path d="' + body + '" fill="' + oc + '"/><g clip-path="url(#' + id + 's)"><rect x="30" y="170" width="140" height="18" fill="#fff"/><rect x="30" y="166" width="140" height="4" fill="' + ocD + '"/><rect x="30" y="188" width="140" height="4" fill="' + ocD + '"/></g>');
-      d.push('<path d="M82,134 L100,160 L118,134" fill="' + skinD + '" stroke="#fff" stroke-width="5" stroke-linejoin="round"/><path d="M93,146 L107,150 M94,151 L105,155" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>');
+      d.push('<path d="M82,134 L100,160 L118,134" fill="' + skinD + '" stroke="#fff" stroke-width="5" stroke-linejoin="round"/><path d="M93,146 L107,150 M94,151 L105,155" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/><text x="100" y="187" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="19" fill="' + ocD + '">' + num(9) + '</text>');
     } else if (o === 'hoops') {
       // a tank top: bare shoulders, white trim, a big number
       d.push('<path d="' + body + '" fill="' + skin + '"/><path d="M62,205 V150 Q66,138 80,134 Q100,160 120,134 Q134,138 138,150 V205 Z" fill="' + oc + '" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>');
@@ -450,6 +451,7 @@ var SQ_AVATAR = (function () {
       (opts.title ? ' role="img" aria-label="' + String(opts.title).replace(/"/g, '') + '"' : ' aria-hidden="true"') + '><defs>' + defs.join('') + '</defs>' + d.join('') + '</svg>';
   }
 
+  /*@end*/
   function star(cx, cy, r, fill, stroke) {
     var pts = [];
     for (var i = 0; i < 10; i++) {
@@ -472,6 +474,6 @@ var SQ_AVATAR = (function () {
   }
   function titleText(av) { var t = itemOf('title', (av || {}).title); return t && t.id !== 'none' ? t.name : ''; }
   return { RARITY: RARITY, SHOP: SHOP, priceOf: priceOf, itemOf: itemOf, coinsFor: coinsFor, titleText: titleText, titleCard: titleCard, CATALOG: CATALOG, COLORS: COLORS, COLOR_UNLOCK: COLOR_UNLOCK, DEFAULT: DEFAULT, svg: svg,
-    NUMBERED: { hoops: 1, football: 1, lacrosse: 1 },
+    NUMBERED: { hoops: 1, football: 1, lacrosse: 1, soccer: 1, hockey: 1 },
     isUnlocked: isUnlocked, unlockText: unlockText, sanitize: sanitize, randomAvatar: randomAvatar, allUnlockables: allUnlockables };
 })();
