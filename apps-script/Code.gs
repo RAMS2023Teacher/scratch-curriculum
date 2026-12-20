@@ -207,7 +207,7 @@ function classroomAdapter_() {
           throw e;
         }
         if (!w || w.state === 'DELETED') return null;
-        return { maxPoints: w.maxPoints || 0, state: w.state || '', title: w.title || '', link: w.alternateLink || '', due: w.dueDate ? w.dueDate.year + '-' + ('0' + w.dueDate.month).slice(-2) + '-' + ('0' + w.dueDate.day).slice(-2) : '' };
+        return { video: (w.materials || []).some(function (m) { return !!m.youtubeVideo; }), maxPoints: w.maxPoints || 0, state: w.state || '', title: w.title || '', link: w.alternateLink || '', due: w.dueDate ? w.dueDate.year + '-' + ('0' + w.dueDate.month).slice(-2) + '-' + ('0' + w.dueDate.day).slice(-2) : '' };
       });
     },
     listSubmissions: function (courseId, cwId) {

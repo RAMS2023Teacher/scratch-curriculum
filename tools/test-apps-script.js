@@ -117,7 +117,7 @@ test('posting quests creates assignments with deep links, a topic, and no duplic
   assert.strictEqual(q1.maxPoints, 10);
   assert.strictEqual(JSON.stringify(q1.dueDate), JSON.stringify({ year: 2030, month: 12, day: 2 }));
   assert.ok(/exec\?quest=t1$/.test(q1.materials[0].link.url));
-  assert.strictEqual(q6.materials.length, 3, 'fork quest links all three paths');
+  assert.strictEqual(q6.materials.filter(m => m.link).length, 3, 'fork quest links all three paths');
   assert.strictEqual(created.topics.length, 1);
   const again = as(T, 'classroomPost', { classId, tiers: [1] });
   assert.ok(again.results[0].skipped, 'already-posted quest is skipped');
@@ -855,7 +855,18 @@ test('unit check-ins: questions without answers, taken once, graded on the serve
   {
     // while the school blocks YouTube, no YouTube video reaches the page: not the suggested ones, not a teacher's link
     const B0 = as(T, 'bootstrap').settings;
-    assert.ok(B0.ytBlocked && !Object.keys(B0.videos).length && !Object.keys(B0.videoDefaults).length);
+    assert.ok(B0.ytBlocked && !Object.keys(B0.videos).length && /9jTPZfhuVro$/.test(B0.videoDefaults.t1));
+    // ...so the video goes on the quest's Classroom assignment instead, and students get a link to it
+    {
+      as(T, 'classroomReplace', { classId, tier: 2, publish: true });
+      const w2 = created.coursework[created.coursework.length - 1];
+      assert.strictEqual(w2.materials.filter(m => m.youtubeVideo).map(m => m.youtubeVideo.id).join(), 'YQU4XMjdXHE');
+      assert.ok(as('maya.lopez@school.org', 'bootstrap').cls.gcv[2], 'the Video button opens the assignment');
+      // a video the teacher attached in Classroom is picked up by Check Classroom
+      const p3 = as(T, 'teacherData').classes.find(c => c.id === classId).posted[3];
+      if (p3) { const w3 = created.coursework.find(w => w.id === p3.id); w3.materials = (w3.materials || []).filter(m => !m.youtubeVideo); as(T, 'classroomCheck', { classId }); assert.ok(!as(T, 'teacherData').classes.find(c => c.id === classId).posted[3].vid, 'no video in Classroom: no Video link');
+        w3.materials.push({ youtubeVideo: { id: 'x' } }); as(T, 'classroomCheck', { classId }); assert.ok(as(T, 'teacherData').classes.find(c => c.id === classId).posted[3].vid); }
+    }
     assert.strictEqual(as(T, 'setVideo', { node: 't1', url: 'https://youtu.be/abcdefghijk' }).settings.videos.t1, undefined);
     assert.strictEqual(as(T, 'setVideo', { node: 't1', url: 'https://vimeo.com/1256564111' }).settings.videos.t1, 'https://vimeo.com/1256564111', 'other video sites still show');
     assert.strictEqual(as(T, 'setVideo', { node: 't1', url: '' }).settings.videos.t1, undefined, 'an empty box means no video');
@@ -930,7 +941,7 @@ test('forks: one Classroom assignment and one grade, whichever path a student ta
   assert.strictEqual(p[6].id, p[7].id); assert.deepStrictEqual([p[6].points, p[7].points, p[6].total], [5, 15, 20]);
   const fw = created.coursework.find(w => w.id === p[6].id);
   assert.strictEqual(fw.maxPoints, 20); assert.ok(/6–7/.test(fw.title) && /ONE path/.test(fw.description), fw.title);
-  assert.strictEqual(fw.materials.length, 1, 'one link, to the student’s own quest map');
+  assert.strictEqual(fw.materials.filter(m => m.link).length, 1, 'one link, to the student’s own quest map');
   // the fork switch is on by default: quests 10-11 are still posted singly from above, a fresh class would get one
   // students see the Classroom link only on the fork's last quest (one "Mark as done" reminder)
   const gcl = as(M, 'bootstrap').cls.gc; assert.ok(!gcl[6] && gcl[7]);

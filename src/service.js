@@ -9,6 +9,7 @@
  *   saveStudent(student)             deleteStudent(email)     deleteClass(id)
  *   getSettings() -> obj             saveSettings(obj)
  */
+var SQ_VIDEO_DEFAULTS = {};
 function SQ_SERVICE(store) {
   var R = SQ_RULES, A = SQ_AVATAR, AR = SQ_ARCADE;
 
@@ -44,6 +45,8 @@ function SQ_SERVICE(store) {
       requireLink: c.requireLink, showLeaderboard: c.showLeaderboard, classGoal: c.classGoal, archived: c.archived, sounds: c.sounds !== false, shop: c.shop !== false, arcade: arcadeInfo(c),
       stepSec: c.stepSec, stepCheck: !!c.stepCheck, quizWait: c.quizWait, inOrder: c.inOrder !== false, nudgeSec: c.nudgeSec, moveOn: c.moveOn !== false, testOut: c.testOut !== false, wizards: c.wizards !== false, assess: c.assess === 'pre' || c.assess === 'post' ? c.assess : 'off',
       gc: Object.keys(c.posted || {}).reduce(function (o, t) { var p = c.posted[t]; if (p && p.link && !(p.fork && p.fork[p.fork.length - 1] !== Number(t))) o[t] = p.link; return o; }, {}),
+      // quests whose Classroom assignment has the quest's YouTube video attached: the Video button opens it there
+      gcv: Object.keys(c.posted || {}).reduce(function (o, t) { var p = c.posted[t]; if (p && p.vid && p.link && p.state === 'PUBLISHED') o[t] = p.link; return o; }, {}),
       due: Object.keys(c.posted || {}).reduce(function (o, t) { if (c.posted[t] && c.posted[t].due) o[t] = c.posted[t].due; return o; }, {}) };
   }
   // What students may know about the arcade: its live mode, closing time and pass rules
@@ -150,13 +153,13 @@ function SQ_SERVICE(store) {
   // list and any YouTube link a teacher saved are kept, just not shown). Set to false when YouTube is allowed again.
   var YT_BLOCKED = true;
   var YT = 'https://www.youtube.com/watch?v=';
-  var VIDEO_DEFAULTS = { t1: '9jTPZfhuVro', t2: 'YQU4XMjdXHE', t3: '4HUToB-DeS4', t4: 'Ux16AWWQuj0', t5: 'S366IjGSuAI', g1: '7NN5v2wSL4U', g2: 'wK4cIXF99-o', g3: '9zn9t48cCug', g4: 'Oaf5fvXRAWw',
+  var VIDEO_DEFAULTS = SQ_VIDEO_DEFAULTS = { t1: '9jTPZfhuVro', t2: 'YQU4XMjdXHE', t3: '4HUToB-DeS4', t4: 'Ux16AWWQuj0', t5: 'S366IjGSuAI', g1: '7NN5v2wSL4U', g2: 'wK4cIXF99-o', g3: '9zn9t48cCug', g4: 'Oaf5fvXRAWw',
     s1: 'MtSLr5twIZw', s2: 'yTeBzdzU5zY', s3: 'vQt4EhX0Bbo', s4: 'UrRiQVcxCUM', a1: 'Fl6mATyM5s8', a2: 'EdahTCrAvfU', a4: 'JqUUaT-lwKc', m2: 'rfklBqvDl-s' };
   // What the page gets: the teacher's links on top of the suggested ones
   function settingsOut(s) {
     var o = {}, v = {}, d = {}, k;
     for (k in s) o[k] = s[k];
-    if (!YT_BLOCKED) for (k in VIDEO_DEFAULTS) { d[k] = YT + VIDEO_DEFAULTS[k]; v[k] = d[k]; }
+    for (k in VIDEO_DEFAULTS) { d[k] = YT + VIDEO_DEFAULTS[k]; if (!YT_BLOCKED) v[k] = d[k]; }
     for (k in s.videos) { if (s.videos[k] && !(YT_BLOCKED && /youtu\.?be/i.test(s.videos[k]))) v[k] = s.videos[k]; else delete v[k]; }
     o.videos = v; o.videoDefaults = d; o.ytBlocked = YT_BLOCKED;
     return o;

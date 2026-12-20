@@ -126,6 +126,14 @@ function SQ_CLASSROOM(store, gc) {
       .map(function (t) { return mates(cls, t)[0]; });
   }
   function half(x) { return Math.round(x * 2) / 2; }
+  // The YouTube video that goes on a quest's Classroom assignment (students can watch YouTube there even when
+  // the school blocks it elsewhere): the teacher's own YouTube link, else the suggested one. '' = none.
+  function ytFor(id) {
+    var sv = ((store.getSettings() || {}).videos || {})[id], m;
+    if (sv === '') return '';
+    if (sv) return (m = String(sv).match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{6,})/)) ? m[1] : '';
+    return SQ_VIDEO_DEFAULTS[id] || '';
+  }
   function questUrl(id) {
     var base = gc.appUrl() || '';
     return base ? base + (base.indexOf('?') >= 0 ? '&' : '?') + 'quest=' + id : '';
@@ -309,6 +317,7 @@ function SQ_CLASSROOM(store, gc) {
         ms.forEach(function (m) {
           var e = cls.posted[m];
           e.state = w.state; e.due = w.due || '';
+          if (w.video !== undefined) e.vid = !!w.video; // a video you attached in Classroom yourself counts
           if (e.fork) { if (pts !== was) e.points = was ? half(e.points / was * pts) : half(pts / ms.length); e.total = pts; } else e.points = pts;
           if (w.link) e.link = w.link;
         });
@@ -497,6 +506,10 @@ function SQ_CLASSROOM(store, gc) {
         }).filter(Boolean);
         // a fork's link opens the student's own quest map, since each student is on a different road
         if (fk) materials = gc.appUrl() ? [{ link: { url: gc.appUrl(), title: 'Scratch Quest' } }] : [];
+        var vids = R.NODES.filter(function (n) { return fk ? fk.indexOf(n.tier) >= 0 : n.tier === t; }).map(function (n) { return ytFor(n.id); })
+          .filter(function (v, i, all) { return v && all.indexOf(v) === i; });
+        vids.forEach(function (v) { materials.push({ youtubeVideo: { id: v } }); });
+        if (vids.length) desc += '\n\nThe video' + (vids.length > 1 ? 's for each path are' : ' for this quest is') + ' attached below.';
         var cw = { title: fk ? label(span(fk)) + ': ' + tierTitle(t) + ' (' + fk.length + ' quests)' : label(t) + ': ' + tierTitle(t), description: desc, workType: 'ASSIGNMENT', state: state, topicId: cls.topicId, materials: materials };
         var pts = fk ? fk.reduce(function (n, m) { return n + tierPoints(m); }, 0) : tierPoints(t);
         if (pts) cw.maxPoints = pts;
@@ -508,8 +521,8 @@ function SQ_CLASSROOM(store, gc) {
         var made;
         try { made = gc.createCourseWork(cls.courseId, cw); }
         catch (e) { results.push({ tier: t, failed: true, error: courseWhy === undefined ? (courseWhy = courseProblem(cls)) || gcFail(e, Q) : courseWhy || gcFail(e, Q) }); return; }
-        if (fk) fk.forEach(function (m) { cls.posted[m] = { id: made.id, link: made.link || '', state: state, at: now(), points: tierPoints(m), total: pts, fork: fk, due: due ? due.text : '' }; });
-        else cls.posted[t] = { id: made.id, link: made.link || '', state: state, at: now(), points: pts, due: due ? due.text : '' };
+        if (fk) fk.forEach(function (m) { cls.posted[m] = { id: made.id, link: made.link || '', state: state, at: now(), points: tierPoints(m), total: pts, fork: fk, due: due ? due.text : '', vid: vids.length > 0 }; });
+        else cls.posted[t] = { id: made.id, link: made.link || '', state: state, at: now(), points: pts, due: due ? due.text : '', vid: vids.length > 0 };
         results.push({ tier: t, fork: fk, posted: true, link: made.link || '' });
       });
       commit(cls);
