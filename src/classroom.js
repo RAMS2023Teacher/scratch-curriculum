@@ -126,6 +126,13 @@ function SQ_CLASSROOM(store, gc) {
       .map(function (t) { return mates(cls, t)[0]; });
   }
   function half(x) { return Math.round(x * 2) / 2; }
+  function catFind(courseId, want) { return gc.gradeCategories(courseId).filter(function (c) { return c.name.toLowerCase() === want.toLowerCase(); })[0] || null; }
+  function catScan(cls, want) {
+    want = clean(want, 60) || 'Classwork';
+    var ids = {}; Object.keys(cls.posted || {}).forEach(function (t) { ids[cls.posted[t].id] = 1; });
+    var mine = gc.listCourseWork(cls.courseId).filter(function (w) { return ids[w.id]; });
+    return { want: want, mine: mine, off: mine.filter(function (w) { return String(w.cat || '').toLowerCase() !== want.toLowerCase(); }) };
+  }
   // The YouTube video that goes on a quest's Classroom assignment (students can watch YouTube there even when
   // the school blocks it elsewhere): the teacher's own YouTube link, else the suggested one. '' = none.
   function ytFor(id) {
@@ -472,6 +479,10 @@ function SQ_CLASSROOM(store, gc) {
       cls.gcTopic = topic; cls.gcUnit = unit; cls.gcWord = word;
       var label = function (t) { return (word ? word + ' ' : '') + (unit ? unit + '.' : '') + t; };
       var results = [], courseWhy;
+      // Grade category (PowerSchool export needs one): Google's API calls this field read-only, so this is a try.
+      // The result says how many assignments Google gave the category to and how many it ignored.
+      var catId = '', catOut = args.cat ? { want: clean(args.cat, 60), set: 0, ignored: 0, found: false } : null;
+      if (catOut) { try { catId = (catFind(cls.courseId, catOut.want) || {}).id || ''; } catch (e) { } catOut.found = !!catId; }
       var useForks = args.forks === undefined ? cls.gcForks !== false : !!args.forks, doneFork = {};
       tiers.sort(function (a, b) { return a - b; }).forEach(function (t) {
         var fk = useForks ? forkOf(t) : null;
@@ -513,6 +524,7 @@ function SQ_CLASSROOM(store, gc) {
         var cw = { title: fk ? label(span(fk)) + ': ' + tierTitle(t) + ' (' + fk.length + ' quests)' : label(t) + ': ' + tierTitle(t), description: desc, workType: 'ASSIGNMENT', state: state, topicId: cls.topicId, materials: materials };
         var pts = fk ? fk.reduce(function (n, m) { return n + tierPoints(m); }, 0) : tierPoints(t);
         if (pts) cw.maxPoints = pts;
+        if (catId) cw.gradeCategory = { id: catId };
         var due;
         // a fork is due when its last quest is due
         try { due = fk ? dueParts(fk.map(function (m) { return (args.dues && args.dues[m]) || ''; }).sort().pop() || args.due) : dueFor(t); }
@@ -521,12 +533,37 @@ function SQ_CLASSROOM(store, gc) {
         var made;
         try { made = gc.createCourseWork(cls.courseId, cw); }
         catch (e) { results.push({ tier: t, failed: true, error: courseWhy === undefined ? (courseWhy = courseProblem(cls)) || gcFail(e, Q) : courseWhy || gcFail(e, Q) }); return; }
+        if (catId) { if (made.cat === catId) catOut.set++; else catOut.ignored++; }
         if (fk) fk.forEach(function (m) { cls.posted[m] = { id: made.id, link: made.link || '', state: state, at: now(), points: tierPoints(m), total: pts, fork: fk, due: due ? due.text : '', vid: vids.length > 0 }; });
         else cls.posted[t] = { id: made.id, link: made.link || '', state: state, at: now(), points: pts, due: due ? due.text : '', vid: vids.length > 0 };
         results.push({ tier: t, fork: fk, posted: true, link: made.link || '' });
       });
       commit(cls);
-      return { results: results, posted: cls.posted, topic: topic };
+      return { results: results, posted: cls.posted, topic: topic, cat: catOut };
+    },
+
+    // Grade categories. For one class: every assignment Scratch Quest posted whose category is not the wanted one.
+    classroomCats: function (user, args) {
+      requireTeacher(user);
+      var cls = findClass(args.classId);
+      if (!cls || !cls.courseId) err('Link this class to Google Classroom first.');
+      var r = catScan(cls, args.want);
+      return { want: r.want, total: r.mine.length, off: r.off.map(function (w) { return { title: w.title, link: w.link, now: w.cat }; }) };
+    },
+    // Try to set them (Google is expected to refuse). Stops at the first refusal: the rest would fail the same way.
+    classroomCatTry: function (user, args) {
+      requireTeacher(user);
+      var cls = findClass(args.classId);
+      if (!cls || !cls.courseId) err('Link this class to Google Classroom first.');
+      var r = catScan(cls, args.want), cat = catFind(cls.courseId, r.want), n = 0;
+      if (!cat) return { set: 0, error: 'This Classroom class has no grade category called “' + r.want + '”. Add it in Classroom (Settings → Grading) first.' };
+      for (var i = 0; i < r.off.length; i++) {
+        try { gc.patchCourseWork(cls.courseId, r.off[i].id, { gradeCategory: { id: cat.id } }, ['gradeCategory']); n++; }
+        catch (e) { return { set: n, error: String(e.message).replace(/^(REFUSED|OUTSIDE|GONE): /, '').slice(0, 300) }; }
+      }
+      // Google can accept the request and still change nothing: count what really changed
+      var left = catScan(cls, r.want).off.length;
+      return { set: r.off.length - left, error: left ? 'Google accepted the request but did not change the category on ' + left + ' assignment' + (left === 1 ? '' : 's') + '.' : '' };
     },
 
     // Forget the Classroom link (does not touch Classroom itself).

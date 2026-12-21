@@ -161,6 +161,7 @@ function SQ_SERVICE(store) {
     for (k in s) o[k] = s[k];
     for (k in VIDEO_DEFAULTS) { d[k] = YT + VIDEO_DEFAULTS[k]; if (!YT_BLOCKED) v[k] = d[k]; }
     for (k in s.videos) { if (s.videos[k] && !(YT_BLOCKED && /youtu\.?be/i.test(s.videos[k]))) v[k] = s.videos[k]; else delete v[k]; }
+    delete o.term; // teacher only: added back in teacherData
     o.videos = v; o.videoDefaults = d; o.ytBlocked = YT_BLOCKED;
     return o;
   }
@@ -827,6 +828,19 @@ function SQ_SERVICE(store) {
       return { board: arcadeBoard(c.id, AR.config(c).season, 'rush'), kartBoard: arcadeBoard(c.id, AR.config(c).season, 'kart'), info: arcadeInfo(c) };
     },
 
+    // The grading term, one for all of the teacher's classes: start and end dates and how past-due work counts
+    // in the teacher-only letter grades. Kept on the server so it is the same on every computer.
+    setTerm: function (user, args) {
+      requireTeacher(user);
+      var ok = function (x) { return /^\d{4}-\d{2}-\d{2}$/.test(String(x || '')) && !isNaN(new Date(x + 'T12:00:00').getTime()); };
+      var a = String(args.start || ''), b = String(args.end || '');
+      if ((a || b) && !(ok(a) && ok(b))) err('Give both dates, like 2026-12-15.');
+      if (a > b) err('The term’s end date is before its start date.');
+      if (['half', 'zero', 'out'].indexOf(args.late) < 0) err('Choose how past-due work counts: half credit, zero, or left out.');
+      var s = settings(); s.term = { start: a, end: b, late: args.late };
+      store.saveSettings(s);
+      return { term: s.term };
+    },
     teacherData: function (user) {
       requireTeacher(user);
       return {
@@ -835,6 +849,7 @@ function SQ_SERVICE(store) {
           return { email: s.email, name: s.name, classId: s.classId, isTeacher: !!s.isTeacher, state: s.state, profile: R.profile(s.state), updated: s.updated, accomNote: s.accomNote || '' };
         }),
         settings: settingsOut(settings()),
+        term: settings().term || null,
         newBugs: store.bugAll().filter(function (b) { return b.status === 'new'; }).length
       };
     },

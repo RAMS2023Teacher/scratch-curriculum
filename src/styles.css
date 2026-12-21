@@ -1872,3 +1872,9 @@ html.simple .p-tools { display: none; }
 .gc-fork { display: inline-block; margin-left: 4px; padding: 0 7px; border-radius: 99px; font-size: .72rem; font-weight: 800; background: color-mix(in srgb, #9a5cd6 18%, var(--card)); color: var(--ink); white-space: nowrap; }
 .share-vid { display: flex; width: 100%; justify-content: center; gap: 8px; margin: 10px 0; border: 2px solid #7c5cff; font-weight: 800; }
 .share-vid small { font-weight: 600; opacity: .75; }
+.cat-cls { margin: 10px 0; padding-top: 8px; border-top: 1px solid var(--line); }
+.cat-cls ul { margin: 4px 0 0; }
+.cat-ok { color: #1c8a4a; font-weight: 800; }
+.lg-table td:first-child { text-align: left; }
+.lg-flag td { background: color-mix(in srgb, #f59e0b 14%, var(--card)); }
+.lg-dot { color: #d97706; }

@@ -171,7 +171,7 @@ var SQ_API = (function () {
       return names.map(function (n) { var email = (n[0] + '.' + n[1]).toLowerCase() + '@demo.school'; return { email: email, userId: 'u-' + email, given: n[0], family: n[1] }; });
     },
     ensureTopic: function () { return 'topic1'; },
-    createCourseWork: function (courseId, cw) { var id = 'cw' + Math.floor(Math.random() * 1e6); DEMO_CW[id] = { maxPoints: cw.maxPoints || 0, state: cw.state, subs: {}, video: (cw.materials || []).some(function (m) { return !!m.youtubeVideo; }) }; return { id: id, link: 'https://classroom.google.com/' }; },
+    createCourseWork: function (courseId, cw) { var id = 'cw' + Math.floor(Math.random() * 1e6); DEMO_CW[id] = { title: cw.title, maxPoints: cw.maxPoints || 0, state: cw.state, subs: {}, video: (cw.materials || []).some(function (m) { return !!m.youtubeVideo; }) }; return { id: id, link: 'https://classroom.google.com/' }; },
     // pretend grades: every rostered student has a submission on every posted assignment
     getCourseWork: function (courseId, id) { var w = DEMO_CW[id]; if (w === null) return null; w = w || { maxPoints: 10, state: 'PUBLISHED' }; return { maxPoints: w.maxPoints, state: w.state, due: w.due || '', video: w.video }; },
     listSubmissions: function (courseId, id) {
@@ -179,6 +179,8 @@ var SQ_API = (function () {
       return fakeClassroom.listStudents(courseId).map(function (p) { var s = w.subs[p.userId] || {}; return { id: 's-' + p.userId, userId: p.userId, state: s.state || 'CREATED', assignedGrade: s.grade }; });
     },
     courseInfo: function () { return { state: 'ACTIVE', name: 'Demo' }; },
+    listCourseWork: function () { return Object.keys(DEMO_CW).filter(function (k) { return DEMO_CW[k]; }).map(function (k) { return { id: k, title: DEMO_CW[k].title || 'Quest', link: 'https://classroom.google.com/', cat: '' }; }); },
+    gradeCategories: function () { return [{ id: 'cat1', name: 'Classwork' }]; },
     patchCourseWork: function (courseId, id, body, mask) {
       var w = DEMO_CW[id]; if (!w) throw new Error('GONE: this assignment was deleted in Classroom');
       if (mask.indexOf('maxPoints') >= 0) w.maxPoints = body.maxPoints;

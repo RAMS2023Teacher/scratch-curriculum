@@ -72,9 +72,9 @@ function setup() {
   }
 }
 
-var CLASSROOM_ACTIONS_ = { classroomCourses: 1, classroomImport: 1, classroomPost: 1, classroomUnlink: 1, classroomRestore: 1, classroomGrades: 1, classroomPrefs: 1, classroomCheck: 1, classroomSetDue: 1, classroomUpdate: 1, classroomReplace: 1 };
-var NO_LOCK_ = { translate: 1, reportBug: 1, askHelp: 0, classroomGrades: 1, classroomPost: 1, classroomUpdate: 1, classroomReplace: 1, classroomCheck: 1, classroomSetDue: 1, classroomPrefs: 1 };
-var READ_ONLY_ = { bootstrap: 1, classView: 1, teacherData: 1, classroomCourses: 1, lessons: 1, classScreen: 1, arcade: 1, arcadeBoardFor: 1, assessGet: 1, assessKey: 1, myReviews: 1, myHelp: 1, crewInfo: 1, helpList: 1, bugList: 1, pendingReviews: 1 };
+var CLASSROOM_ACTIONS_ = { classroomCourses: 1, classroomImport: 1, classroomPost: 1, classroomUnlink: 1, classroomRestore: 1, classroomGrades: 1, classroomPrefs: 1, classroomCheck: 1, classroomSetDue: 1, classroomUpdate: 1, classroomReplace: 1, classroomCats: 1, classroomCatTry: 1 };
+var NO_LOCK_ = { classroomCats: 1, classroomCatTry: 1, translate: 1, reportBug: 1, askHelp: 0, classroomGrades: 1, classroomPost: 1, classroomUpdate: 1, classroomReplace: 1, classroomCheck: 1, classroomSetDue: 1, classroomPrefs: 1 };
+var READ_ONLY_ = { classroomCats: 1, bootstrap: 1, classView: 1, teacherData: 1, classroomCourses: 1, lessons: 1, classScreen: 1, arcade: 1, arcadeBoardFor: 1, assessGet: 1, assessKey: 1, myReviews: 1, myHelp: 1, crewInfo: 1, helpList: 1, bugList: 1, pendingReviews: 1 };
 
 /** Single entry point used by the web page: google.script.run.api(action, args). */
 function api(action, args) {
@@ -185,13 +185,15 @@ function classroomAdapter_() {
     createCourseWork: function (courseId, cw) {
       return call(function () {
         var made;
-        try { made = Classroom.Courses.CourseWork.create(cw, courseId); }
+        // a grade category is asked for, not promised: if Google refuses the request because of it, post without it
+        if (cw.gradeCategory) { try { made = Classroom.Courses.CourseWork.create(cw, courseId); } catch (e0) { var c1 = {}; for (var k1 in cw) if (k1 !== 'gradeCategory') c1[k1] = cw[k1]; cw = c1; } }
+        if (!made) try { made = Classroom.Courses.CourseWork.create(cw, courseId); }
         catch (e) {
           // a topic that was deleted in Classroom makes the whole post fail: post without it rather than not at all
           if (cw.topicId && /topic|precondition|not ?found|invalid/i.test(String(e && e.message || e))) { var c2 = {}; for (var k in cw) if (k !== 'topicId') c2[k] = cw[k]; made = Classroom.Courses.CourseWork.create(c2, courseId); made.noTopic = true; }
           else throw e;
         }
-        return { id: made.id, link: made.alternateLink || '', noTopic: !!made.noTopic };
+        return { id: made.id, link: made.alternateLink || '', noTopic: !!made.noTopic, cat: made.gradeCategory ? String(made.gradeCategory.id || '') : '' };
       });
     },
     appUrl: function () {
@@ -208,6 +210,19 @@ function classroomAdapter_() {
         }
         if (!w || w.state === 'DELETED') return null;
         return { video: (w.materials || []).some(function (m) { return !!m.youtubeVideo; }), maxPoints: w.maxPoints || 0, state: w.state || '', title: w.title || '', link: w.alternateLink || '', due: w.dueDate ? w.dueDate.year + '-' + ('0' + w.dueDate.month).slice(-2) + '-' + ('0' + w.dueDate.day).slice(-2) : '' };
+      });
+    },
+    // every assignment in the class with its grade category (read-only in Google's API: only the teacher can set it)
+    listCourseWork: function (courseId) {
+      return call(function () {
+        return all(function (t) { return Classroom.Courses.CourseWork.list(courseId, { pageSize: 100, pageToken: t, courseWorkStates: ['PUBLISHED', 'DRAFT'] }); }, 'courseWork')
+          .map(function (w) { return { id: w.id, title: w.title || '', link: w.alternateLink || '', cat: w.gradeCategory ? w.gradeCategory.name || '' : '' }; });
+      });
+    },
+    gradeCategories: function (courseId) {
+      return call(function () {
+        var g = Classroom.Courses.get(courseId).gradebookSettings || {};
+        return (g.gradeCategories || []).map(function (c) { return { id: String(c.id), name: c.name || '' }; });
       });
     },
     listSubmissions: function (courseId, cwId) {

@@ -3136,6 +3136,8 @@
     }
     h += '</div>';
     if (c && c.courseId && Object.keys(c.posted || {}).length) h += '<div class="card" id="gc-grades"><h2>3. Send grades to Classroom</h2>' + gcGradesBox(c) + '</div>';
+    if (gcLinked().length) h += '<div class="card" id="gc-cats"><h2>4. Grade categories (for the PowerSchool export)</h2>' + catBox() + '</div>';
+    if (c) h += '<div class="card" id="lg-card"><h2><svg class="i"><use href="#i-lock"/></svg> Letter grades <span class="muted small">only you see this</span></h2>' + letterBox(c) + '</div>';
     return h;
   }
   function tClassroom() {
@@ -3169,6 +3171,78 @@
     h += '</div>';
     h += gcAssignHTML(c, false);
     return h;
+  }
+  // ---- Grade categories: Google's API can read an assignment's category but not set it, so this finds the
+  // assignments that need one and links to each; the "try" button settles whether Google will take it from here.
+  function catNote(r) {
+    var k = r && r.cat; if (!k || !(k.set + k.ignored)) { if (k && !k.found) S.catNote = 'This Classroom class has no grade category called “' + k.want + '”, so none was asked for.'; return; }
+    S.catNote = k.ignored ? 'Just posted: Google ignored the grade category on ' + k.ignored + ' assignment' + (k.ignored === 1 ? '' : 's') + (k.set ? ' and set it on ' + k.set : '') + '. Set it in Classroom (Check all classes lists them).' : 'Just posted: Google put ' + k.set + ' assignment' + (k.set === 1 ? '' : 's') + ' in ' + k.want + '.';
+  }
+  function catWant() { var w = ''; try { w = localStorage.getItem('sq-cat') || ''; } catch (e) { } return w || 'Classwork'; }
+  function catBox() {
+    var k = S.cat || {}, h = '<p class="small">Classroom’s export to PowerSchool fails with “No matching Grade Category was found” unless each assignment has a grade category that matches one in PowerSchool. <b>Google only lets the teacher set it</b>, on the assignment’s own Edit page; an app can read it but not change it. This finds the assignments that still need it.</p>' +
+      '<div class="row gc-opts"><label>Category name <input id="cat-want" class="tiny-input wide" maxlength="60" value="' + esc(catWant()) + '"></label><button class="btn primary" data-act="cat-check"' + (k.busy ? ' disabled' : '') + '>' + (k.busy ? '<span class="spinner sm"></span> Checking…' : 'Check all classes') + '</button></div>';
+    if (S.catNote) h += '<p class="small gc-note">' + esc(S.catNote) + '</p>';
+    if (k.rows && k.rows.length) {
+      var links = 0;
+      h += k.rows.map(function (r) {
+        if (r.error) return '<div class="cat-cls"><b>' + esc(r.name) + '</b> <span class="gc-note small">' + esc(r.error) + '</span></div>';
+        if (!r.total) return '<div class="cat-cls"><b>' + esc(r.name) + '</b> <span class="muted small">none of its posted quests were found in Classroom (press Check Classroom on that class)</span></div>';
+        if (!r.off.length) return '<div class="cat-cls"><b>' + esc(r.name) + '</b> <span class="cat-ok">all ' + r.total + ' are in ' + esc(k.want) + ' ✓</span></div>';
+        links += r.off.length;
+        return '<div class="cat-cls"><b>' + esc(r.name) + '</b> <span class="muted small">' + r.off.length + ' of ' + r.total + ' to fix</span><ul class="small">' + r.off.map(function (o) {
+          return '<li><a href="' + esc(o.link) + '" target="_blank" rel="noopener">' + esc(o.title) + ' <svg class="i"><use href="#i-external"/></svg></a> <span class="muted">' + (o.now ? 'now in “' + esc(o.now) + '”' : 'no category') + '</span></li>'; }).join('') + '</ul></div>';
+      }).join('');
+      if (links) h += '<p class="small">Open each one, press <b>Edit</b>, pick <b>' + esc(k.want) + '</b> under Grade category, then <b>Save</b>.</p><div class="row"><button class="btn small" data-act="cat-copy"><svg class="i"><use href="#i-clipboard"/></svg> Copy the links</button><button class="btn small ghost" data-act="cat-try"' + (k.busy ? ' disabled' : '') + '>Try to set them from here</button></div>';
+      if (k.tried) h += '<p class="small gc-note">' + esc(k.tried) + '</p>';
+    }
+    return h + '<details class="small"><summary>Other things the export needs</summary><ul><li>Only <b>returned</b> grades export (tick “return” when you send grades), or work Classroom marks Missing or Excused.</li><li>An assignment’s due date must fall inside the current PowerSchool grading period.</li><li>New quests are posted asking for this category; the box above says whether Google took it.</li></ul></details>';
+  }
+  // one class after another, never in parallel
+  function catRun(action, each) {
+    var el = document.getElementById('cat-want'), want = (el && el.value.trim()) || 'Classwork', list = gcLinked(), i = 0;
+    try { localStorage.setItem('sq-cat', want); } catch (e) { }
+    S.cat = { want: want, rows: action === 'classroomCats' ? [] : (S.cat || {}).rows, busy: true };
+    var paint = function () { var b = document.getElementById('gc-cats'); if (b) b.innerHTML = '<h2>4. Grade categories (for the PowerSchool export)</h2>' + catBox(); };
+    var next = function () {
+      if (i >= list.length) { S.cat.busy = false; paint(); return Promise.resolve(); }
+      var c = list[i++];
+      return API.call(action, { classId: c.id, want: want }).then(function (r) { return each(c, r); }, function (e) { return each(c, { error: String(e && e.message || e) }); }).then(function (stop) { paint(); if (stop) { S.cat.busy = false; paint(); return; } return next(); });
+    };
+    paint();
+    return next();
+  }
+  // ---- Letter grades, for the teacher only (never on the Class Screen, never sent to students)
+  function letterOf(p) { var sc = [[97, 'A+'], [93, 'A'], [90, 'A-'], [87, 'B+'], [83, 'B'], [80, 'B-'], [77, 'C+'], [73, 'C'], [70, 'C-'], [67, 'D+'], [63, 'D'], [60, 'D-']], i; for (i = 0; i < sc.length; i++) if (p >= sc[i][0]) return sc[i][1]; return 'F'; }
+  function gradeCalc(c, st, term, inTerm) {
+    var e = 0, p = 0, wait = 0, late = 0, today = isoDay(new Date()), mode = (term && term.late) || 'half', t;
+    for (t = 1; t <= R.MAX_TIER; t++) {
+      // on a fork, the quest of the path this student is on
+      var best = null, bs = -1;
+      R.NODES.forEach(function (n) { if (n.tier !== t) return; var x = st.state.nodes[n.id], k = !x ? 0 : x.status === 'done' ? 3 : x.status === 'submitted' ? 2 : 1; if (k > bs) { bs = k; best = n; } });
+      var ns = st.state.nodes[best.id] || {}, mx = questMaxUI(best.id, c.id), due = ((c.posted || {})[t] || {}).due || '';
+      if (inTerm) { var day = due || (ns.submittedAt ? isoDay(new Date(ns.submittedAt)) : ''); if (!day || day < term.start || day > term.end) continue; }
+      if (ns.status === 'done') { e += ns.grade && ns.grade.max > 0 ? ns.grade.points / ns.grade.max * mx : mx; p += mx; }
+      else if (ns.status === 'submitted') wait++;
+      else if (due && due < today) { late++; if (mode === 'half') { e += mx / 2; p += mx; } else if (mode === 'zero') p += mx; }
+    }
+    var pct = p ? Math.round(e / p * 100) : null;
+    return { pct: pct, letter: pct === null ? '–' : letterOf(pct), wait: wait, late: late };
+  }
+  function letterBox(c) {
+    var term = S.teacher.term || { start: '', end: '', late: 'half' }, has = !!(term.start && term.end);
+    var h = '<p class="small muted">For your eyes only: not on the Class Screen, not shown to students, and it changes no XP, rank or badge. Open it when your screen is not being projected.</p>' +
+      '<form class="row gc-opts" data-form="term"><label>Term starts <input type="date" name="start" class="tiny-input" value="' + esc(term.start) + '"></label><label>ends <input type="date" name="end" class="tiny-input" value="' + esc(term.end) + '"></label>' +
+      '<label>Past due, not turned in <select name="late">' + [['half', 'counts as half credit'], ['zero', 'counts as zero'], ['out', 'is left out']].map(function (o) { return '<option value="' + o[0] + '"' + (term.late === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label><button class="btn small">Save for all classes</button></form>';
+    if (!S.lgOpen) return h + '<button class="btn" data-act="lg-toggle"><svg class="i"><use href="#i-eye"/></svg> Show letter grades for ' + esc(c.name) + '</button>';
+    var rows = (S.teacher.students || []).filter(function (s) { return s.classId === c.id && !s.isTeacher; }).map(function (s) {
+      var u = gradeCalc(c, s, term, false), tm = has ? gradeCalc(c, s, term, true) : null, k = tm || u;
+      return { name: s.name, u: u, t: tm, flag: (k.pct !== null && k.pct < 70) || k.late >= 2, pct: k.pct };
+    }).sort(function (a, b) { return (b.flag - a.flag) || ((a.pct === null ? 999 : a.pct) - (b.pct === null ? 999 : b.pct)) || (a.name < b.name ? -1 : 1); });
+    var cell = function (g) { return g ? '<b>' + g.letter + '</b>' + (g.pct === null ? '' : ' <span class="muted">' + g.pct + '%</span>') : '<span class="muted">set the term dates</span>'; };
+    return h + '<button class="btn small ghost" data-act="lg-toggle">Hide</button><table class="gc-grade-table lg-table"><tr><th>Student</th><th>Whole unit</th><th>This term</th><th>Waiting for review</th><th>Past due</th></tr>' +
+      rows.map(function (r) { var k = r.t || r.u; return '<tr' + (r.flag ? ' class="lg-flag"' : '') + '><td>' + (r.flag ? '<span class="lg-dot" title="Check in">●</span> ' : '') + esc(r.name) + '</td><td>' + cell(r.u) + '</td><td>' + cell(r.t) + '</td><td>' + (k.wait || '') + '</td><td>' + (k.late || '') + '</td></tr>'; }).join('') + '</table>' +
+      '<p class="small muted"><b>How it is worked out:</b> the score you gave on each approved quest, added up, divided by the points those quests are worth, then rounded (A 93, B 83, C 73, D 63, with + and −). Work waiting for your review is not counted either way; past-due work that was not turned in counts the way you chose above. A dash means nothing is graded yet. <span class="lg-dot">●</span> = check in: under 70%, or two or more quests past due. “This term” takes quests whose due date (or, with none, the day they were turned in) is inside the term.</p>';
   }
   // Send grades: one button, results listed per quest
   function gcGradesBox(c) {
@@ -3703,7 +3777,8 @@
         if (!ok) return;
         var ev = rf ? rf.elements : {}, rowDue = document.querySelector('[data-act="gc-due-set"][data-tier="' + rt2 + '"]'), dd = {};
         if (rowDue && rowDue.value) dd[rt2] = rowDue.value;
-        call('classroomReplace', { classId: rcid, tier: rt2, merge: !!rmg, forks: ev.forks ? ev.forks.checked : undefined, publish: ev.publish && ev.publish.checked, topic: ev.topic && ev.topic.value, unit: ev.unit && ev.unit.value, word: ev.word && ev.word.value, lessonPoints: ev.lessonPoints && ev.lessonPoints.value, projectPoints: ev.projectPoints && ev.projectPoints.value, dues: dd }).then(function (r) {
+        call('classroomReplace', { classId: rcid, tier: rt2, cat: catWant(), merge: !!rmg, forks: ev.forks ? ev.forks.checked : undefined, publish: ev.publish && ev.publish.checked, topic: ev.topic && ev.topic.value, unit: ev.unit && ev.unit.value, word: ev.word && ev.word.value, lessonPoints: ev.lessonPoints && ev.lessonPoints.value, projectPoints: ev.projectPoints && ev.projectPoints.value, dues: dd }).then(function (r) {
+          catNote(r);
           var f = r.results.filter(function (x) { return x.failed; })[0];
           toast(f ? '<svg class="i"><use href="#i-alert"/></svg> ' + esc(f.error) : '<svg class="i"><use href="#i-refresh"/></svg> ' + rQ + (rmg ? ' are now one assignment in Classroom.' : ' replaced in Classroom.'), f ? 'warn' : '');
           return loadTeacher();
@@ -3753,6 +3828,17 @@
     if (act === 'gc-import') {
       t.disabled = true;
       gcImport(t.getAttribute('data-course'), '', t.getAttribute('data-style'));
+      return;
+    }
+    if (act === 'lg-toggle') { S.lgOpen = !S.lgOpen; var yl = window.scrollY; render(); window.scrollTo(0, yl); return; }
+    if (act === 'cat-check') { S.catNote = ''; catRun('classroomCats', function (c, r) { r.name = c.name; S.cat.rows.push(r); }); return; }
+    if (act === 'cat-copy') { copyText(S.cat.rows.map(function (r) { return (r.off || []).map(function (o) { return r.name + ' · ' + o.title + '\n' + o.link; }).join('\n'); }).filter(Boolean).join('\n\n'), 'Links copied.'); return; }
+    if (act === 'cat-try') {
+      var nSet = 0, why = '';
+      catRun('classroomCatTry', function (c, r) { nSet += r.set || 0; if (r.error) { why = r.error; return true; } }).then(function () {
+        S.cat.tried = why ? 'Google would not set them from here' + (nSet ? ' (after ' + nSet + ')' : '') + ': ' + why + ' Set them in Classroom with the links above.' : 'Google set the category on ' + nSet + ' assignment' + (nSet === 1 ? '' : 's') + '.';
+        var kt = S.cat.tried; if (nSet) catRun('classroomCats', function (c, r) { r.name = c.name; S.cat.rows.push(r); }).then(function () { S.cat.tried = kt; render(); }); else render();
+      });
       return;
     }
     if (act === 'gc-select') {
@@ -4122,7 +4208,8 @@
       var tiers = []; for (var tt = 1; tt <= R.MAX_TIER; tt++) if (v['t' + tt]) tiers.push(tt);
       if (!tiers.length) { toast('Tick at least one quest to post.'); done(); return; }
       var dues = {}; tiers.forEach(function (x) { if (v['d' + x]) dues[x] = v['d' + x]; });
-      p = call('classroomPost', { classId: f.getAttribute('data-class'), tiers: tiers, publish: !!v.publish, lessonPoints: v.lessonPoints, projectPoints: v.projectPoints, due: v.due, dues: dues, forks: !!v.forks, topic: v.topic, unit: v.unit, word: v.word }).then(function (r) {
+      p = call('classroomPost', { classId: f.getAttribute('data-class'), tiers: tiers, publish: !!v.publish, lessonPoints: v.lessonPoints, projectPoints: v.projectPoints, due: v.due, dues: dues, forks: !!v.forks, cat: catWant(), topic: v.topic, unit: v.unit, word: v.word }).then(function (r) {
+        catNote(r);
         var n = r.results.filter(function (x) { return x.posted; }).length, still = r.results.filter(function (x) { return x.skipped; }).map(function (x) { return x.tier; });
         var bad = r.results.filter(function (x) { return x.failed; });
         if (bad.length) {
@@ -4142,6 +4229,7 @@
     else if (kind === 'starter') p = call('setStarter', { node: f.getAttribute('data-node'), url: v.url }).then(function (res) { S.boot.settings = res.settings; toast('<svg class="i"><use href="#i-briefcase"/></svg> Starter link saved'); });
     else if (kind === 'accom') p = bgSave(call('updateStudent', { email: f.getAttribute('data-email'), accom: { simple: !!v.simple, coreOnly: !!v.coreOnly, autoRead: !!v.autoRead, note: v.note } }), '<svg class="i"><use href="#i-blocks"/></svg> Accommodations saved');
 
+    else if (kind === 'term') p = call('setTerm', { start: v.start, end: v.end, late: v.late }).then(function (r) { S.teacher.term = r.term; toast('<svg class="i"><use href="#i-check-circle"/></svg> Term saved for all classes.'); render(); });
     else if (kind === 'video') p = call('setVideo', { node: f.getAttribute('data-node'), url: v.url }).then(function (res) { S.boot.settings = res.settings; toast('<svg class="i"><use href="#i-video"/></svg> Video saved'); });
     else if (kind === 'award') {
       if (!v.badge) { toast('Pick a badge first.'); done(); return; }

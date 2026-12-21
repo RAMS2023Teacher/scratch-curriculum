@@ -984,6 +984,49 @@ test('forks: one Classroom assignment and one grade, whichever path a student ta
   r = as(T, 'classroomUpdate', { classId, tiers: [6, 7], rename: true, points: { 6: 5, 7: 15 } });
   assert.deepStrictEqual([r.updated, r.failed], [[6, 7], []]); assert.strictEqual(fw.maxPoints, 20);
 });
+test('grade categories: read for every posted assignment; setting them is tried and reported honestly', () => {
+  assert.throws(() => as('maya.lopez@school.org', 'classroomCats', { classId }), /Teachers only/);
+  let r = as(T, 'classroomCats', { classId });
+  const posted = as(T, 'teacherData').classes.find(c => c.id === classId).posted;
+  const nMine = new Set(Object.values(posted).map(p => p.id)).size;
+  assert.deepStrictEqual([r.want, r.total, r.off.length], ['Classwork', nMine, nMine]);
+  assert.ok(/classroom\.google\.com/.test(r.off[0].link) && r.off[0].now === '');
+  // the teacher sets one in Classroom: it is no longer listed (the name is compared ignoring case)
+  const w1 = created.coursework.find(w => w.id === posted[1].id); w1.gradeCategory = { id: 'cat1', name: 'Classwork' };
+  assert.strictEqual(as(T, 'classroomCats', { classId, want: 'classwork' }).off.length, nMine - 1);
+  assert.strictEqual(as(T, 'classroomCats', { classId, want: 'Tests' }).off.find(x => x.now === 'Classwork').title, w1.title);
+  // "Try to set them from here": Google refuses, it stops at the first one and says why
+  r = as(T, 'classroomCatTry', { classId });
+  assert.strictEqual(r.set, 0); assert.ok(/update mask/i.test(r.error), r.error);
+  assert.ok(/no grade category/.test(as(T, 'classroomCatTry', { classId, want: 'Homework' }).error));
+  // posting asks for the category: ignored by Google is counted as ignored, and the quest is still posted
+  as(T, 'classroomReplace', { classId, tier: 4, cat: 'Classwork' });
+  r = as(T, 'classroomReplace', { classId, tier: 4, cat: 'Classwork' });
+  assert.ok(r.results[0].posted); assert.deepStrictEqual([r.cat.found, r.cat.set, r.cat.ignored], [true, 0, 1]);
+  // Google throws because of the field: posted again without it
+  flags.catThrows = true;
+  r = as(T, 'classroomReplace', { classId, tier: 4, cat: 'Classwork' });
+  flags.catThrows = false;
+  assert.ok(r.results[0].posted); assert.strictEqual(r.cat.ignored, 1);
+  // if Google ever does take it, that is counted too
+  flags.catWorks = true;
+  r = as(T, 'classroomReplace', { classId, tier: 4, cat: 'Classwork' });
+  assert.strictEqual(r.cat.set, 1);
+  assert.strictEqual(as(T, 'classroomCatTry', { classId }).error, '');
+  assert.strictEqual(as(T, 'classroomCats', { classId }).off.length, 0);
+  flags.catWorks = false;
+});
+test('term for letter grades: one for all classes, kept on the server, teacher only', () => {
+  assert.throws(() => as('maya.lopez@school.org', 'setTerm', { start: '2026-11-01', end: '2027-01-20', late: 'half' }), /Teachers only/);
+  assert.throws(() => as(T, 'setTerm', { start: '11/1/2026', end: '2027-01-20', late: 'half' }), /both dates/);
+  assert.throws(() => as(T, 'setTerm', { start: '2027-02-01', end: '2027-01-20', late: 'half' }), /before/);
+  assert.throws(() => as(T, 'setTerm', { start: '2026-11-01', end: '2027-01-20', late: 'most' }), /half credit/);
+  as(T, 'setTerm', { start: '2026-11-01', end: '2027-01-20', late: 'zero' });
+  assert.strictEqual(JSON.stringify(as(T, 'teacherData').term), JSON.stringify({ start: '2026-11-01', end: '2027-01-20', late: 'zero' }));
+  const b = as('maya.lopez@school.org', 'bootstrap');
+  assert.ok(!b.term && !b.settings.term, 'students never get it');
+  assert.ok(!as(T, 'bootstrap').settings.term);
+});
 test('delete class needs the class code, then removes its students everywhere', () => {
   const code = as(T, 'teacherData').classes.find(c => c.id === classId).code;
   assert.throws(() => as(T, 'deleteClass', { id: classId, confirm: 'nope' }), /class code/);
