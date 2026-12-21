@@ -98,7 +98,7 @@ const { makeEnv } = require('./fake-gas');
   await s.page.click('.dot[data-to="3"]'); await s.page.waitForTimeout(500);
   assert.ok(await s.page.locator('.pcard .scratchblocks svg').count()); ok('block pictures render (scratchblocks from the CDN)');
   const shots = await s.page.evaluate(() => Object.keys(window.SQ_SHOTS || {}).length);
-  assert.strictEqual(shots, 20); ok('all 20 screenshots load from their part files');
+  assert.strictEqual(shots, 21); ok('all 21 screenshots load from their part files');
   assert.deepStrictEqual(s.errors, []);
   ok('no browser errors');
   // Brazilian Portuguese: the page asks the server to translate what it shows (the fake Google Translate adds "[pt] ")
