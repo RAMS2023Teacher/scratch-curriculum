@@ -14,7 +14,7 @@ for (const id of ids) {
   try { new Function('SQ_LESSONS', fs.readFileSync(path.join(dir, id + '.js'), 'utf8'))(SQ_LESSONS); }
   catch (e) { errors.push(id + ': syntax error: ' + e.message); }
 }
-const SHOTS = 'tour xy green-flag cat-events cat-sound cat-control cat-looks cat-operators touching-color ask make-variable make-list make-block extensions choose-sprite delete-sprite costumes-tab sounds-tab select-stage backdrops'.split(' ');
+const SHOTS = 'maze-example tour xy green-flag cat-events cat-sound cat-control cat-looks cat-operators touching-color ask make-variable make-list make-block extensions choose-sprite delete-sprite costumes-tab sounds-tab select-stage backdrops'.split(' ');
 const NEEDS = 'clones askAnswer join lists pen customBlocks random textStrings math'.split(' ');
 const words = s => String(s || '').replace(/<[^>]+>/g, '').split(/\s+/).filter(Boolean).length;
 const scripts = []; // [where, text]

@@ -3,6 +3,7 @@
 var SQ_SHOT_INFO = {
   'tour': 'The four parts of Scratch',
   'xy': 'The x and y boxes under the Stage',
+  'maze-example': 'An example maze: thick walls in one color, a start, and a goal',
   'green-flag': 'The green flag starts your project',
   'cat-events': 'Events blocks (yellow)',
   'cat-sound': 'Sound blocks (pink)',

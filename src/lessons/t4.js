@@ -19,7 +19,7 @@ SQ_LESSONS.t4 = {
       short: "Paint a maze backdrop with thick walls all in one color.",
       text: "Start a new project and give it a name. Click the <b>Stage</b> (bottom right), then the <b>Backdrops</b> tab. You are in the same paint editor you used for your sprite last time.<br>Use the <b>Rectangle</b> tool with a fill color to draw thick walls. Use ONE color for all walls, like dark blue. Leave a wide path from a start corner to an end corner.",
       tip: "Make walls thick, at least as wide as your finger on the screen. Thin walls can be skipped by a fast sprite. Hard to draw? Choose a backdrop from the library and use one color in it as the walls, or ask your teacher for a ready-made maze.",
-      shots: ["select-stage", "backdrops"]
+      shots: ["maze-example", "select-stage", "backdrops"]
     },
     {
       title: "Add a player",
