@@ -726,7 +726,7 @@
       if (frozen) {
         h += (ns.link ? '<p>Your project: <a href="' + esc(ns.link) + '" target="_blank" rel="noopener">' + esc(ns.link) + '</a></p>' : '') + (ns.reflection ? '<p class="muted">“' + esc(ns.reflection) + '”</p>' : '');
       } else {
-        h += '<button type="button" class="btn share-vid" data-act="share-video"><svg class="i"><use href="#i-eye"/></svg> Watch: how to share and turn in</button><form data-form="submit" data-node="' + id + '"><label class="link-box">Link to your Scratch project ' + (S.cls.requireLink ? '' : '<span class="muted">(optional — or show your teacher)</span>') + '<input name="link" type="url" placeholder="https://scratch.mit.edu/projects/…" value="' + esc(ns.link || '') + '"></label>' +
+        h += '<button type="button" class="btn share-vid" data-act="share-video"><svg class="i"><use href="#i-eye"/></svg> Watch the video: how to share and turn in</button><form data-form="submit" data-node="' + id + '"><label class="link-box">Link to your Scratch project ' + (S.cls.requireLink ? '' : '<span class="muted">(optional — or show your teacher)</span>') + '<input name="link" type="url" placeholder="https://scratch.mit.edu/projects/…" value="' + esc(ns.link || '') + '"></label>' +
           '<label>Reflection: What was tricky? What are you proud of?<textarea name="reflection" rows="3" maxlength="600">' + esc(ns.reflection || '') + '</textarea></label>' +
           '<button class="btn primary big"' + (ready ? '' : ' disabled') + '>' + (status === 'returned' ? 'Turn in again' : 'Turn in quest') + ' <svg class="i"><use href="#i-check"/></svg></button>' +
           (ready ? '' : '<p class="muted small">Check off every step and answer the Quick Check first.</p>') + '</form>';
@@ -808,7 +808,7 @@
   function shareHow() {
     var bar = function (inner) { return '<div class="sh-bar"><i class="sh-logo"></i>' + inner + '</div>'; };
     var step = function (n, t, pic, note) { return '<li><div class="sh-n">' + n + '</div><div class="sh-pic" aria-hidden="true">' + pic + '</div><b class="say">' + t + '</b><span class="say">' + note + '</span></li>'; };
-    return '<button type="button" class="btn share-vid" data-act="share-video"><svg class="i"><use href="#i-eye"/></svg> Watch: how to share and turn in <small>(video from your teacher)</small></button><ol class="share-how">' +
+    return '<button type="button" class="btn share-vid" data-act="share-video"><svg class="i"><use href="#i-eye"/></svg> Watch the video: how to share and turn in <small>(video from your teacher)</small></button><ol class="share-how">' +
       step(1, 'Name it', bar('<i class="sh-title hot">My Project</i><i class="sh-share">Share</i>'), 'Click the name box at the top of Scratch. Type a name.') +
       step(2, 'Click Share', bar('<i class="sh-title">My Project</i><i class="sh-share hot">Share</i>'), 'Click the orange Share button at the top.') +
       step(3, 'Copy Link', '<div class="sh-page"><i class="sh-stage"></i><i class="sh-copy hot">Copy Link</i></div>', 'Click See Project Page. Then click Copy Link under the project.') +
