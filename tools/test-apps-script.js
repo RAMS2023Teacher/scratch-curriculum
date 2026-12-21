@@ -1027,6 +1027,34 @@ test('term for letter grades: one for all classes, kept on the server, teacher o
   assert.ok(!b.term && !b.settings.term, 'students never get it');
   assert.ok(!as(T, 'bootstrap').settings.term);
 });
+test('email students with past-due quests: teacher only, previewed first, each student gets only their own list', () => {
+  assert.throws(() => as('maya.lopez@school.org', 'classroomMail', { classId }), /Teachers only/);
+  const cls = () => as(T, 'teacherData').classes.find(c => c.id === classId);
+  const dueTiers = Object.keys(cls().posted).filter(t => cls().posted[t].due);
+  // nothing is past due yet (Classroom only takes dates from today on): nobody is listed, nothing is sent
+  as(T, 'classroomSetDue', { classId, tier: 1, due: new Date().toLocaleDateString('en-CA') });
+  as(T, 'classroomSetDue', { classId, tier: 2, due: new Date().toLocaleDateString('en-CA') });
+  let r = as(T, 'classroomMail', { classId });
+  assert.deepStrictEqual([r.students.length, r.sent, (created.mail || []).length], [0, 0, 0]);
+  // two days later
+  require('vm').runInContext('var __rn1 = Date.now, __D1 = Date; Date = class extends __D1 { constructor(...a) { if (a.length) super(...a); else super(__rn1() + 2 * 864e5); } static now() { return __rn1() + 2 * 864e5; } };', ctx);
+  r = as(T, 'classroomMail', { classId, preview: true });
+  assert.ok(r.students.length >= 1 && r.sent === 0 && !(created.mail || []).length, 'a preview sends nothing');
+  assert.ok(!r.students.some(s => s.email), 'the preview carries names, not addresses');
+  // Google's daily limit is too low: nothing is sent, and it says so
+  flags.mailLeft = 0;
+  r = as(T, 'classroomMail', { classId });
+  assert.ok(r.sent === 0 && /more emails today/.test(r.note) && !(created.mail || []).length);
+  flags.mailLeft = undefined;
+  r = as(T, 'classroomMail', { classId, note: 'See me at <b>WIN</b> block.' });
+  assert.strictEqual(r.sent, r.students.length); assert.strictEqual(created.mail.length, r.sent);
+  const m = created.mail[0];
+  assert.ok(/@school\.org$/.test(m.to) && /past due/.test(m.subject) && /was due/.test(m.body) && /exec/.test(m.body), m.body);
+  assert.ok(/From your teacher: See me at bWIN\/b block\./.test(m.body), 'the note is plain text');
+  assert.ok(created.mail.every(x => !created.mail.some(y => y !== x && x.body.includes(y.to))), 'no one else’s address');
+  assert.ok(cls().mailAt > 0, 'the class remembers when it last sent');
+  require('vm').runInContext('Date = __D1;', ctx);
+});
 test('delete class needs the class code, then removes its students everywhere', () => {
   const code = as(T, 'teacherData').classes.find(c => c.id === classId).code;
   assert.throws(() => as(T, 'deleteClass', { id: classId, confirm: 'nope' }), /class code/);

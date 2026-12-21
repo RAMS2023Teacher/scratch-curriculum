@@ -181,6 +181,7 @@ var SQ_API = (function () {
     courseInfo: function () { return { state: 'ACTIVE', name: 'Demo' }; },
     listCourseWork: function () { return Object.keys(DEMO_CW).filter(function (k) { return DEMO_CW[k]; }).map(function (k) { return { id: k, title: DEMO_CW[k].title || 'Quest', link: 'https://classroom.google.com/', cat: '' }; }); },
     gradeCategories: function () { return [{ id: 'cat1', name: 'Classwork' }]; },
+    sendMail: function () { }, mailLeft: function () { return 100; }, // the demo sends no email
     patchCourseWork: function (courseId, id, body, mask) {
       var w = DEMO_CW[id]; if (!w) throw new Error('GONE: this assignment was deleted in Classroom');
       if (mask.indexOf('maxPoints') >= 0) w.maxPoints = body.maxPoints;

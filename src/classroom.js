@@ -24,7 +24,7 @@ function SQ_CLASSROOM(store, gc) {
 
   // Classroom actions talk to Google for many seconds, so they run outside the line students save in.
   // When they finish, only the Classroom fields are written, onto a fresh copy of the class.
-  var GC_FIELDS = ['posted', 'topicId', 'topicName', 'gcTopic', 'gcUnit', 'gcWord', 'gcPoints', 'gcPointsProject', 'gcPublish', 'gcForks'];
+  var GC_FIELDS = ['posted', 'topicId', 'topicName', 'gcTopic', 'gcUnit', 'gcWord', 'gcPoints', 'gcPointsProject', 'gcPublish', 'gcForks', 'mailAt'];
   function commit(cls) {
     var put = function (fresh) { GC_FIELDS.forEach(function (k) { if (cls[k] === undefined) delete fresh[k]; else fresh[k] = cls[k]; }); };
     if (store.changeClass) store.changeClass(cls.id, put); else store.saveClass(cls);
@@ -564,6 +564,44 @@ function SQ_CLASSROOM(store, gc) {
       // Google can accept the request and still change nothing: count what really changed
       var left = catScan(cls, r.want).off.length;
       return { set: r.off.length - left, error: left ? 'Google accepted the request but did not change the category on ' + left + ' assignment' + (left === 1 ? '' : 's') + '.' : '' };
+    },
+
+    // Email students whose quests are past due and not turned in. One class per call, only when the teacher
+    // presses the button (never on a timer). Each student gets their own email listing only their own quests.
+    // preview: true sends nothing and returns who would get one.
+    classroomMail: function (user, args) {
+      requireTeacher(user);
+      var cls = findClass(args.classId);
+      if (!cls) err('Class not found.');
+      var today = isoToday(), posted = cls.posted || {}, list = [];
+      store.getStudents().forEach(function (s) {
+        if (s.classId !== cls.id || s.isTeacher) return;
+        var late = [];
+        for (var t = 1; t <= R.MAX_TIER; t++) {
+          var due = (posted[t] || {}).due;
+          if (!due || due >= today) continue;
+          // on a fork: the quest of the path this student is on
+          var best = null, bs = -1;
+          R.NODES.forEach(function (n) { if (n.tier !== t) return; var x = s.state.nodes[n.id], k = !x ? 0 : x.status === 'done' || x.status === 'submitted' ? 2 : 1; if (k > bs) { bs = k; best = n; } });
+          if (bs < 2) late.push({ t: t, title: bs ? SQ_LESSONS[best.id].title : tierTitle(t), due: due });
+        }
+        if (late.length) list.push({ email: s.email, name: s.name, late: late });
+      });
+      var out = { classId: cls.id, name: cls.name, students: list.map(function (x) { return { name: x.name, n: x.late.length }; }), sent: 0, failed: 0, lastAt: cls.mailAt || 0, note: '' };
+      if (args.preview || !list.length) return out;
+      var left = gc.mailLeft();
+      if (left < list.length) { out.note = 'Google lets this account send only ' + left + ' more email' + (left === 1 ? '' : 's') + ' today, and this class needs ' + list.length + '. Nothing was sent. Try again tomorrow.'; return out; }
+      var note = String(args.note == null ? '' : args.note).replace(/[<>]/g, '').trim().slice(0, 500), url = gc.appUrl(), word = cls.gcWord === undefined ? 'Quest' : cls.gcWord || 'Quest';
+      var day = function (x) { var d = x.split('-').map(Number); return ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d[1] - 1] + ' ' + d[2]; };
+      list.forEach(function (x) {
+        var n = x.late.length, body = 'Hi ' + String(x.name).split(' ')[0] + ',\n\nYou have ' + n + ' Scratch Quest ' + (n === 1 ? 'quest' : 'quests') + ' past due in ' + cls.name + ':\n\n' +
+          x.late.map(function (q) { return '  • ' + word + ' ' + q.t + ': ' + q.title + ' (was due ' + day(q.due) + ')'; }).join('\n') +
+          '\n\nFinish ' + (n === 1 ? 'it' : 'them') + ' and press "Turn it in" in Scratch Quest' + (url ? ':\n' + url : '.') + '\n\nIf you already showed your teacher, or you are stuck, just reply to this email or ask in class.' + (note ? '\n\nFrom your teacher: ' + note : '');
+        try { gc.sendMail(x.email, 'Scratch Quest: ' + n + ' ' + (n === 1 ? 'quest is' : 'quests are') + ' past due', body); out.sent++; }
+        catch (e) { out.failed++; out.note = String(e && e.message || e).slice(0, 200); }
+      });
+      if (out.sent) { cls.mailAt = now(); out.lastAt = cls.mailAt; commit(cls); }
+      return out;
     },
 
     // Forget the Classroom link (does not touch Classroom itself).

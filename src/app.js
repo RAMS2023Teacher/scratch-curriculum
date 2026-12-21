@@ -3137,6 +3137,10 @@
     h += '</div>';
     if (c && c.courseId && Object.keys(c.posted || {}).length) h += '<div class="card" id="gc-grades"><h2>3. Send grades to Classroom</h2>' + gcGradesBox(c) + '</div>';
     if (gcLinked().length) h += '<div class="card" id="gc-cats"><h2>4. Grade categories (for the PowerSchool export)</h2>' + catBox() + '</div>';
+    if (c) h += '<div class="card" id="ml-card"><h2><svg class="i"><use href="#i-send"/></svg> Email students with past-due quests</h2><p class="small">Each student who has a quest past its Classroom due date and not turned in gets their own email, from your school account, listing only their own quests and a link back here. You see who is on the list before anything is sent. Nothing is ever sent on a timer.</p>' +
+      '<label class="small">Add a note (optional) <input id="ml-note" maxlength="500" placeholder="e.g. Come see me during WIN block"></label>' +
+      '<div class="row"><button class="btn primary" data-act="ml-go" data-class="' + c.id + '">Email ' + esc(c.name) + '…</button>' + (Object.keys(liveClassIds()).length > 1 ? '<button class="btn" data-act="ml-go">Email all classes…</button>' : '') + '</div>' +
+      (c.mailAt ? '<p class="small muted">Last sent to this class ' + new Date(c.mailAt).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + '.</p>' : '') + '</div>';
     if (c) h += '<div class="card" id="lg-card"><h2><svg class="i"><use href="#i-lock"/></svg> Letter grades <span class="muted small">only you see this</span></h2>' + letterBox(c) + '</div>';
     return h;
   }
@@ -3828,6 +3832,30 @@
     if (act === 'gc-import') {
       t.disabled = true;
       gcImport(t.getAttribute('data-course'), '', t.getAttribute('data-style'));
+      return;
+    }
+    if (act === 'ml-go' || act === 'ml-send') {
+      // one class after another: first a preview (nothing sent), then the same list is sent
+      var mSend = act === 'ml-send', mIds = mSend ? S.ml.ids : (t.getAttribute('data-class') ? [t.getAttribute('data-class')] : Object.keys(liveClassIds())), mOut = [], mi = 0;
+      var mNote = mSend ? S.ml.note : ((document.getElementById('ml-note') || {}).value || '');
+      t.disabled = true; t.innerHTML = '<span class="spinner sm"></span> ' + (mSend ? 'Sending…' : 'Checking…');
+      var mNext = function () {
+        if (mi >= mIds.length) return Promise.resolve();
+        return API.call('classroomMail', { classId: mIds[mi++], preview: !mSend, note: mNote }).then(function (r) { mOut.push(r); }, function (e) { mOut.push({ name: '', students: [], sent: 0, failed: 0, note: String(e && e.message || e) }); }).then(mNext);
+      };
+      mNext().then(function () {
+        var tot = mOut.reduce(function (n, r) { return n + (mSend ? r.sent : r.students.length); }, 0), day = new Date().toDateString();
+        var rows = mOut.map(function (r) {
+          return '<div class="cat-cls"><b>' + esc(r.name) + '</b> ' + (mSend ? r.sent + ' sent' + (r.failed ? ', ' + r.failed + ' failed' : '') : r.students.length ? '<span class="small">' + r.students.map(function (x) { return esc(x.name) + ' (' + x.n + ')'; }).join(', ') + '</span>' : '<span class="muted small">nobody is past due</span>') +
+            (!mSend && r.lastAt && new Date(r.lastAt).toDateString() === day ? ' <span class="gc-note small">already emailed today</span>' : '') + (r.note ? '<div class="small gc-note">' + esc(r.note) + '</div>' : '') + '</div>';
+        }).join('');
+        closeModal();
+        if (mSend) { modal('<h2>' + tot + ' email' + (tot === 1 ? '' : 's') + ' sent</h2>' + rows + '<div class="row"><button class="btn primary" data-act="close-modal">OK</button></div>'); loadTeacher(); return; }
+        S.ml = { ids: mIds, note: mNote };
+        modal('<h2>Email ' + tot + ' student' + (tot === 1 ? '' : 's') + '?</h2><p class="small muted">The number is how many quests are past due. Close this if your screen is being projected.</p>' + rows + (mNote ? '<p class="small"><b>Your note:</b> ' + esc(mNote) + '</p>' : '') +
+          '<div class="row">' + (tot ? '<button class="btn primary" data-act="ml-send">Send ' + tot + ' email' + (tot === 1 ? '' : 's') + '</button>' : '') + '<button class="btn ghost" data-act="close-modal">Cancel</button></div>', 'wide');
+        t.disabled = false; t.textContent = t.getAttribute('data-class') ? 'Email this class…' : 'Email all classes…';
+      });
       return;
     }
     if (act === 'lg-toggle') { S.lgOpen = !S.lgOpen; var yl = window.scrollY; render(); window.scrollTo(0, yl); return; }

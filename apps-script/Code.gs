@@ -73,7 +73,8 @@ function setup() {
 }
 
 var CLASSROOM_ACTIONS_ = { classroomCourses: 1, classroomImport: 1, classroomPost: 1, classroomUnlink: 1, classroomRestore: 1, classroomGrades: 1, classroomPrefs: 1, classroomCheck: 1, classroomSetDue: 1, classroomUpdate: 1, classroomReplace: 1, classroomCats: 1, classroomCatTry: 1 };
-var NO_LOCK_ = { classroomCats: 1, classroomCatTry: 1, translate: 1, reportBug: 1, askHelp: 0, classroomGrades: 1, classroomPost: 1, classroomUpdate: 1, classroomReplace: 1, classroomCheck: 1, classroomSetDue: 1, classroomPrefs: 1 };
+CLASSROOM_ACTIONS_.classroomMail = 1;
+var NO_LOCK_ = { classroomMail: 1, classroomCats: 1, classroomCatTry: 1, translate: 1, reportBug: 1, askHelp: 0, classroomGrades: 1, classroomPost: 1, classroomUpdate: 1, classroomReplace: 1, classroomCheck: 1, classroomSetDue: 1, classroomPrefs: 1 };
 var READ_ONLY_ = { classroomCats: 1, bootstrap: 1, classView: 1, teacherData: 1, classroomCourses: 1, lessons: 1, classScreen: 1, arcade: 1, arcadeBoardFor: 1, assessGet: 1, assessKey: 1, myReviews: 1, myHelp: 1, crewInfo: 1, helpList: 1, bugList: 1, pendingReviews: 1 };
 
 /** Single entry point used by the web page: google.script.run.api(action, args). */
@@ -219,6 +220,9 @@ function classroomAdapter_() {
           .map(function (w) { return { id: w.id, title: w.title || '', link: w.alternateLink || '', cat: w.gradeCategory ? w.gradeCategory.name || '' : '' }; });
       });
     },
+    // email from the teacher's own account (the script runs as the teacher), so replies come back to the teacher
+    sendMail: function (to, subject, body) { MailApp.sendEmail(to, subject, body, { name: 'Scratch Quest' }); },
+    mailLeft: function () { return MailApp.getRemainingDailyQuota(); },
     gradeCategories: function (courseId) {
       return call(function () {
         var g = Classroom.Courses.get(courseId).gradebookSettings || {};

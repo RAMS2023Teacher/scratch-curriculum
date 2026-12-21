@@ -81,7 +81,7 @@ function SQ_SERVICE(store) {
   function teacherClass(c) {
     var o = publicClass(c);
     o.courseId = c.courseId || null; o.courseName = c.courseName || ''; o.courseLink = c.courseLink || '';
-    o.posted = c.posted || {}; o.gcForks = c.gcForks !== false; o.gcTopic = c.gcTopic || 'Scratch Quest'; o.gcUnit = c.gcUnit || ''; o.gcWord = c.gcWord === undefined ? 'Quest' : c.gcWord; o.gcPoints = c.gcPoints === undefined || c.gcPoints === '' ? R.POINTS.lesson : c.gcPoints; o.gcPointsProject = c.gcPointsProject === undefined ? R.POINTS.project : c.gcPointsProject; o.gcPublish = !!c.gcPublish; o.nameStyle = c.nameStyle || 'initial'; o.syncedAt = c.syncedAt || null;
+    o.posted = c.posted || {}; o.gcForks = c.gcForks !== false; o.mailAt = c.mailAt || 0; o.gcTopic = c.gcTopic || 'Scratch Quest'; o.gcUnit = c.gcUnit || ''; o.gcWord = c.gcWord === undefined ? 'Quest' : c.gcWord; o.gcPoints = c.gcPoints === undefined || c.gcPoints === '' ? R.POINTS.lesson : c.gcPoints; o.gcPointsProject = c.gcPointsProject === undefined ? R.POINTS.project : c.gcPointsProject; o.gcPublish = !!c.gcPublish; o.nameStyle = c.nameStyle || 'initial'; o.syncedAt = c.syncedAt || null;
     return o;
   }
   function selfView(st) {

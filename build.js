@@ -102,7 +102,8 @@ fs.writeFileSync(path.join(gas, 'appsscript.json'), JSON.stringify({
     'https://www.googleapis.com/auth/classroom.rosters.readonly',  // read class rosters
     'https://www.googleapis.com/auth/classroom.profile.emails',    // students' school emails (to match sign-ins)
     'https://www.googleapis.com/auth/classroom.topics',            // create the "Scratch Quest" topic
-    'https://www.googleapis.com/auth/classroom.coursework.students' // post quests as assignments
+    'https://www.googleapis.com/auth/classroom.coursework.students', // post quests as assignments
+    'https://www.googleapis.com/auth/script.send_mail'             // email students about past-due quests, when you press the button
   ],
   webapp: { executeAs: 'USER_DEPLOYING', access: 'DOMAIN' }
 }, null, 2));

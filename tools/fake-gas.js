@@ -72,6 +72,7 @@ const ctx = {
   PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = String(v); }, deleteProperty: k => { delete props[k]; }, getProperties: () => Object.assign({}, props) }) },
   Session: { getActiveUser: () => ({ getEmail: () => currentEmail }), getEffectiveUser: () => ({ getEmail: () => OWNER }) },
   LockService: { getScriptLock: () => ({ waitLock: () => {}, tryLock: () => true, releaseLock: () => {} }) },
+  MailApp: { sendEmail: (to, subject, body, o) => { if (flags.mailFail === to) throw new Error('Invalid email'); created.mail = created.mail || []; created.mail.push({ to, subject, body, o }); }, getRemainingDailyQuota: () => flags.mailLeft === undefined ? 100 : flags.mailLeft },
   ScriptApp: { getService: () => ({ getUrl: () => 'https://script.google.com/a/macros/school.org/s/ABC/exec' }) },
   HtmlService: { createHtmlOutputFromFile: () => { const o = { setTitle: () => o, addMetaTag: () => o, setFaviconUrl: () => o }; return o; } },
   Classroom: {
