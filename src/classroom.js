@@ -36,7 +36,9 @@ function SQ_CLASSROOM(store, gc) {
     x = String(x || '');
     if (!x) return null;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(x)) err('That date doesn’t look right.');
-    if (x < isoToday()) err('Classroom only takes due dates from today on. Pick today or a later day.');
+    // Classroom refuses a date before today, so a past date is kept in Scratch Quest only (past: true):
+    // students still see it and it still counts as past due here; the Classroom assignment has no date.
+    if (x < isoToday()) return { text: x, past: true };
     var d = x.split('-').map(Number), at = new Date(d[0], d[1] - 1, d[2], 23, 59);
     return { text: x, dueDate: { year: at.getUTCFullYear(), month: at.getUTCMonth() + 1, day: at.getUTCDate() }, dueTime: { hours: at.getUTCHours(), minutes: at.getUTCMinutes() } };
   }
@@ -216,14 +218,14 @@ function SQ_CLASSROOM(store, gc) {
       var p = (cls.posted || {})[args.tier];
       if (!p) err('Post this quest first.');
       var x = String(args.due || ''), due = dueParts(x);
-      try { gc.patchCourseWork(cls.courseId, p.id, due ? { dueDate: due.dueDate, dueTime: due.dueTime } : {}, ['dueDate', 'dueTime']); }
+      try { gc.patchCourseWork(cls.courseId, p.id, due && !due.past ? { dueDate: due.dueDate, dueTime: due.dueTime } : {}, ['dueDate', 'dueTime']); }
       catch (e) {
         if (/^GONE/.test(e.message)) { mates(cls, args.tier).forEach(function (m) { delete cls.posted[m]; }); commit(cls); }
         err(gcFail(e, 'Quest ' + args.tier).replace(/^Quest \d+: /, ''));
       }
-      mates(cls, args.tier).forEach(function (m) { cls.posted[m].due = x; });
+      mates(cls, args.tier).forEach(function (m) { cls.posted[m].due = x; cls.posted[m].dueApp = !!(due && due.past); });
       commit(cls);
-      return { tier: Number(args.tier), due: x, posted: cls.posted };
+      return { tier: Number(args.tier), due: x, appOnly: !!(due && due.past), posted: cls.posted };
     },
 
     // Change assignments already posted: rename them with the current label and unit number, file them under
@@ -263,8 +265,8 @@ function SQ_CLASSROOM(store, gc) {
         if (dts.length) {
           var due, dv = dts.map(function (m) { return args.dues[m]; }).sort().pop();
           try { due = dueParts(dv); } catch (e) { out.failed.push(Q + ': ' + e.message); return; }
-          if (due) { body.dueDate = due.dueDate; body.dueTime = due.dueTime; }
-          mask.push('dueDate', 'dueTime'); keep.due = due ? due.text : '';
+          if (due && !due.past) { body.dueDate = due.dueDate; body.dueTime = due.dueTime; }
+          mask.push('dueDate', 'dueTime'); keep.due = due ? due.text : ''; keep.dueApp = !!(due && due.past);
         }
         if (!mask.length) { out.failed.push(Q + ': nothing to change.'); return; }
         try {
@@ -320,10 +322,11 @@ function SQ_CLASSROOM(store, gc) {
         var p = cls.posted[t], ms = mates(cls, t), w = gc.getCourseWork(cls.courseId, p.id);
         if (!w) { ms.forEach(function (m) { gone.push(m); delete cls.posted[m]; }); return; }
         var was = p.fork ? (p.total || 0) : (p.points || 0), pts = w.maxPoints || 0;
-        if (w.state !== p.state || pts !== was || (w.due || '') !== (p.due || '')) changed++;
+        var wd = w.due || (p.dueApp ? p.due : '');
+        if (w.state !== p.state || pts !== was || wd !== (p.due || '')) changed++;
         ms.forEach(function (m) {
           var e = cls.posted[m];
-          e.state = w.state; e.due = w.due || '';
+          e.state = w.state; e.due = wd; if (w.due) e.dueApp = false;
           if (w.video !== undefined) e.vid = !!w.video; // a video you attached in Classroom yourself counts
           if (e.fork) { if (pts !== was) e.points = was ? half(e.points / was * pts) : half(pts / ms.length); e.total = pts; } else e.points = pts;
           if (w.link) e.link = w.link;
@@ -529,14 +532,15 @@ function SQ_CLASSROOM(store, gc) {
         // a fork is due when its last quest is due
         try { due = fk ? dueParts(fk.map(function (m) { return (args.dues && args.dues[m]) || ''; }).sort().pop() || args.due) : dueFor(t); }
         catch (e) { results.push({ tier: t, failed: true, error: Q + ': ' + e.message }); return; }
-        if (due) { cw.dueDate = due.dueDate; cw.dueTime = due.dueTime; }
+        if (due && !due.past) { cw.dueDate = due.dueDate; cw.dueTime = due.dueTime; }
+        var dApp = !!(due && due.past);
         var made;
         try { made = gc.createCourseWork(cls.courseId, cw); }
         catch (e) { results.push({ tier: t, failed: true, error: courseWhy === undefined ? (courseWhy = courseProblem(cls)) || gcFail(e, Q) : courseWhy || gcFail(e, Q) }); return; }
         if (catId) { if (made.cat === catId) catOut.set++; else catOut.ignored++; }
-        if (fk) fk.forEach(function (m) { cls.posted[m] = { id: made.id, link: made.link || '', state: state, at: now(), points: tierPoints(m), total: pts, fork: fk, due: due ? due.text : '', vid: vids.length > 0 }; });
-        else cls.posted[t] = { id: made.id, link: made.link || '', state: state, at: now(), points: pts, due: due ? due.text : '', vid: vids.length > 0 };
-        results.push({ tier: t, fork: fk, posted: true, link: made.link || '' });
+        if (fk) fk.forEach(function (m) { cls.posted[m] = { id: made.id, link: made.link || '', state: state, at: now(), points: tierPoints(m), total: pts, fork: fk, due: due ? due.text : '', dueApp: dApp, vid: vids.length > 0 }; });
+        else cls.posted[t] = { id: made.id, link: made.link || '', state: state, at: now(), points: pts, due: due ? due.text : '', dueApp: dApp, vid: vids.length > 0 };
+        results.push({ tier: t, fork: fk, pastDue: dApp, posted: true, link: made.link || '' });
       });
       commit(cls);
       return { results: results, posted: cls.posted, topic: topic, cat: catOut };

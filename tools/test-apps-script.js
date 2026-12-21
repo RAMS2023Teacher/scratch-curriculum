@@ -201,10 +201,21 @@ test('a posted quest’s due date can be changed or removed', () => {
   flags.foreignWork = false;
 });
 test('posted quests can be renamed, moved to a unit, re-pointed, re-dated, or replaced', () => {
-  // a past due date is caught before Google sees it
-  assert.throws(() => as(T, 'classroomSetDue', { classId, tier: 3, due: '2020-01-01' }), /from today on/);
+  // a due date that has already passed: Classroom would refuse it, so the quest is posted without a date there
+  // and the date is kept in Scratch Quest (students still see it; it still counts as past due here)
   let r = as(T, 'classroomPost', { classId, tiers: [9], due: '2020-01-01' });
-  assert.ok(r.results[0].failed && /from today on/.test(r.results[0].error), 'a past date skips that quest with a message');
+  assert.ok(r.results[0].posted && r.results[0].pastDue, JSON.stringify(r.results));
+  const w9 = created.coursework[created.coursework.length - 1];
+  assert.ok(!w9.dueDate, 'no date goes to Classroom');
+  const p9 = () => as(T, 'teacherData').classes.find(c => c.id === classId).posted[9];
+  assert.deepStrictEqual([p9().due, p9().dueApp], ['2020-01-01', true]);
+  assert.strictEqual(as('maya.lopez@school.org', 'bootstrap').cls.due[9], '2020-01-01');
+  // Check Classroom does not wipe it; a real date set in Classroom wins
+  as(T, 'classroomCheck', { classId }); assert.strictEqual(p9().due, '2020-01-01');
+  assert.ok(as(T, 'classroomSetDue', { classId, tier: 9, due: '2020-02-02' }).appOnly); assert.strictEqual(p9().due, '2020-02-02');
+  as(T, 'classroomSetDue', { classId, tier: 9, due: '2031-03-03' }); assert.ok(w9.dueDate && !p9().dueApp);
+  as(T, 'classroomSetDue', { classId, tier: 9, due: '' }); assert.strictEqual(p9().due, '');
+  created.coursework.splice(created.coursework.indexOf(w9), 1); as(T, 'classroomCheck', { classId }); assert.ok(!p9(), '(deleted again, so the tests below start as before)');
   // rename with a new label and unit number, file under a new topic, new points and dates
   const posted = as(T, 'teacherData').classes.find(c => c.id === classId).posted;
   const id1 = posted[1].id, id3 = posted[3].id;
