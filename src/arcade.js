@@ -16,8 +16,9 @@ var SQ_ARCADE = (function () {
   ];
   var POWER = {};
   POWERUPS.forEach(function (p) { POWER[p.id] = p; });
+  // coolMin: minutes a student waits after a pass ends before using another ticket (0 = no wait).
   // questsPerTicket: finished quests needed for each free ticket. ticketPrice 0 = tickets can't be bought.
-  var DEFAULTS = { mode: 'off', closes: 0, passMin: 5, ticketPrice: 100, questsPerTicket: 2, season: 1 };
+  var DEFAULTS = { mode: 'off', closes: 0, passMin: 5, coolMin: 10, ticketPrice: 100, questsPerTicket: 2, season: 1 };
   // Rewards. Coins per run: 1 for every 100 points (up to RUN_COINS a run and DAY_COINS a day).
   var RUN_COINS = 25, DAY_COINS = 100;
   // One-time score goals: [score, coin prize]

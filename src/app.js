@@ -1709,11 +1709,13 @@
     return m;
   }
   function arcCanPlay() { var m = arcLive(); return m === 'free' || (m === 'earned' && S.arc.me.until > arcNow()); }
+  function arcWait() { return arcLive() === 'earned' ? Math.max(0, (S.arc.me.next || 0) - arcNow()) : 0; } // time left before another ticket can be used
   function arcStatusChip() {
     var a = S.arc, m = arcLive();
     if (m === 'off') return '<span class="arc-chip off"><svg class="i"><use href="#i-lock"/></svg> Locked</span>';
     if (m === 'free') return '<span class="arc-chip free"><svg class="i"><use href="#i-unlock"/></svg> Free play · closes in <b id="arc-clock">' + arcLeft(a.info.closes - arcNow()) + '</b></span>';
     if (a.me.until > arcNow()) return '<span class="arc-chip pass"><svg class="i"><use href="#i-clock"/></svg> Your pass: <b id="arc-clock">' + arcLeft(a.me.until - arcNow()) + '</b> left</span>';
+    if (arcWait()) return '<span class="arc-chip off"><svg class="i"><use href="#i-clock"/></svg> On a break</span>';
     return '<span class="arc-chip open"><svg class="i"><use href="#i-unlock"/></svg> Open · use a ticket to play</span>';
   }
   // The two games are separate files in the Apps Script version (to keep the app small): fetch them the
@@ -1755,7 +1757,7 @@
     // shop
     if (shop) {
       h += '<section class="card arc-shop"><div class="row between"><h2><svg class="i"><use href="#i-zap"/></svg> Power-up shop</h2><span class="muted small">Each power-up works for one run. Bring up to ' + AR.MAX_POWER + '.</span></div><div class="pu-grid">';
-      h += '<div class="pu-card ticket">' + puIcon('ticket') + '<b>Arcade ticket</b><p>' + a.info.passMin + ' minutes of play. ' + arcTicketRule() + '</p>' +
+      h += '<div class="pu-card ticket">' + puIcon('ticket') + '<b>Arcade ticket</b><p>' + a.info.passMin + ' minutes of play' + (a.info.coolMin ? ', then a ' + a.info.coolMin + '-minute break' : '') + '. ' + arcTicketRule() + '</p>' +
         '<div class="pu-foot"><span class="small">You have ' + me.tickets + '</span>' + (a.info.ticketPrice ? '' : '<span class="small muted">Earn only</span>') + '<button' + (a.info.ticketPrice ? '' : ' hidden') + ' class="btn small' + (p.coins >= a.info.ticketPrice ? ' primary' : ' locked" aria-disabled="true" data-why="You need ' + (a.info.ticketPrice - p.coins) + ' more coins. Earn coins by finishing steps and quests.') + '" data-act="arc-buy" data-item="ticket">' + coinTag(a.info.ticketPrice) + '</button></div></div>';
       AR.POWERUPS.forEach(function (u) {
         if (G === 'kart' && AR.KART_POWER.indexOf(u.id) < 0) return;
@@ -1799,6 +1801,7 @@
     var a = S.arc, me = a.me, m = arcLive();
     if (m === 'off') return '<div class="arc-lock"><svg class="i big-ico"><use href="#i-lock"/></svg><h2>The arcade is locked</h2><p>Your teacher opens it during class. Until then, finish quests to earn tickets' + (shopOn() ? ' and save coins for power-ups' : '') + '.</p><a class="btn primary" href="#/map">Back to my quests</a></div>';
     if (!arcCanPlay()) {
+      if (arcWait()) return '<div class="arc-lock"><svg class="i big-ico"><use href="#i-clock"/></svg><h2>Time for a break</h2><p>You can use another ticket in <b id="arc-wait">' + arcLeft(arcWait()) + '</b></p><a class="btn primary" href="#/map">Back to my quests</a></div>';
       return '<div class="arc-lock open"><svg class="i big-ico"><use href="#i-gamepad"/></svg><h2>The arcade is open!</h2><p>Use a ticket to play for <b>' + a.info.passMin + ' minutes</b>.</p>' +
         (me.tickets ? '<button class="btn primary big" data-act="arc-pass">Use a ticket · play ' + a.info.passMin + ' min</button>' : '<p class="muted">You have no tickets yet. ' + arcTicketRule() + (shopOn() && a.info.ticketPrice ? ' You can also buy one below.' : '') + '</p>') + '</div>';
     }
@@ -1825,6 +1828,9 @@
     var playable = arcCanPlay();
     if (S.arcWasPlayable && !playable) { S.arcWasPlayable = false; arcPaint(); }
     S.arcWasPlayable = playable;
+    var wait = arcWait(), w = document.getElementById('arc-wait');
+    if (w && wait) w.textContent = arcLeft(wait);
+    else if (w) arcPaint(); // the wait is over: show the ticket button
     S.arcPoll = (S.arcPoll || 0) + 1;
     if (S.arcPoll % 45 === 0 && !document.hidden) loadArcade(); // notice when the teacher opens or locks the arcade
   }
@@ -1875,6 +1881,7 @@
       }).join('') + '</div>' +
       '<form class="row arc-set" data-form="arc-set" data-id="' + c.id + '"><label>Open for <select name="minutes" id="arc-min-' + c.id + '">' + [15, 30, 45, 60, 90].map(function (n) { return '<option value="' + n + '"' + (n === (S.arcMin || 45) ? ' selected' : '') + '>' + n + ' min</option>'; }).join('') + '</select></label>' +
       '<label>Pass length <select name="passMin">' + [3, 5, 10, 15].map(function (n) { return '<option value="' + n + '"' + (n === a.passMin ? ' selected' : '') + '>' + n + ' min</option>'; }).join('') + '</select></label>' +
+      '<label>Wait between tickets <select name="coolMin">' + [0, 5, 10, 15, 20, 30].map(function (n) { return '<option value="' + n + '"' + (n === a.coolMin ? ' selected' : '') + '>' + (n ? n + ' min' : 'None') + '</option>'; }).join('') + '</select></label>' +
       '<label>Quests per ticket <select name="questsPerTicket">' + [1, 2, 3, 4, 5].map(function (n) { return '<option value="' + n + '"' + (n === (a.questsPerTicket || 2) ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></label>' +
       '<label>Ticket price (0 = can’t buy) <input type="number" name="ticketPrice" min="0" max="1000" step="10" value="' + a.ticketPrice + '" class="tiny-input"></label><button class="btn small">Save</button></form>' +
       '<p class="muted small">It locks itself when the time runs out, so it never stays open after class. Locking ends everyone’s passes right away (a game in progress can finish). Students earn a ticket for every ' + (a.questsPerTicket || 2) + ' finished quest' + ((a.questsPerTicket || 2) === 1 ? '' : 's') + '. Games earn coins (1 per 100 points, up to ' + AR.RUN_COINS + ' a game and ' + AR.DAY_COINS + ' a day), score goals pay one-time prizes, and starting a new round gives the top 3 ' + AR.ROUND_PRIZES.join(', ') + ' coins.</p>';
@@ -4219,7 +4226,7 @@
       render(); gcDoneNote(f.getAttribute('data-node'));
     });
     else if (kind === 'create-class') p = call('createClass', v).then(function (res) { return loadTeacher().then(function () { S.tClass = res.cls.id; toast('Class created! Code: <b>' + esc(res.cls.code) + '</b>'); go('#/t/dash'); }); });
-    else if (kind === 'arc-set') { var aid = f.getAttribute('data-id'); S.arcMin = +v.minutes; p = bgSave(call('setArcade', { classId: aid, passMin: +v.passMin, ticketPrice: +v.ticketPrice, questsPerTicket: +v.questsPerTicket }), 'Arcade settings saved'); }
+    else if (kind === 'arc-set') { var aid = f.getAttribute('data-id'); S.arcMin = +v.minutes; p = bgSave(call('setArcade', { classId: aid, passMin: +v.passMin, coolMin: +v.coolMin, ticketPrice: +v.ticketPrice, questsPerTicket: +v.questsPerTicket }), 'Arcade settings saved'); }
     else if (kind === 'class-set') {
       var patch = { name: v.name, openThrough: +v.openThrough, classGoal: +v.classGoal, requireApproval: !!v.requireApproval, requireLink: !!v.requireLink, showLeaderboard: !!v.showLeaderboard, archived: !!v.archived, sounds: !!v.sounds, shop: !!v.shop, stepSec: +v.stepSec, quizWait: +v.quizWait, nudgeSec: +v.nudgeSec, inOrder: !!v.inOrder, moveOn: !!v.moveOn, stepCheck: !!v.stepCheck, testOut: !!v.testOut, wizards: !!v.wizards };
       p = bgSave(call('updateClass', { id: f.getAttribute('data-id'), patch: patch }), '<svg class="i"><use href="#i-check-circle"/></svg> Saved');

@@ -52,12 +52,12 @@ function SQ_SERVICE(store) {
   // What students may know about the arcade: its live mode, closing time and pass rules
   function arcadeInfo(c) {
     var cfg = AR.config(c), mode = AR.liveMode(cfg, now());
-    return { mode: mode, closes: mode === 'off' ? 0 : cfg.closes, passMin: cfg.passMin, ticketPrice: cfg.ticketPrice, questsPerTicket: cfg.questsPerTicket, season: cfg.season };
+    return { mode: mode, closes: mode === 'off' ? 0 : cfg.closes, passMin: cfg.passMin, coolMin: cfg.coolMin, ticketPrice: cfg.ticketPrice, questsPerTicket: cfg.questsPerTicket, season: cfg.season };
   }
   function arcadeStatus(st) {
     var a = AR.stateOf(st.state), p = R.profile(st.state), info = arcadeInfo(findClass(st.classId) || {});
     var t = now();
-    return { kart: { owned: a.kart.owned, active: a.kart.active, best: a.kart.season === info.season ? a.kart.best : 0, allBest: a.kart.allBest }, tickets: AR.tickets(a, p.doneCount, info.questsPerTicket), toNext: info.questsPerTicket - (p.doneCount % info.questsPerTicket), goals: a.goals, until: a.until > t ? a.until : 0, inv: a.inv, coins: p.coins,
+    return { kart: { owned: a.kart.owned, active: a.kart.active, best: a.kart.season === info.season ? a.kart.best : 0, allBest: a.kart.allBest }, tickets: AR.tickets(a, p.doneCount, info.questsPerTicket), toNext: info.questsPerTicket - (p.doneCount % info.questsPerTicket), goals: a.goals, until: a.until > t ? a.until : 0, next: a.until ? a.until + info.coolMin * 60e3 : 0, inv: a.inv, coins: p.coins,
       best: a.season === info.season ? a.best : 0, allBest: a.allBest, plays: a.plays, running: !!(a.run && t - a.run.t < AR.RUN_MAX_MS) };
   }
   // Top scores this season (only students; positive information only)
@@ -703,6 +703,9 @@ function SQ_SERVICE(store) {
       if (info.mode === 'off') err('The arcade is locked right now.');
       if (info.mode === 'free') err('It is free play right now. No ticket needed!');
       if (a.until > now()) err('Your pass is already running.');
+      // a.until keeps the time the last pass ended, so the wait starts there
+      var wait = a.until ? a.until + info.coolMin * 60e3 - now() : 0;
+      if (wait > 0) err('Take a break first. You can use another ticket in ' + Math.ceil(wait / 60e3) + ' min.');
       if (AR.tickets(a, p.doneCount, info.questsPerTicket) < 1) err('You need a ticket. Finish quests to earn one!');
       a.used += 1;
       a.until = now() + info.passMin * 60e3;
@@ -801,6 +804,7 @@ function SQ_SERVICE(store) {
         cfg.closes = cfg.mode === 'off' ? 0 : now() + mins * 60e3;
       }
       if (args.passMin !== undefined) cfg.passMin = Math.max(1, Math.min(30, Number(args.passMin) || 5));
+      if (args.coolMin !== undefined) cfg.coolMin = Math.max(0, Math.min(60, Number(args.coolMin) || 0));
       if (args.ticketPrice !== undefined) cfg.ticketPrice = Math.max(0, Math.min(1000, Number(args.ticketPrice) || 0));
       if (args.questsPerTicket !== undefined) cfg.questsPerTicket = Math.max(1, Math.min(5, Math.round(Number(args.questsPerTicket)) || 1));
       var winners = [];
@@ -817,7 +821,7 @@ function SQ_SERVICE(store) {
       store.saveClass(c);
       // Locking ends everyone's passes right away
       if (cfg.mode === 'off') store.getStudents().forEach(function (s) {
-        if (s.classId === c.id && s.state.arcade && s.state.arcade.until > now()) { s.state.arcade.until = 0; store.saveStudent(s); }
+        if (s.classId === c.id && s.state.arcade && s.state.arcade.until > now()) { s.state.arcade.until = now(); store.saveStudent(s); }
       });
       return { cls: teacherClass(c), board: arcadeBoard(c.id, cfg.season, 'rush'), kartBoard: arcadeBoard(c.id, cfg.season, 'kart'), winners: winners };
     },
