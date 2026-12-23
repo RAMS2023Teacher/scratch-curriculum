@@ -17,16 +17,19 @@ const BUILD = new Date().toISOString().slice(0, 16);
 // The two arcade games also load on demand (only on the Arcade page), pinned to the commit that last changed
 // each file, so the copy a student gets always matches this build. Commit and push before deploying.
 const { execSync } = require('child_process');
-const pinned = (file) => {
+const pinnedRef = (file) => {
   let ref = 'main';
   try {
     if (execSync('git status --porcelain -- ' + file, { cwd: root }).toString().trim()) console.warn('WARNING: ' + file + ' has uncommitted changes; the Apps Script build points at main for it.');
     else ref = execSync('git log -1 --format=%H -- ' + file, { cwd: root }).toString().trim() || 'main';
   } catch (e) { }
-  return 'https://cdn.jsdelivr.net/gh/RAMS2023Teacher/scratch-curriculum@' + ref + '/' + file.replace(/\.js$/, '.min.js');
+  return 'https://cdn.jsdelivr.net/gh/RAMS2023Teacher/scratch-curriculum@' + ref + '/' + file;
 };
-const EXTRA_GAS = 'var SQ_BLOCKS_PT_URL = "https://cdn.jsdelivr.net/gh/RAMS2023Teacher/scratch-curriculum@main/src/blocks-pt-br.json";\nvar SQ_LAZY = ' + JSON.stringify([pinned('src/game.js'), pinned('src/kart.js')]) + ';';
-const EXTRA = 'var SQ_BUILD = ' + JSON.stringify(BUILD) + ';\nvar SQ_BLOCKS_PT = ' + JSON.stringify(JSON.parse(rd('src/blocks-pt-br.json'))) + ';';
+const pinned = (file) => pinnedRef(file).replace(/\.js$/, '.min.js');
+// Printable student checklists (teacher's Lessons page) are PDFs in the public repo, pinned the same way
+const SHEETS = 'var SQ_SHEETS_URL = ' + JSON.stringify(pinnedRef('handouts/checklists') + '/') + ';\n';
+const EXTRA_GAS = SHEETS + 'var SQ_BLOCKS_PT_URL = "https://cdn.jsdelivr.net/gh/RAMS2023Teacher/scratch-curriculum@main/src/blocks-pt-br.json";\nvar SQ_LAZY = ' + JSON.stringify([pinned('src/game.js'), pinned('src/kart.js')]) + ';';
+const EXTRA = SHEETS + 'var SQ_BUILD = ' + JSON.stringify(BUILD) + ';\nvar SQ_BLOCKS_PT = ' + JSON.stringify(JSON.parse(rd('src/blocks-pt-br.json'))) + ';';
 const shared = [lessonsJs, rd('src/rules.js'), rd('src/avatar.js'), rd('src/arcade.js'), rd('src/assess.js'), rd('src/service.js'), rd('src/classroom.js')].join('\n\n');
 // "Where to look" screenshots, embedded as data URIs (client only)
 const shotDir = path.join(root, 'shots');

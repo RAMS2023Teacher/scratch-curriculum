@@ -12407,8 +12407,9 @@ var SQ_ARCADE = (function () {
   ];
   var POWER = {};
   POWERUPS.forEach(function (p) { POWER[p.id] = p; });
+  // coolMin: minutes a student waits after a pass ends before using another ticket (0 = no wait).
   // questsPerTicket: finished quests needed for each free ticket. ticketPrice 0 = tickets can't be bought.
-  var DEFAULTS = { mode: 'off', closes: 0, passMin: 5, ticketPrice: 100, questsPerTicket: 2, season: 1 };
+  var DEFAULTS = { mode: 'off', closes: 0, passMin: 5, coolMin: 10, ticketPrice: 100, questsPerTicket: 2, season: 1 };
   // Rewards. Coins per run: 1 for every 100 points (up to RUN_COINS a run and DAY_COINS a day).
   var RUN_COINS = 25, DAY_COINS = 100;
   // One-time score goals: [score, coin prize]
@@ -12595,12 +12596,12 @@ function SQ_SERVICE(store) {
   // What students may know about the arcade: its live mode, closing time and pass rules
   function arcadeInfo(c) {
     var cfg = AR.config(c), mode = AR.liveMode(cfg, now());
-    return { mode: mode, closes: mode === 'off' ? 0 : cfg.closes, passMin: cfg.passMin, ticketPrice: cfg.ticketPrice, questsPerTicket: cfg.questsPerTicket, season: cfg.season };
+    return { mode: mode, closes: mode === 'off' ? 0 : cfg.closes, passMin: cfg.passMin, coolMin: cfg.coolMin, ticketPrice: cfg.ticketPrice, questsPerTicket: cfg.questsPerTicket, season: cfg.season };
   }
   function arcadeStatus(st) {
     var a = AR.stateOf(st.state), p = R.profile(st.state), info = arcadeInfo(findClass(st.classId) || {});
     var t = now();
-    return { kart: { owned: a.kart.owned, active: a.kart.active, best: a.kart.season === info.season ? a.kart.best : 0, allBest: a.kart.allBest }, tickets: AR.tickets(a, p.doneCount, info.questsPerTicket), toNext: info.questsPerTicket - (p.doneCount % info.questsPerTicket), goals: a.goals, until: a.until > t ? a.until : 0, inv: a.inv, coins: p.coins,
+    return { kart: { owned: a.kart.owned, active: a.kart.active, best: a.kart.season === info.season ? a.kart.best : 0, allBest: a.kart.allBest }, tickets: AR.tickets(a, p.doneCount, info.questsPerTicket), toNext: info.questsPerTicket - (p.doneCount % info.questsPerTicket), goals: a.goals, until: a.until > t ? a.until : 0, next: a.until ? a.until + info.coolMin * 60e3 : 0, inv: a.inv, coins: p.coins,
       best: a.season === info.season ? a.best : 0, allBest: a.allBest, plays: a.plays, running: !!(a.run && t - a.run.t < AR.RUN_MAX_MS) };
   }
   // Top scores this season (only students; positive information only)
@@ -13246,6 +13247,9 @@ function SQ_SERVICE(store) {
       if (info.mode === 'off') err('The arcade is locked right now.');
       if (info.mode === 'free') err('It is free play right now. No ticket needed!');
       if (a.until > now()) err('Your pass is already running.');
+      // a.until keeps the time the last pass ended, so the wait starts there
+      var wait = a.until ? a.until + info.coolMin * 60e3 - now() : 0;
+      if (wait > 0) err('Take a break first. You can use another ticket in ' + Math.ceil(wait / 60e3) + ' min.');
       if (AR.tickets(a, p.doneCount, info.questsPerTicket) < 1) err('You need a ticket. Finish quests to earn one!');
       a.used += 1;
       a.until = now() + info.passMin * 60e3;
@@ -13344,6 +13348,7 @@ function SQ_SERVICE(store) {
         cfg.closes = cfg.mode === 'off' ? 0 : now() + mins * 60e3;
       }
       if (args.passMin !== undefined) cfg.passMin = Math.max(1, Math.min(30, Number(args.passMin) || 5));
+      if (args.coolMin !== undefined) cfg.coolMin = Math.max(0, Math.min(60, Number(args.coolMin) || 0));
       if (args.ticketPrice !== undefined) cfg.ticketPrice = Math.max(0, Math.min(1000, Number(args.ticketPrice) || 0));
       if (args.questsPerTicket !== undefined) cfg.questsPerTicket = Math.max(1, Math.min(5, Math.round(Number(args.questsPerTicket)) || 1));
       var winners = [];
@@ -13360,7 +13365,7 @@ function SQ_SERVICE(store) {
       store.saveClass(c);
       // Locking ends everyone's passes right away
       if (cfg.mode === 'off') store.getStudents().forEach(function (s) {
-        if (s.classId === c.id && s.state.arcade && s.state.arcade.until > now()) { s.state.arcade.until = 0; store.saveStudent(s); }
+        if (s.classId === c.id && s.state.arcade && s.state.arcade.until > now()) { s.state.arcade.until = now(); store.saveStudent(s); }
       });
       return { cls: teacherClass(c), board: arcadeBoard(c.id, cfg.season, 'rush'), kartBoard: arcadeBoard(c.id, cfg.season, 'kart'), winners: winners };
     },
@@ -15197,7 +15202,8 @@ var SQ_SOUND = (function () {
 })();
 
 
-var SQ_BUILD = "2026-12-21T16:37";
+var SQ_SHEETS_URL = "https://cdn.jsdelivr.net/gh/RAMS2023Teacher/scratch-curriculum@109fa08c7c490340e9456adff44abaa4ae0cdc12/handouts/checklists/";
+var SQ_BUILD = "2026-12-23T16:10";
 var SQ_BLOCKS_PT = {"commands":{"MOTION_MOVESTEPS":"mova %1 passos","MOTION_TURNRIGHT":"gire @turnRight %1 graus","MOTION_TURNLEFT":"gire @turnLeft %1 graus","MOTION_POINTINDIRECTION":"aponte para a direção %1","MOTION_POINTTOWARDS":"aponte para %1","MOTION_GOTOXY":"vá para x: %1 y: %2","MOTION_GOTO":"vá para %1","MOTION_GLIDESECSTOXY":"deslize por %1 segs. até x: %2 y: %3","MOTION_GLIDETO":"deslize por %1 segs. até %2","MOTION_CHANGEXBY":"adicione %1 a x","MOTION_SETX":"mude x para %1","MOTION_CHANGEYBY":"adicione %1 a y","MOTION_SETY":"mude y para %1","MOTION_SETROTATIONSTYLE":"defina o estilo de rotação para %1","LOOKS_SAYFORSECS":"diga %1 por %2 segundos","LOOKS_SAY":"diga %1","LOOKS_THINKFORSECS":"pense %1 por %2 segundos","LOOKS_THINK":"pense %1","LOOKS_SHOW":"mostre","LOOKS_HIDE":"esconda","LOOKS_SWITCHCOSTUMETO":"mude para a fantasia %1","LOOKS_NEXTCOSTUME":"próxima fantasia","LOOKS_NEXTBACKDROP_BLOCK":"próximo cenário","LOOKS_SWITCHBACKDROPTO":"mude para o cenário %1","LOOKS_SWITCHBACKDROPTOANDWAIT":"mude para o cenário %1 e espere","LOOKS_CHANGEEFFECTBY":"mude %2 ao efeito %1","LOOKS_SETEFFECTTO":"defina o efeito %1 como %2","LOOKS_CLEARGRAPHICEFFECTS":"remova os efeitos gráficos","LOOKS_CHANGESIZEBY":"mude %1 no tamanho","LOOKS_SETSIZETO":"defina o tamanho como %1 %","LOOKS_GOTOFRONTBACK":"vá para a camada %1","LOOKS_GOFORWARDBACKWARDLAYERS":"vá para %1 %2 camadas","SOUND_PLAY":"toque o som %1","SOUND_CHANGEEFFECTBY":"mude  %2 no efeito %1","SOUND_SETEFFECTO":"mude o efeito %1 para %2","SOUND_CLEAREFFECTS":"remova os efeitos sonoros","SOUND_PLAYUNTILDONE":"toque o som %1 até o fim","SOUND_STOPALLSOUNDS":"pare todos os sons","music.playDrumForBeats":"toque instrumento %1 por %2 batidas","music.restForBeats":"pausa por %1 batidas","music.playNoteForBeats":"toque a nota %1 por %2 batidas","music.setInstrument":"mudar instrumento para %1","SOUND_CHANGEVOLUMEBY":"mude volume em %1","SOUND_SETVOLUMETO":"mude o volume para %1%","music.changeTempo":"alterar ritmo por %1","music.setTempo":"ajuste ritmo para %1","pen.clear":"apague tudo","pen.stamp":"carimbe","pen.penDown":"use a caneta","pen.penUp":"levante a caneta","pen.setColor":"mude a cor da caneta para %1","pen.changeHue":"adicione %1 a cor da caneta","pen.setColorParam":"mude %1 da caneta para %2","pen.changeColorParam":"adicione %2 %1 da caneta","pen.setHue":"mude a cor da caneta para %1","pen.changeShade":"adicione %1 a tonalidade da caneta","pen.setShade":"mude a tonalidade da caneta para %1","pen.changeSize":"adicione %1 ao tamanho da caneta","pen.setSize":"mude o tamanho da caneta para %1","EVENT_WHENFLAGCLICKED":"quando @greenFlag for clicado","EVENT_WHENKEYPRESSED":"quando a tecla %1 for pressionada","EVENT_WHENTHISSPRITECLICKED":"quando este ator for clicado","EVENT_WHENSTAGECLICKED":"quando o palco for clicado","EVENT_WHENBACKDROPSWITCHESTO":"quando o cenário mudar para %1","EVENT_WHENGREATERTHAN":"quando %1 > %2","EVENT_WHENBROADCASTRECEIVED":"quando eu receber %1","EVENT_BROADCAST":"transmita %1","EVENT_BROADCASTANDWAIT":"transmita %1 e espere","CONTROL_WAIT":"espere %1 seg","CONTROL_REPEAT":"repita %1 vezes","CONTROL_FOREVER":"sempre","CONTROL_IF":"se %1 então","CONTROL_WAITUNTIL":"espere até que %1","CONTROL_REPEATUNTIL":"repita até que %1","CONTROL_STOP":"pare %1","CONTROL_STARTASCLONE":"quando eu começar como um clone","CONTROL_CREATECLONEOF":"crie clone de %1","CONTROL_DELETETHISCLONE":"apague este clone","SENSING_ASKANDWAIT":"pergunte %1 e espere","videoSensing.videoToggle":"mude vídeo para %1","videoSensing.setVideoTransparency":"ajuste transparência do vídeo para %1","videoSensing.whenMotionGreaterThan":"quando detectar sensor de vídeo > %1","SENSING_RESETTIMER":"zere o cronômetro","DATA_SETVARIABLETO":"mude %1 para %2","DATA_CHANGEVARIABLEBY":"adicione %2 a %1","DATA_SHOWVARIABLE":"mostre a variável %1","DATA_HIDEVARIABLE":"esconda a variável %1","DATA_ADDTOLIST":"adicione %1 a %2","DATA_DELETEOFLIST":"apague %1 de %2","DATA_DELETEALLOFLIST":"apague todos os itens de %1","MOTION_IFONEDGEBOUNCE":"se tocar na borda, volte","DATA_INSERTATLIST":"insira %1 na posição %2 de %3","DATA_REPLACEITEMOFLIST":"substitua o item %1 de %2 por %3","DATA_SHOWLIST":"mostre a lista %1","DATA_HIDELIST":"esconda a lista %1","SENSING_OF_XPOSITION":"posição x","SENSING_OF_YPOSITION":"posição y","SENSING_OF_DIRECTION":"direção","SENSING_OF_COSTUMENUMBER":"n° da fantasia","LOOKS_COSTUMENUMBERNAME":"fantasia %1","SENSING_OF_SIZE":"tamanho","SENSING_OF_BACKDROPNAME":"nome do cenário","LOOKS_BACKDROPNUMBERNAME":"cenário %1","SENSING_OF_BACKDROPNUMBER":"n° do cenário","SOUND_VOLUME":"volume","music.getTempo":"ritmo","SENSING_TOUCHINGOBJECT":"tocando em %1?","SENSING_TOUCHINGCOLOR":"tocando na cor %1?","SENSING_COLORISTOUCHINGCOLOR":"a cor %1 está tocando na cor %2?","SENSING_DISTANCETO":"distância até %1","SENSING_ANSWER":"resposta","SENSING_KEYPRESSED":"tecla %1 pressionada?","SENSING_MOUSEDOWN":"mouse pressionado?","SENSING_MOUSEX":"posição x do mouse","SENSING_MOUSEY":"posição y do mouse","SENSING_SETDRAGMODE":"defina modo de arrasto para %1","SENSING_LOUDNESS":"ruído","videoSensing.videoOn":"vídeo %1 para %2","SENSING_TIMER":"cronômetro","SENSING_OF":"%1 de %2","SENSING_CURRENT":"%1 atual","SENSING_DAYSSINCE2000":"número de dias desde 2000","SENSING_USERNAME":"nome de usuário","OPERATORS_ADD":"%1 + %2","OPERATORS_SUBTRACT":"%1 - %2","OPERATORS_MULTIPLY":"%1 * %2","OPERATORS_DIVIDE":"%1 / %2","OPERATORS_RANDOM":"número aleatório entre %1 e %2","OPERATORS_LT":"%1 < %2","OPERATORS_EQUALS":"%1 = %2","OPERATORS_GT":"%1 > %2","OPERATORS_AND":"%1 e %2","OPERATORS_OR":"%1 ou %2","OPERATORS_NOT":"não %1","OPERATORS_JOIN":"junte %1 com %2","OPERATORS_LETTEROF":"letra %1 de %2","OPERATORS_LENGTH":"tamanho de %1","OPERATORS_MOD":"resto de %1 por %2","OPERATORS_ROUND":"arredondamento de %1","OPERATORS_MATHOP":"%1 de %2","OPERATORS_CONTAINS":"%1 contém %2?","DATA_ITEMOFLIST":"item %1 de %2","DATA_ITEMNUMOFLIST":"item # de %1 em %2","DATA_LENGTHOFLIST":"tamanho de %1","DATA_LISTCONTAINSITEM":"%1 contém %2?","CONTROL_ELSE":"senão","SENSING_USERID":"id do usuário","SENSING_LOUD":"alto?","text2speech.speakAndWaitBlock":"falar %1","text2speech.setVoiceBlock":"defina a voz para %1","text2speech.setLanguageBlock":"defina o idioma como %1","translate.translateBlock":"traduza %1 para %2","translate.viewerLanguage":"idioma","makeymakey.whenKeyPressed":"quando a tecla %1 for pressionada","makeymakey.whenKeysPressedInOrder":"quando %1 forem pressionados em ordem","microbit.whenButtonPressed":"quando o botão %1 for pressionado","microbit.isButtonPressed":"botão %1 pressionado?","microbit.whenGesture":"quando %1","microbit.displaySymbol":"exiba %1","microbit.displayText":"exiba o texto %1","microbit.clearDisplay":"limpe a tela","microbit.whenTilted":"quando inclinado para %1","microbit.isTilted":"inclinado para %1?","microbit.tiltAngle":"ângulo de inclinação para %1","microbit.whenPinConnected":"quando o pino %1 for conectado","ev3.motorTurnClockwise":"gire o motor %1 nesse sentido por %2 segundos","ev3.motorTurnCounterClockwise":"gire o motor %1 naquele sentido por %2 segundos","ev3.motorSetPower":"defina potência do motor %1 em %2 %","ev3.getMotorPosition":"posição do motor %1","ev3.whenButtonPressed":"quando botão %1 for pressionado","ev3.whenDistanceLessThan":"quando distância < %1","ev3.whenBrightnessLessThan":"quando brilho < %1","ev3.buttonPressed":"botão %1 pressionado?","ev3.getDistance":"distância","ev3.getBrightness":"brilho","ev3.beepNote":"som de bip %1 por %2 segundos","wedo2.motorOn":"ligue o motor %1","wedo2.motorOff":"desligue o motor %1","wedo2.startMotorPower":"defina a potência de %1 como %2","wedo2.setMotorDirection":"defina a direção de %1 como %2","wedo2.whenDistance":"quando distância %1 %2","wedo2.getDistance":"distância","wedo2.motorOnFor":"ligue o motor %1 por %2 segundos","wedo2.setLightHue":"defina a cor como %1","wedo2.playNoteFor":"toque a nota %1 por %2 segundos","wedo2.whenTilted":"quando inclinado para %1","wedo2.isTilted":"inclinado para %1?","wedo2.getTiltAngle":"ângulo de inclinação %1","gdxfor.whenGesture":"quando %1","gdxfor.whenForcePushedOrPulled":"quando o sensor de força estiver sendo %1","gdxfor.getForce":"força","gdxfor.whenTilted":"quando inclinado para %1","gdxfor.isTilted":"inclinado para %1?","gdxfor.getTilt":"ângulo de inclinação para %1","gdxfor.isFreeFalling":"caindo?","gdxfor.getSpin":"velocidade de rotação %1","gdxfor.getAcceleration":"aceleração %1","boost.motorOnFor":"ligue o motor %1 por %2 segundos","boost.motorOnForRotation":"ligue o motor %1 por %2 rotações","boost.motorOn":"ligue o motor %1","boost.motorOff":"desligue o motor %1","boost.setMotorPower":"mude a velocidade do motor %1 para %2 %","boost.setMotorDirection":"mude a direção do motor %1 para %2","boost.getMotorPosition":"posição do motor %1","boost.whenColor":"quando um bloco %1 for visto","boost.seeingColor":"vendo bloco %1?","boost.whenTilted":"quando inclinado para %1","boost.getTiltAngle":"ângulo de inclinação %1","boost.setLightHue":"defina a cor como %1"},"dropdowns":{},"ignorelt":[],"soundEffects":["tom","balanço esquerda/direita"],"microbitWhen":["mover","agitar","pular"],"osis":["outros scripts no ator"],"definePrefix":["defina"],"defineSuffix":[],"palette":{"Motion":"Movimento","Looks":"Aparência","Sound":"Som","Events":"Eventos","Control":"Controle","Sensing":"Sensores","Operators":"Operadores","Variables":"Variáveis","My Blocks":"Meus Blocos"},"math":["módulo","arredondamento para baixo de","arredondamento para cima de","raiz quadrada","sen","cos","tg","arcsen","arccos","arctg","ln","logaritmo","e elevado à","10 elevado à"],"aliases":{},"name":"Português Brasileiro","percentTranslated":100};
 
 /* Scratch Quest — page translation for students (Brazilian Portuguese).
@@ -16687,7 +16693,7 @@ var SQ_MAPART = (function () {
       if (status === 'done') h += '<div class="banner done"><svg class="i"><use href="#i-check-circle"/></svg> Quest complete!' + (ns.feedback ? ' <b>Teacher says:</b> ' + esc(ns.feedback) : '') + '</div>';
       if (status === 'returned') h += '<div class="banner ret"><svg class="i"><use href="#i-undo"/></svg> Your teacher sent this back. <b>Feedback:</b> ' + esc(ns.feedback || 'See your teacher.') + ' Fix it up and turn it in again!</div>';
     } else {
-      h += '<div class="banner sub"><svg class="i"><use href="#i-eye"/></svg> Teacher preview — this is what students see. <b>Teacher notes:</b> ' + notesHTML(Ls.teacherNotes) + '</div>' + stdFull(id);
+      h += '<div class="banner sub"><svg class="i"><use href="#i-eye"/></svg> Teacher preview — this is what students see. <b>Teacher notes:</b> ' + notesHTML(Ls.teacherNotes) + '<p>' + sheetLink(id, 'Print student checklist') + '</p></div>' + stdFull(id);
     }
 
     h += '<div class="quest-grid"><div class="quest-main">';
@@ -17720,11 +17726,13 @@ var SQ_MAPART = (function () {
     return m;
   }
   function arcCanPlay() { var m = arcLive(); return m === 'free' || (m === 'earned' && S.arc.me.until > arcNow()); }
+  function arcWait() { return arcLive() === 'earned' ? Math.max(0, (S.arc.me.next || 0) - arcNow()) : 0; } // time left before another ticket can be used
   function arcStatusChip() {
     var a = S.arc, m = arcLive();
     if (m === 'off') return '<span class="arc-chip off"><svg class="i"><use href="#i-lock"/></svg> Locked</span>';
     if (m === 'free') return '<span class="arc-chip free"><svg class="i"><use href="#i-unlock"/></svg> Free play · closes in <b id="arc-clock">' + arcLeft(a.info.closes - arcNow()) + '</b></span>';
     if (a.me.until > arcNow()) return '<span class="arc-chip pass"><svg class="i"><use href="#i-clock"/></svg> Your pass: <b id="arc-clock">' + arcLeft(a.me.until - arcNow()) + '</b> left</span>';
+    if (arcWait()) return '<span class="arc-chip off"><svg class="i"><use href="#i-clock"/></svg> On a break</span>';
     return '<span class="arc-chip open"><svg class="i"><use href="#i-unlock"/></svg> Open · use a ticket to play</span>';
   }
   // The two games are separate files in the Apps Script version (to keep the app small): fetch them the
@@ -17766,7 +17774,7 @@ var SQ_MAPART = (function () {
     // shop
     if (shop) {
       h += '<section class="card arc-shop"><div class="row between"><h2><svg class="i"><use href="#i-zap"/></svg> Power-up shop</h2><span class="muted small">Each power-up works for one run. Bring up to ' + AR.MAX_POWER + '.</span></div><div class="pu-grid">';
-      h += '<div class="pu-card ticket">' + puIcon('ticket') + '<b>Arcade ticket</b><p>' + a.info.passMin + ' minutes of play. ' + arcTicketRule() + '</p>' +
+      h += '<div class="pu-card ticket">' + puIcon('ticket') + '<b>Arcade ticket</b><p>' + a.info.passMin + ' minutes of play' + (a.info.coolMin ? ', then a ' + a.info.coolMin + '-minute break' : '') + '. ' + arcTicketRule() + '</p>' +
         '<div class="pu-foot"><span class="small">You have ' + me.tickets + '</span>' + (a.info.ticketPrice ? '' : '<span class="small muted">Earn only</span>') + '<button' + (a.info.ticketPrice ? '' : ' hidden') + ' class="btn small' + (p.coins >= a.info.ticketPrice ? ' primary' : ' locked" aria-disabled="true" data-why="You need ' + (a.info.ticketPrice - p.coins) + ' more coins. Earn coins by finishing steps and quests.') + '" data-act="arc-buy" data-item="ticket">' + coinTag(a.info.ticketPrice) + '</button></div></div>';
       AR.POWERUPS.forEach(function (u) {
         if (G === 'kart' && AR.KART_POWER.indexOf(u.id) < 0) return;
@@ -17810,6 +17818,7 @@ var SQ_MAPART = (function () {
     var a = S.arc, me = a.me, m = arcLive();
     if (m === 'off') return '<div class="arc-lock"><svg class="i big-ico"><use href="#i-lock"/></svg><h2>The arcade is locked</h2><p>Your teacher opens it during class. Until then, finish quests to earn tickets' + (shopOn() ? ' and save coins for power-ups' : '') + '.</p><a class="btn primary" href="#/map">Back to my quests</a></div>';
     if (!arcCanPlay()) {
+      if (arcWait()) return '<div class="arc-lock"><svg class="i big-ico"><use href="#i-clock"/></svg><h2>Time for a break</h2><p>You can use another ticket in <b id="arc-wait">' + arcLeft(arcWait()) + '</b></p><a class="btn primary" href="#/map">Back to my quests</a></div>';
       return '<div class="arc-lock open"><svg class="i big-ico"><use href="#i-gamepad"/></svg><h2>The arcade is open!</h2><p>Use a ticket to play for <b>' + a.info.passMin + ' minutes</b>.</p>' +
         (me.tickets ? '<button class="btn primary big" data-act="arc-pass">Use a ticket · play ' + a.info.passMin + ' min</button>' : '<p class="muted">You have no tickets yet. ' + arcTicketRule() + (shopOn() && a.info.ticketPrice ? ' You can also buy one below.' : '') + '</p>') + '</div>';
     }
@@ -17836,6 +17845,9 @@ var SQ_MAPART = (function () {
     var playable = arcCanPlay();
     if (S.arcWasPlayable && !playable) { S.arcWasPlayable = false; arcPaint(); }
     S.arcWasPlayable = playable;
+    var wait = arcWait(), w = document.getElementById('arc-wait');
+    if (w && wait) w.textContent = arcLeft(wait);
+    else if (w) arcPaint(); // the wait is over: show the ticket button
     S.arcPoll = (S.arcPoll || 0) + 1;
     if (S.arcPoll % 45 === 0 && !document.hidden) loadArcade(); // notice when the teacher opens or locks the arcade
   }
@@ -17886,6 +17898,7 @@ var SQ_MAPART = (function () {
       }).join('') + '</div>' +
       '<form class="row arc-set" data-form="arc-set" data-id="' + c.id + '"><label>Open for <select name="minutes" id="arc-min-' + c.id + '">' + [15, 30, 45, 60, 90].map(function (n) { return '<option value="' + n + '"' + (n === (S.arcMin || 45) ? ' selected' : '') + '>' + n + ' min</option>'; }).join('') + '</select></label>' +
       '<label>Pass length <select name="passMin">' + [3, 5, 10, 15].map(function (n) { return '<option value="' + n + '"' + (n === a.passMin ? ' selected' : '') + '>' + n + ' min</option>'; }).join('') + '</select></label>' +
+      '<label>Wait between tickets <select name="coolMin">' + [0, 5, 10, 15, 20, 30].map(function (n) { return '<option value="' + n + '"' + (n === a.coolMin ? ' selected' : '') + '>' + (n ? n + ' min' : 'None') + '</option>'; }).join('') + '</select></label>' +
       '<label>Quests per ticket <select name="questsPerTicket">' + [1, 2, 3, 4, 5].map(function (n) { return '<option value="' + n + '"' + (n === (a.questsPerTicket || 2) ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></label>' +
       '<label>Ticket price (0 = can’t buy) <input type="number" name="ticketPrice" min="0" max="1000" step="10" value="' + a.ticketPrice + '" class="tiny-input"></label><button class="btn small">Save</button></form>' +
       '<p class="muted small">It locks itself when the time runs out, so it never stays open after class. Locking ends everyone’s passes right away (a game in progress can finish). Students earn a ticket for every ' + (a.questsPerTicket || 2) + ' finished quest' + ((a.questsPerTicket || 2) === 1 ? '' : 's') + '. Games earn coins (1 per 100 points, up to ' + AR.RUN_COINS + ' a game and ' + AR.DAY_COINS + ' a day), score goals pay one-time prizes, and starting a new round gives the top 3 ' + AR.ROUND_PRIZES.join(', ') + ' coins.</p>';
@@ -18568,9 +18581,13 @@ var SQ_MAPART = (function () {
     h += '<div class="card"><h2>Not covered by this unit</h2><p class="small">A Scratch unit naturally centers on Computational Thinking. These 6–8 strands need other lessons: Computing Devices (except troubleshooting), Networks, Services, Human and Computer Partnerships, Research, Data representation (binary), most of Ethics and Laws (copyright, fair use, licensing), and Interpersonal and Societal Impact.</p></div>';
     return h;
   }
+  // one-page printable student checklists: handouts/checklists/<quest id>.pdf, made by handouts/build_checklists.js
+  function sheetLink(id, label) {
+    return '<a class="btn small ghost" target="_blank" rel="noopener" href="' + SQ_SHEETS_URL + id + '.pdf"><svg class="i"><use href="#i-list"/></svg> ' + label + '</a>';
+  }
   function tLessons() {
     var vids = S.boot.settings.videos || {};
-    var h = '<div class="t-head"><div><h1><svg class="i"><use href="#i-library"/></svg> Lessons & videos</h1><p class="muted">Every student path is 14 quests (40–45 min each). Paste a YouTube, Google Drive, Vimeo or Loom link for a quest. Most quests start with a suggested video. It plays inside Scratch Quest at the top of the quest, and students get a Video button beside every step. <b>Find a video</b> opens a YouTube search for that quest’s skill: watch it first, then paste its link.</p></div></div>';
+    var h = '<div class="t-head"><div><h1><svg class="i"><use href="#i-library"/></svg> Lessons & videos</h1><p class="muted">Every student path is 14 quests (40–45 min each). Paste a YouTube, Google Drive, Vimeo or Loom link for a quest. Most quests start with a suggested video. It plays inside Scratch Quest at the top of the quest, and students get a Video button beside every step. <b>Find a video</b> opens a YouTube search for that quest’s skill: watch it first, then paste its link.</p><p>' + sheetLink('all', 'Print all 22 checklists') + '</p></div></div>';
     var groups = {};
     R.NODES.forEach(function (n) { (groups[n.tier] = groups[n.tier] || []).push(n); });
     h += '<div class="lesson-list">';
@@ -18584,7 +18601,7 @@ var SQ_MAPART = (function () {
           (S.boot.settings.ytBlocked ? '<p class="muted small">YouTube is blocked for students on this page, so a YouTube video is attached to the quest’s Google Classroom assignment when you post it, and the Video button sends students there. Vimeo, Google Drive and Loom links play right on the quest.</p>' : '') +
           (function () { var dv = (S.boot.settings.videoDefaults || {})[n.id]; return !dv ? '' : vids[n.id] === dv ? '<p class="muted small">▶ Suggested video (same for every class). Paste a different link to replace it, or clear the box and Save to show no video.</p>' : '<p class="muted small"><button class="linklike" data-act="video-default" data-node="' + n.id + '">Use the suggested video</button></p>'; })() +
           (Ls.starter ? '<form class="row" data-form="starter" data-node="' + n.id + '"><input name="url" placeholder="Starter project link (for absent students)" value="' + esc((S.boot.settings.starters || {})[n.id] || '') + '"><button class="btn small">Save</button></form><p class="muted small"><svg class="i"><use href="#i-briefcase"/></svg> Starter should contain: ' + esc(Ls.starter.contains) + '</p>' : '') +
-          stdChips(n.id) + '<a class="btn small ghost" href="#/t/lesson/' + n.id + '"><svg class="i"><use href="#i-eye"/></svg> Preview</a></div>';
+          stdChips(n.id) + '<a class="btn small ghost" href="#/t/lesson/' + n.id + '"><svg class="i"><use href="#i-eye"/></svg> Preview</a> ' + sheetLink(n.id, 'Print checklist') + '</div>';
       });
       h += '</div></div>';
     });
@@ -20230,7 +20247,7 @@ var SQ_MAPART = (function () {
       render(); gcDoneNote(f.getAttribute('data-node'));
     });
     else if (kind === 'create-class') p = call('createClass', v).then(function (res) { return loadTeacher().then(function () { S.tClass = res.cls.id; toast('Class created! Code: <b>' + esc(res.cls.code) + '</b>'); go('#/t/dash'); }); });
-    else if (kind === 'arc-set') { var aid = f.getAttribute('data-id'); S.arcMin = +v.minutes; p = bgSave(call('setArcade', { classId: aid, passMin: +v.passMin, ticketPrice: +v.ticketPrice, questsPerTicket: +v.questsPerTicket }), 'Arcade settings saved'); }
+    else if (kind === 'arc-set') { var aid = f.getAttribute('data-id'); S.arcMin = +v.minutes; p = bgSave(call('setArcade', { classId: aid, passMin: +v.passMin, coolMin: +v.coolMin, ticketPrice: +v.ticketPrice, questsPerTicket: +v.questsPerTicket }), 'Arcade settings saved'); }
     else if (kind === 'class-set') {
       var patch = { name: v.name, openThrough: +v.openThrough, classGoal: +v.classGoal, requireApproval: !!v.requireApproval, requireLink: !!v.requireLink, showLeaderboard: !!v.showLeaderboard, archived: !!v.archived, sounds: !!v.sounds, shop: !!v.shop, stepSec: +v.stepSec, quizWait: +v.quizWait, nudgeSec: +v.nudgeSec, inOrder: !!v.inOrder, moveOn: !!v.moveOn, stepCheck: !!v.stepCheck, testOut: !!v.testOut, wizards: !!v.wizards };
       p = bgSave(call('updateClass', { id: f.getAttribute('data-id'), patch: patch }), '<svg class="i"><use href="#i-check-circle"/></svg> Saved');

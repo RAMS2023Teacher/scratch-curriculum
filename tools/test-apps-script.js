@@ -430,6 +430,18 @@ test('arcade: teacher lock, earned passes, power-ups and score checks', () => {
   as(T, 'setArcade', { classId, mode: 'off' });
   assert.throws(() => as(M, 'arcadeStart', {}), /locked/);
   assert.strictEqual(as(M, 'arcade').me.until, 0, 'locking ends passes');
+  // the wait between tickets: 10 minutes from the end of the last pass, on the server too
+  as(T, 'setArcade', { classId, mode: 'earned', minutes: 30, ticketPrice: 1 });
+  as(M, 'arcadeBuy', { item: 'ticket' });
+  const rest = as(M, 'arcade');
+  assert.strictEqual(rest.info.coolMin, 10, 'the wait is 10 minutes by default');
+  assert.ok(rest.me.next > Date.now() + 9.5 * 60e3 && rest.me.next <= Date.now() + 10 * 60e3, 'the wait starts when the pass ends');
+  const held = rest.me.tickets;
+  assert.throws(() => as(M, 'arcadePass'), /another ticket in 10 min/);
+  assert.strictEqual(as(M, 'arcade').me.tickets, held, 'a refused ticket is not used up');
+  as(T, 'setArcade', { classId, coolMin: 0 });
+  assert.ok(as(M, 'arcadePass').me.until > Date.now(), 'no wait when the teacher sets it to None');
+  as(T, 'setArcade', { classId, mode: 'off', coolMin: 10, ticketPrice: 0 });
   as(T, 'setArcade', { classId, mode: 'free', minutes: 15 });
   assert.ok(as(M, 'arcadeStart', {}).run, 'free play needs no ticket');
   const coinsBefore = as(M, 'bootstrap').student.profile.coins;
