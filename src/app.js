@@ -676,7 +676,7 @@
       if (status === 'done') h += '<div class="banner done"><svg class="i"><use href="#i-check-circle"/></svg> Quest complete!' + (ns.feedback ? ' <b>Teacher says:</b> ' + esc(ns.feedback) : '') + '</div>';
       if (status === 'returned') h += '<div class="banner ret"><svg class="i"><use href="#i-undo"/></svg> Your teacher sent this back. <b>Feedback:</b> ' + esc(ns.feedback || 'See your teacher.') + ' Fix it up and turn it in again!</div>';
     } else {
-      h += '<div class="banner sub"><svg class="i"><use href="#i-eye"/></svg> Teacher preview — this is what students see. <b>Teacher notes:</b> ' + notesHTML(Ls.teacherNotes) + '</div>' + stdFull(id);
+      h += '<div class="banner sub"><svg class="i"><use href="#i-eye"/></svg> Teacher preview — this is what students see. <b>Teacher notes:</b> ' + notesHTML(Ls.teacherNotes) + '<p>' + sheetLink(id, 'Print student checklist') + '</p></div>' + stdFull(id);
     }
 
     h += '<div class="quest-grid"><div class="quest-main">';
@@ -2564,9 +2564,13 @@
     h += '<div class="card"><h2>Not covered by this unit</h2><p class="small">A Scratch unit naturally centers on Computational Thinking. These 6–8 strands need other lessons: Computing Devices (except troubleshooting), Networks, Services, Human and Computer Partnerships, Research, Data representation (binary), most of Ethics and Laws (copyright, fair use, licensing), and Interpersonal and Societal Impact.</p></div>';
     return h;
   }
+  // one-page printable student checklists: handouts/checklists/<quest id>.pdf, made by handouts/build_checklists.js
+  function sheetLink(id, label) {
+    return '<a class="btn small ghost" target="_blank" rel="noopener" href="' + SQ_SHEETS_URL + id + '.pdf"><svg class="i"><use href="#i-list"/></svg> ' + label + '</a>';
+  }
   function tLessons() {
     var vids = S.boot.settings.videos || {};
-    var h = '<div class="t-head"><div><h1><svg class="i"><use href="#i-library"/></svg> Lessons & videos</h1><p class="muted">Every student path is 14 quests (40–45 min each). Paste a YouTube, Google Drive, Vimeo or Loom link for a quest. Most quests start with a suggested video. It plays inside Scratch Quest at the top of the quest, and students get a Video button beside every step. <b>Find a video</b> opens a YouTube search for that quest’s skill: watch it first, then paste its link.</p></div></div>';
+    var h = '<div class="t-head"><div><h1><svg class="i"><use href="#i-library"/></svg> Lessons & videos</h1><p class="muted">Every student path is 14 quests (40–45 min each). Paste a YouTube, Google Drive, Vimeo or Loom link for a quest. Most quests start with a suggested video. It plays inside Scratch Quest at the top of the quest, and students get a Video button beside every step. <b>Find a video</b> opens a YouTube search for that quest’s skill: watch it first, then paste its link.</p><p>' + sheetLink('all', 'Print all 22 checklists') + '</p></div></div>';
     var groups = {};
     R.NODES.forEach(function (n) { (groups[n.tier] = groups[n.tier] || []).push(n); });
     h += '<div class="lesson-list">';
@@ -2580,7 +2584,7 @@
           (S.boot.settings.ytBlocked ? '<p class="muted small">YouTube is blocked for students on this page, so a YouTube video is attached to the quest’s Google Classroom assignment when you post it, and the Video button sends students there. Vimeo, Google Drive and Loom links play right on the quest.</p>' : '') +
           (function () { var dv = (S.boot.settings.videoDefaults || {})[n.id]; return !dv ? '' : vids[n.id] === dv ? '<p class="muted small">▶ Suggested video (same for every class). Paste a different link to replace it, or clear the box and Save to show no video.</p>' : '<p class="muted small"><button class="linklike" data-act="video-default" data-node="' + n.id + '">Use the suggested video</button></p>'; })() +
           (Ls.starter ? '<form class="row" data-form="starter" data-node="' + n.id + '"><input name="url" placeholder="Starter project link (for absent students)" value="' + esc((S.boot.settings.starters || {})[n.id] || '') + '"><button class="btn small">Save</button></form><p class="muted small"><svg class="i"><use href="#i-briefcase"/></svg> Starter should contain: ' + esc(Ls.starter.contains) + '</p>' : '') +
-          stdChips(n.id) + '<a class="btn small ghost" href="#/t/lesson/' + n.id + '"><svg class="i"><use href="#i-eye"/></svg> Preview</a></div>';
+          stdChips(n.id) + '<a class="btn small ghost" href="#/t/lesson/' + n.id + '"><svg class="i"><use href="#i-eye"/></svg> Preview</a> ' + sheetLink(n.id, 'Print checklist') + '</div>';
       });
       h += '</div></div>';
     });
