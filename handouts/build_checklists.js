@@ -42,12 +42,12 @@ function sheet(id) {
   kids.push(new Paragraph({ spacing: { before: 100, after: 120 }, children: [T('Name: ______________________________     Class: ____________', { size: 23 })] }));
   kids.push(table([W], [cell(W, [new Paragraph({ children: rich('**Do one box at a time.** Scratch Quest shows you how.') })], { shading: fill(LIGHT), margins: { top: 100, bottom: 100, left: 180, right: 180 } })], all(10, RED)));
   const boxes = LISTS[id].reduce((a, s) => a + s[1].length, 0);
-  const after = boxes > 14 ? 84 : boxes > 12 ? 100 : 130;
+  const after = boxes > 13 ? 50 : boxes > 12 ? 76 : 110; // tight enough to stay on one page in Google Docs too
   LISTS[id].forEach(([name, items], i) => {
     kids.push(new Paragraph({ spacing: { before: 0, after: 0, line: 170, lineRule: 'exact' }, children: [] }));
     kids.push(table([W], [cell(W, [new Paragraph({ keepNext: true, children: [T((i + 1) + '. ' + name, { bold: true, size: 32, color: 'FFFFFF' })] })], { shading: fill(RED) })], noB));
     items.forEach((t, j) => kids.push(new Paragraph({ spacing: { before: j ? 0 : after, after }, keepLines: true, indent: { left: 760, hanging: 600 }, tabStops: [{ type: 'left', position: 760 }],
-      children: [T('☐\t', { bold: true, color: RED, size: 36, font: 'Segoe UI Symbol' }), ...rich(t.replace('{title}', fork ? 'Choose your path' : title).replace('Start the quest', fork ? 'Start **' + title + '**' : 'Start the quest'))] })));
+      children: [T('☐\u00A0\u00A0\t', { bold: true, color: RED, size: 36, font: 'Segoe UI Symbol' }), ...rich(t.replace('{title}', fork ? 'Choose your path' : title).replace('Start the quest', fork ? 'Start **' + title + '**' : 'Start the quest'))] })));
   });
   kids.push(new Paragraph({ spacing: { before: 0, after: 0, line: 170, lineRule: 'exact' }, children: [] }));
   kids.push(table([W], [cell(W, ['**After each step:** Tap **I did it!**', '**Need help?** Tap **I’m stuck**.', '**Want to hear it?** Tap **Read to me**.']
